@@ -51,7 +51,7 @@ class EventBlock extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             child: LayoutBuilder(
               builder: (context, size) {
-                final timed = size.maxHeight >= 30;
+                final timed = !event.allDay && size.maxHeight >= 30;
                 final roomy = size.maxHeight >= 46;
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -60,7 +60,7 @@ class EventBlock extends StatelessWidget {
                       children: [
                         Expanded(
                           child: Text(
-                            timed
+                            timed || event.allDay
                                 ? event.title
                                 : '${formatClock(event.startUtc)} ${event.title}',
                             style: title,

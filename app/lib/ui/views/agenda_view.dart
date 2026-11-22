@@ -10,8 +10,16 @@ import '../event_style.dart';
 
 /// The events ahead, one heading per UTC day that has any.
 class AgendaView extends StatelessWidget {
-  const AgendaView({super.key, required this.events, required this.onEvent});
+  const AgendaView({
+    super.key,
+    required this.from,
+    required this.events,
+    required this.onEvent,
+  });
 
+  /// 00:00 UTC of the first day shown; an event already under way is
+  /// listed under it.
+  final DateTime from;
   final List<CalendarEvent> events;
   final ValueChanged<CalendarEvent> onEvent;
 
@@ -24,7 +32,8 @@ class AgendaView extends StatelessWidget {
     final rows = <Widget>[];
     DateTime? heading;
     for (final e in events) {
-      final day = utcDay(e.startUtc);
+      final start = utcDay(e.startUtc);
+      final day = start.isBefore(from) ? from : start;
       if (day != heading) {
         heading = day;
         rows.add(

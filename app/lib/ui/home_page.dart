@@ -231,7 +231,11 @@ class _HomePageState extends State<HomePage> {
         onDay: (day) => _go(day, CalendarView.day),
         onEvent: _openEvent,
       ),
-      CalendarView.agenda => AgendaView(events: events, onEvent: _openEvent),
+      CalendarView.agenda => AgendaView(
+        from: from,
+        events: events,
+        onEvent: _openEvent,
+      ),
     };
   }
 }
