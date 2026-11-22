@@ -42,3 +42,14 @@ abstract interface class CalendarProvider {
 
   Future<void> cancelOccurrence(String seriesId, DateTime occurrenceStartUtc);
 }
+
+/// A provider refused or failed a request.
+final class ProviderException implements Exception {
+  const ProviderException(this.statusCode, this.message);
+
+  final int statusCode;
+  final String message;
+
+  @override
+  String toString() => 'ProviderException $statusCode: $message';
+}

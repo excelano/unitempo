@@ -12,3 +12,4 @@ export 'src/model/calendar_event.dart';
 export 'src/model/calendar_provider.dart';
 export 'src/auth/oauth.dart';
 export 'src/auth/pkce.dart' show generatePkceVerifier, pkceChallenge;
+export 'src/providers/google.dart';
