@@ -1,7 +1,10 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import '../app.dart';
@@ -14,19 +17,24 @@ class AccountsPage extends StatefulWidget {
 }
 
 class _AccountsPageState extends State<AccountsPage> {
-  var _connecting = false;
+  Completer<void>? _cancel;
+
+  bool get _connecting => _cancel != null;
 
   Future<void> _connectGoogle() async {
     final accounts = AppScope.of(context).accounts;
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
-    setState(() => _connecting = true);
+    final cancel = Completer<void>();
+    setState(() => _cancel = cancel);
     try {
-      await accounts.connectGoogle();
+      await accounts.connectGoogle(cancel: cancel.future);
     } on Object catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(l.signInFailed('$e'))));
+      if (e is! OAuthException || e.code != 'cancelled') {
+        messenger.showSnackBar(SnackBar(content: Text(l.signInFailed('$e'))));
+      }
     } finally {
-      if (mounted) setState(() => _connecting = false);
+      if (mounted) setState(() => _cancel = null);
     }
   }
 
@@ -100,12 +108,22 @@ class _AccountsPageState extends State<AccountsPage> {
                 label: Text(l.connectGoogle),
               ),
             ),
-            if (_connecting)
+            if (_cancel case final cancel?)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  l.finishInBrowser,
-                  style: theme.textTheme.bodySmall,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        l.finishInBrowser,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: cancel.complete,
+                      child: Text(l.cancel),
+                    ),
+                  ],
                 ),
               ),
             if (accounts.googleClient == null)

@@ -70,13 +70,15 @@ final class OAuthException implements Exception {
 
 /// Signs in through the system browser with a loopback redirect to
 /// 127.0.0.1 on a free port, and PKCE. [openBrowser] shows the provider's
-/// page; the provider then redirects the browser back here.
+/// page; the provider then redirects the browser back here. Completing
+/// [cancel] stops waiting for it.
 Future<OAuthTokens> signInWithLoopback(
   OAuthClient client, {
   required Future<void> Function(Uri url) openBrowser,
   http.Client? httpClient,
   DateTime Function()? now,
   Duration timeout = const Duration(minutes: 5),
+  Future<void>? cancel,
   String? doneHtml,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
@@ -100,7 +102,13 @@ Future<OAuthTokens> signInWithLoopback(
 
     final callback = _awaitCallback(server, doneHtml).timeout(timeout);
     await openBrowser(url);
-    final params = await callback;
+    final params = await Future.any([
+      callback,
+      if (cancel != null)
+        cancel.then<Map<String, String>>(
+          (_) => throw const OAuthException('cancelled'),
+        ),
+    ]);
 
     if (params['state'] != state) {
       throw const OAuthException('state_mismatch');

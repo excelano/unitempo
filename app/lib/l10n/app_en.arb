@@ -35,6 +35,7 @@
     }
   },
   "calendar": "Calendar",
+  "cancel": "Cancel",
   "cancelEvent": "Cancel event",
   "cancelOccurrence": "Cancel this occurrence",
   "cancelSeries": "Cancel the whole series",

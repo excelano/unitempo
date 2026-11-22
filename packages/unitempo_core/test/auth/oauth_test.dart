@@ -1,6 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -128,6 +129,20 @@ void main() {
       throwsA(
         isA<OAuthException>().having((e) => e.code, 'code', 'access_denied'),
       ),
+    );
+  });
+
+  test('a sign-in can be cancelled while it waits for the browser', () async {
+    final cancel = Completer<void>();
+    final signIn = signInWithLoopback(
+      client,
+      openBrowser: (_) async => cancel.complete(),
+      cancel: cancel.future,
+      httpClient: tokenEndpoint((_) => fail('no exchange expected')),
+    );
+    await expectLater(
+      signIn,
+      throwsA(isA<OAuthException>().having((e) => e.code, 'code', 'cancelled')),
     );
   });
 

@@ -65,9 +65,13 @@ class Accounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> connectGoogle() async {
+  Future<void> connectGoogle({Future<void>? cancel}) async {
     final client = googleClient!;
-    final tokens = await signInWithLoopback(client, openBrowser: openBrowser);
+    final tokens = await signInWithLoopback(
+      client,
+      openBrowser: openBrowser,
+      cancel: cancel,
+    );
     final probe = GoogleCalendarProvider(
       accountId: '',
       accessToken: () async => tokens.accessToken,

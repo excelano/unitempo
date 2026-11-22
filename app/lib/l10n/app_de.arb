@@ -14,6 +14,7 @@
   "back": "Zurück",
   "badEmails": "Keine E-Mail-Adresse: {list}",
   "calendar": "Kalender",
+  "cancel": "Abbrechen",
   "cancelEvent": "Termin absagen",
   "cancelOccurrence": "Diesen Termin absagen",
   "cancelSeries": "Ganze Serie absagen",
