@@ -5,3 +5,4 @@ export 'src/time/format.dart';
 export 'src/time/time_locale.dart';
 export 'src/time/parse.dart';
 export 'src/time/parse_error.dart';
+export 'src/time/zone.dart';

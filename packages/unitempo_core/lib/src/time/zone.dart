@@ -1,0 +1,97 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:timezone/data/latest_all.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+/// The wall clock in an IANA zone at a UTC instant, for display only.
+final class LocalTime {
+  const LocalTime({
+    required this.year,
+    required this.month,
+    required this.day,
+    required this.hour,
+    required this.minute,
+    required this.offset,
+    required this.dayOffset,
+  });
+
+  final int year, month, day, hour, minute;
+
+  /// The zone's UTC offset at that instant.
+  final Duration offset;
+
+  /// The local date minus the UTC date, in days: −1, 0 or +1.
+  final int dayOffset;
+
+  int get weekday => DateTime.utc(year, month, day).weekday;
+}
+
+final class OffsetChange {
+  const OffsetChange(this.atUtc, this.before, this.after);
+
+  final DateTime atUtc;
+  final Duration before, after;
+}
+
+LocalTime localTime(DateTime instant, String zone) {
+  final utc = instant.toUtc();
+  final offset = _location(
+    zone,
+  ).lookupTimeZone(utc.millisecondsSinceEpoch).timeZone.offset;
+  final wall = utc.add(offset);
+  final localDate = DateTime.utc(wall.year, wall.month, wall.day);
+  final utcDate = DateTime.utc(utc.year, utc.month, utc.day);
+  return LocalTime(
+    year: wall.year,
+    month: wall.month,
+    day: wall.day,
+    hour: wall.hour,
+    minute: wall.minute,
+    offset: offset,
+    dayOffset: localDate.difference(utcDate).inDays,
+  );
+}
+
+int dayOffset(DateTime instant, String zone) =>
+    localTime(instant, zone).dayOffset;
+
+/// The instants in [fromUtc, toUtc) where [zone]'s UTC offset changes.
+List<OffsetChange> offsetChanges(
+  String zone,
+  DateTime fromUtc,
+  DateTime toUtc,
+) {
+  final location = _location(zone);
+  final from = fromUtc.millisecondsSinceEpoch;
+  final to = toUtc.millisecondsSinceEpoch;
+  return [
+    for (var i = 0; i < location.transitionAt.length; i++)
+      if (location.transitionAt[i] case final at when at >= from && at < to)
+        ?_change(location, at, location.zones[location.transitionZone[i]]),
+  ];
+}
+
+OffsetChange? _change(tz.Location location, int at, tz.TimeZone next) {
+  final before = location.lookupTimeZone(at - 1).timeZone.offset;
+  if (before == next.offset) return null;
+  return OffsetChange(
+    DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+    before,
+    next.offset,
+  );
+}
+
+var _databaseLoaded = false;
+
+tz.Location _location(String zone) {
+  if (!_databaseLoaded) {
+    tzdata.initializeTimeZones();
+    _databaseLoaded = true;
+  }
+  try {
+    return tz.getLocation(zone);
+  } on tz.LocationNotFoundException {
+    throw ArgumentError.value(zone, 'zone', 'not an IANA time zone');
+  }
+}

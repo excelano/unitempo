@@ -1,0 +1,126 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:test/test.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+void main() {
+  group('spec 4.5 day offset', () {
+    final vectors = [
+      (
+        DateTime.utc(2026, 1, 16, 1),
+        'America/Chicago',
+        (2026, 1, 15, 19, 0),
+        -1,
+      ),
+      (
+        DateTime.utc(2026, 3, 13, 0),
+        'America/Chicago',
+        (2026, 3, 12, 19, 0),
+        -1,
+      ),
+      (
+        DateTime.utc(2026, 3, 12, 20),
+        'Pacific/Auckland',
+        (2026, 3, 13, 9, 0),
+        1,
+      ),
+      (
+        DateTime.utc(2026, 3, 12, 22, 30),
+        'Asia/Kolkata',
+        (2026, 3, 13, 4, 0),
+        1,
+      ),
+    ];
+    for (final (utc, zone, wall, flag) in vectors) {
+      test('$zone ${formatIso(utc)}', () {
+        final local = localTime(utc, zone);
+        expect((
+          local.year,
+          local.month,
+          local.day,
+          local.hour,
+          local.minute,
+        ), wall);
+        expect(local.dayOffset, flag);
+        expect(dayOffset(utc, zone), flag);
+      });
+    }
+  });
+
+  test('same date gives no offset', () {
+    expect(dayOffset(DateTime.utc(2026, 3, 13, 15), 'America/Chicago'), 0);
+    expect(dayOffset(DateTime.utc(2026, 3, 13, 15), 'UTC'), 0);
+  });
+
+  test('local time carries the weekday and the UTC offset', () {
+    final local = localTime(DateTime.utc(2026, 1, 16, 1), 'America/Chicago');
+    expect(local.weekday, DateTime.thursday);
+    expect(local.offset, const Duration(hours: -6));
+    expect(
+      localTime(DateTime.utc(2026, 3, 12, 22, 30), 'Asia/Kolkata').offset,
+      const Duration(hours: 5, minutes: 30),
+    );
+  });
+
+  test('an unknown zone is an argument error', () {
+    expect(
+      () => dayOffset(DateTime.utc(2026), 'Mars/Olympus_Mons'),
+      throwsArgumentError,
+    );
+  });
+
+  group('spec 4.5 offset changes in 2026', () {
+    final from = DateTime.utc(2026), to = DateTime.utc(2027);
+    const h = Duration(hours: 1);
+    final vectors = {
+      'America/Chicago': [
+        (DateTime.utc(2026, 3, 8, 8), h * -6, h * -5),
+        (DateTime.utc(2026, 11, 1, 7), h * -5, h * -6),
+      ],
+      'Europe/Berlin': [
+        (DateTime.utc(2026, 3, 29, 1), h * 1, h * 2),
+        (DateTime.utc(2026, 10, 25, 1), h * 2, h * 1),
+      ],
+      'Australia/Sydney': [
+        (DateTime.utc(2026, 4, 4, 16), h * 11, h * 10),
+        (DateTime.utc(2026, 10, 3, 16), h * 10, h * 11),
+      ],
+    };
+    vectors.forEach((zone, expected) {
+      test(zone, () {
+        expect([
+          for (final c in offsetChanges(zone, from, to))
+            (c.atUtc, c.before, c.after),
+        ], expected);
+      });
+    });
+  });
+
+  test('offset changes: none in a zone without daylight saving', () {
+    expect(
+      offsetChanges('Asia/Kolkata', DateTime.utc(2026), DateTime.utc(2027)),
+      isEmpty,
+    );
+    expect(
+      offsetChanges('UTC', DateTime.utc(2026), DateTime.utc(2027)),
+      isEmpty,
+    );
+  });
+
+  test('offset changes: the range includes its start and excludes its end', () {
+    final change = DateTime.utc(2026, 3, 8, 8);
+    expect(
+      offsetChanges(
+        'America/Chicago',
+        change,
+        change.add(const Duration(minutes: 1)),
+      ),
+      hasLength(1),
+    );
+    expect(
+      offsetChanges('America/Chicago', DateTime.utc(2026), change),
+      isEmpty,
+    );
+  });
+}
