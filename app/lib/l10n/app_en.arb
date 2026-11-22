@@ -1,0 +1,253 @@
+{
+  "@@locale": "en",
+  "accept": "Accept",
+  "agendaEmpty": "Nothing in the next four weeks",
+  "agendaTitle": "From {date}",
+  "@agendaTitle": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "appLanguage": "App language",
+  "attendees": "Attendees",
+  "attendeesField": "Attendees (optional)",
+  "attendeesHelp": "Email addresses, separated by commas. Without any, this is a plain event.",
+  "awaitingAnswer": "Awaiting your answer",
+  "back": "Back",
+  "badEmails": "Not an email address: {list}",
+  "@badEmails": {
+    "placeholders": {
+      "list": {
+        "type": "String"
+      }
+    }
+  },
+  "calendar": "Calendar",
+  "cancelEvent": "Cancel event",
+  "cancelOccurrence": "Cancel this occurrence",
+  "cancelSeries": "Cancel the whole series",
+  "clear": "Clear",
+  "confirmDelete": "Delete this event?",
+  "conflicts": "Conflicts",
+  "copy": "Copy",
+  "courtesyLineSetting": "Add a UTC note to invitations",
+  "daysUnit": "{count, plural, =1{day} other{days}}",
+  "@daysUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "decline": "Decline",
+  "delete": "Delete",
+  "deviceZone": "This device's time zone: {zone}. Unitempo uses it only to show local times.",
+  "@deviceZone": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "dstNote": "From {date}, this shows as {newTime} in {city} instead of {oldTime}.",
+  "@dstNote": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      },
+      "newTime": {
+        "type": "String"
+      },
+      "city": {
+        "type": "String"
+      },
+      "oldTime": {
+        "type": "String"
+      }
+    }
+  },
+  "duration": "Duration",
+  "edit": "Edit",
+  "editEvent": "Edit event",
+  "endAfter": "After",
+  "endNever": "No end",
+  "endOn": "On a date",
+  "every": "Every",
+  "invitationLanguage": "Invitation language",
+  "invitationLanguageHelp": "The language of the line to say and the note in invitations. The person you invite may not share your language.",
+  "languageEnglish": "English",
+  "languageGerman": "German",
+  "languageSameAsApp": "Same as the app",
+  "languageSystem": "System language",
+  "lastUtcDay": "Last day (UTC): {date}",
+  "@lastUtcDay": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "lineToSay": "The line to say",
+  "localTimeMoves": "Daylight saving",
+  "location": "Location (optional)",
+  "meetingLink": "Meeting link (optional)",
+  "minutes": "{count} min",
+  "@minutes": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "moreEvents": "+{count} more",
+  "@moreEvents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "newEvent": "New event",
+  "next": "Next",
+  "noConflicts": "None in your calendars",
+  "nowLine": "Now {utc} UTC · {local}",
+  "@nowLine": {
+    "placeholders": {
+      "utc": {
+        "type": "String"
+      },
+      "local": {
+        "type": "String"
+      }
+    }
+  },
+  "occurrencesUnit": "{count, plural, =1{time} other{times}}",
+  "@occurrencesUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "onUtcWeekdays": "On these UTC weekdays",
+  "organizedBy": "Organized by {email}",
+  "@organizedBy": {
+    "placeholders": {
+      "email": {
+        "type": "String"
+      }
+    }
+  },
+  "partOfSeries": "Part of a series",
+  "pickDate": "Pick a date",
+  "pickTime": "Pick a time",
+  "pickZone": "Their city or time zone",
+  "previewAndSend": "Preview and send",
+  "previewCancelOccurrence": "Cancel this occurrence?",
+  "previewCancelSeries": "Cancel the whole series?",
+  "previewCancellation": "Send this cancellation?",
+  "previewDescription": "Note in the invitation",
+  "previewInvitation": "Send this invitation?",
+  "previewNoOne": "No one; this event has no attendees",
+  "previewProviderSends": "Your calendar provider sends this to each attendee, who sees it in their own local time.",
+  "previewRepeats": "Repeats",
+  "previewSubject": "Title",
+  "previewTo": "To",
+  "previewUpdate": "Send this update?",
+  "previewWhen": "When",
+  "previous": "Previous",
+  "refresh": "Refresh",
+  "repeat": "Repeat",
+  "repeatDaily": "Daily",
+  "repeatNone": "Does not repeat",
+  "repeatWeekly": "Weekly",
+  "repeatsCount": ", {count} times",
+  "@repeatsCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatsDaily": "{interval, plural, =1{Every day} other{Every {interval} days}}",
+  "@repeatsDaily": {
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      }
+    }
+  },
+  "repeatsUntil": ", until {date}",
+  "@repeatsUntil": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "repeatsWeekly": "{interval, plural, =1{Every week on {days}} other{Every {interval} weeks on {days}}}",
+  "@repeatsWeekly": {
+    "placeholders": {
+      "interval": {
+        "type": "int"
+      },
+      "days": {
+        "type": "String"
+      }
+    }
+  },
+  "save": "Save",
+  "send": "Send",
+  "seriesInvalid": "Enter an interval and an end of at least 1.",
+  "seriesNotEditable": "A series can't be edited. Cancel it and create it again.",
+  "settings": "Settings",
+  "startHelp": "Type a UTC time, or paste one with an offset, such as 2026-03-13T10:00-05:00",
+  "startUtc": "Start (UTC)",
+  "statusAccepted": "Accepted",
+  "statusDeclined": "Declined",
+  "statusNeedsAction": "No answer yet",
+  "statusTentative": "Maybe",
+  "tentative": "Maybe",
+  "theirTime": "Their time",
+  "title": "Title",
+  "today": "Today",
+  "untilTime": "until {end} UTC ({minutes} min)",
+  "@untilTime": {
+    "placeholders": {
+      "end": {
+        "type": "String"
+      },
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
+  "viewAgenda": "Agenda",
+  "viewDay": "Day",
+  "viewMonth": "Month",
+  "viewWeek": "Week",
+  "weekTitle": "{month} · Week {week}",
+  "@weekTitle": {
+    "placeholders": {
+      "month": {
+        "type": "String"
+      },
+      "week": {
+        "type": "int"
+      }
+    }
+  },
+  "weeksUnit": "{count, plural, =1{week} other{weeks}}",
+  "@weeksUnit": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "yourAnswer": "Your answer",
+  "yourTime": "Your time",
+  "zoneNotKept": "Shown here only, never saved"
+}

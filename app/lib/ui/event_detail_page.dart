@@ -1,0 +1,245 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+import '../app.dart';
+import 'editor/event_editor_page.dart';
+import 'editor/send_preview.dart';
+import 'event_style.dart';
+
+class EventDetailPage extends StatefulWidget {
+  const EventDetailPage({super.key, required this.event});
+
+  final CalendarEvent event;
+
+  @override
+  State<EventDetailPage> createState() => _EventDetailPageState();
+}
+
+class _EventDetailPageState extends State<EventDetailPage> {
+  late CalendarEvent _event = widget.event;
+  var _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _refresh();
+    }
+  }
+
+  Future<void> _refresh() async {
+    final fresh = await AppScope.of(context).store.refresh(_event);
+    if (mounted) setState(() => _event = fresh);
+  }
+
+  Future<void> _respond(Response response) async {
+    await AppScope.of(context).store.respond(_event, response);
+    await _refresh();
+  }
+
+  Future<void> _edit() async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) =>
+            EventEditorPage(start: _event.startUtc, editing: _event),
+      ),
+    );
+    if (saved == true) await _refresh();
+  }
+
+  Future<void> _cancel({required bool wholeSeries}) async {
+    final store = AppScope.of(context).store;
+    final navigator = Navigator.of(context);
+    final confirmed = await showSendPreview(
+      context,
+      kind: wholeSeries
+          ? SendKind.cancelSeries
+          : _event.seriesId != null
+          ? SendKind.cancelOccurrence
+          : SendKind.cancel,
+      title: _event.title,
+      startUtc: _event.startUtc,
+      endUtc: _event.endUtc,
+      recipients: [for (final a in _event.attendees) a.email],
+    );
+    if (!confirmed) return;
+    if (wholeSeries) {
+      await store.cancelSeries(_event);
+    } else if (_event.seriesId != null) {
+      await store.cancelOccurrence(_event);
+    } else {
+      await store.cancel(_event);
+    }
+    navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final scope = AppScope.of(context);
+    final theme = Theme.of(context);
+    final locale = context.timeLocale;
+    final e = _event;
+    final calendar = scope.store.calendar(e.calendarId);
+    final minutes = e.duration.inMinutes;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(e.title)),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              formatLong(e.startUtc, locale: locale),
+              style: theme.textTheme.headlineSmall,
+            ),
+            const SizedBox(height: 4),
+            Text(l.untilTime(formatClock(e.endUtc), minutes)),
+            Text(
+              localLabel(context, e.startUtc, scope.deviceZone),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: 16),
+            if (calendar != null)
+              _Fact(icon: Icons.calendar_today_outlined, text: calendar.name),
+            if (e.seriesId != null)
+              _Fact(icon: Icons.repeat, text: l.partOfSeries),
+            if (e.organizerEmail != null && !e.userIsOrganizer)
+              _Fact(
+                icon: Icons.person_outline,
+                text: l.organizedBy(e.organizerEmail!),
+              ),
+            if (e.location case final location?)
+              _Fact(icon: Icons.place_outlined, text: location),
+            if (e.onlineMeetingUrl case final url?)
+              _Fact(icon: Icons.videocam_outlined, text: url, selectable: true),
+            if (e.isInvitation) ...[
+              const SizedBox(height: 16),
+              Text(
+                e.awaitingAnswer ? l.awaitingAnswer : l.yourAnswer,
+                style: theme.textTheme.titleSmall,
+              ),
+              const SizedBox(height: 8),
+              SegmentedButton<Response>(
+                emptySelectionAllowed: true,
+                segments: [
+                  ButtonSegment(
+                    value: Response.accepted,
+                    label: Text(l.accept),
+                  ),
+                  ButtonSegment(
+                    value: Response.tentative,
+                    label: Text(l.tentative),
+                  ),
+                  ButtonSegment(
+                    value: Response.declined,
+                    label: Text(l.decline),
+                  ),
+                ],
+                selected: {?e.userResponse},
+                onSelectionChanged: (s) {
+                  if (s.isNotEmpty) _respond(s.single);
+                },
+              ),
+            ],
+            if (e.attendees.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(l.attendees, style: theme.textTheme.titleSmall),
+                  ),
+                  IconButton(
+                    tooltip: l.refresh,
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh),
+                  ),
+                ],
+              ),
+              for (final a in e.attendees)
+                ListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(attendeeStatusIcon(a.status)),
+                  title: Text(a.name ?? a.email),
+                  subtitle: Text(attendeeStatusLabel(context, a.status)),
+                ),
+            ],
+            if (e.userIsOrganizer) ...[
+              const SizedBox(height: 24),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (e.seriesId == null)
+                    FilledButton.tonalIcon(
+                      onPressed: _edit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(l.edit),
+                    ),
+                  OutlinedButton.icon(
+                    onPressed: () => _cancel(wholeSeries: false),
+                    icon: const Icon(Icons.event_busy_outlined),
+                    label: Text(
+                      e.seriesId != null
+                          ? l.cancelOccurrence
+                          : e.isPlain
+                          ? l.delete
+                          : l.cancelEvent,
+                    ),
+                  ),
+                  if (e.seriesId != null)
+                    OutlinedButton.icon(
+                      onPressed: () => _cancel(wholeSeries: true),
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                      label: Text(l.cancelSeries),
+                    ),
+                ],
+              ),
+              if (e.seriesId != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  l.seriesNotEditable,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({
+    required this.icon,
+    required this.text,
+    this.selectable = false,
+  });
+
+  final IconData icon;
+  final String text;
+  final bool selectable;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 4),
+    child: Row(
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(width: 12),
+        Expanded(child: selectable ? SelectableText(text) : Text(text)),
+      ],
+    ),
+  );
+}

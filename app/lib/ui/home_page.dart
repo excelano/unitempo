@@ -1,0 +1,223 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+import '../app.dart';
+import 'days.dart';
+import 'editor/event_editor_page.dart';
+import 'event_detail_page.dart';
+import 'event_style.dart';
+import 'settings_page.dart';
+import 'views/agenda_view.dart';
+import 'views/month_view.dart';
+import 'views/time_grid.dart';
+
+enum CalendarView { day, week, month, agenda }
+
+const _agendaDays = 28;
+
+class HomePage extends StatefulWidget {
+  const HomePage({super.key});
+
+  @override
+  State<HomePage> createState() => _HomePageState();
+}
+
+class _HomePageState extends State<HomePage> {
+  var _view = CalendarView.week;
+  DateTime? _anchor;
+  late final Timer _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 30), (_) => setState(() {}));
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_anchor == null) _go(utcDay(AppScope.of(context).nowUtc()));
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  (DateTime, DateTime) get _range {
+    final anchor = _anchor!;
+    return switch (_view) {
+      CalendarView.day => (anchor, addDays(anchor, 1)),
+      CalendarView.week => (mondayOf(anchor), addDays(mondayOf(anchor), 7)),
+      CalendarView.month => (
+        MonthView.firstShown(firstOfMonth(anchor)),
+        addDays(MonthView.firstShown(firstOfMonth(anchor)), 42),
+      ),
+      CalendarView.agenda => (anchor, addDays(anchor, _agendaDays)),
+    };
+  }
+
+  void _go(DateTime anchor, [CalendarView? view]) {
+    setState(() {
+      _anchor = anchor;
+      if (view != null) _view = view;
+    });
+    final (from, to) = _range;
+    AppScope.of(context).store.show(from, to);
+  }
+
+  void _step(int direction) {
+    final anchor = _anchor!;
+    _go(switch (_view) {
+      CalendarView.day => addDays(anchor, direction),
+      CalendarView.week => addDays(anchor, 7 * direction),
+      CalendarView.month => firstOfMonth(anchor, direction),
+      CalendarView.agenda => addDays(anchor, _agendaDays * direction),
+    });
+  }
+
+  String _title(BuildContext context) {
+    final locale = context.timeLocale;
+    final anchor = _anchor!;
+    return switch (_view) {
+      CalendarView.day => formatDate(anchor, locale: locale),
+      CalendarView.week => context.l10n.weekTitle(
+        '${locale.month(mondayOf(anchor).month)} ${mondayOf(anchor).year}',
+        _isoWeek(mondayOf(anchor)),
+      ),
+      CalendarView.month => '${locale.month(anchor.month)} ${anchor.year}',
+      CalendarView.agenda => context.l10n.agendaTitle(
+        formatDate(anchor, locale: locale),
+      ),
+    };
+  }
+
+  Future<void> _openEditor(DateTime start) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => EventEditorPage(start: start)));
+
+  Future<void> _openEvent(CalendarEvent event) => Navigator.of(context)
+      .push(MaterialPageRoute(builder: (_) => EventDetailPage(event: event)));
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    final l = context.l10n;
+    final now = scope.nowUtc();
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(_title(context)),
+            Text(
+              l.nowLine(
+                formatClock(now),
+                localLabel(context, now, scope.deviceZone),
+              ),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: l.previous,
+            icon: const Icon(Icons.chevron_left),
+            onPressed: () => _step(-1),
+          ),
+          TextButton(onPressed: () => _go(utcDay(now)), child: Text(l.today)),
+          IconButton(
+            tooltip: l.next,
+            icon: const Icon(Icons.chevron_right),
+            onPressed: () => _step(1),
+          ),
+          IconButton(
+            tooltip: l.settings,
+            icon: const Icon(Icons.settings_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
+          ),
+          const SizedBox(width: 8),
+        ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(52),
+          child: Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SegmentedButton<CalendarView>(
+              showSelectedIcon: false,
+              segments: [
+                ButtonSegment(value: CalendarView.day, label: Text(l.viewDay)),
+                ButtonSegment(
+                  value: CalendarView.week,
+                  label: Text(l.viewWeek),
+                ),
+                ButtonSegment(
+                  value: CalendarView.month,
+                  label: Text(l.viewMonth),
+                ),
+                ButtonSegment(
+                  value: CalendarView.agenda,
+                  label: Text(l.viewAgenda),
+                ),
+              ],
+              selected: {_view},
+              onSelectionChanged: (s) => _go(_anchor!, s.single),
+            ),
+          ),
+        ),
+      ),
+      body: ListenableBuilder(
+        listenable: scope.store,
+        builder: (context, _) => _body(scope.store.events),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openEditor(_nextHour(now)),
+        icon: const Icon(Icons.add),
+        label: Text(l.newEvent),
+      ),
+    );
+  }
+
+  Widget _body(List<CalendarEvent> events) {
+    final (from, _) = _range;
+    return switch (_view) {
+      CalendarView.day || CalendarView.week => TimeGrid(
+        days: [
+          for (var d = 0; d < (_view == CalendarView.day ? 1 : 7); d++)
+            addDays(from, d),
+        ],
+        events: events,
+        onSlot: _openEditor,
+        onEvent: _openEvent,
+        onDay: (day) => _go(day, CalendarView.day),
+      ),
+      CalendarView.month => MonthView(
+        month: firstOfMonth(_anchor!),
+        events: events,
+        onDay: (day) => _go(day, CalendarView.day),
+        onEvent: _openEvent,
+      ),
+      CalendarView.agenda => AgendaView(events: events, onEvent: _openEvent),
+    };
+  }
+}
+
+DateTime _nextHour(DateTime now) =>
+    DateTime.utc(now.year, now.month, now.day, now.hour + 1);
+
+/// The ISO 8601 week number of the week starting on [monday].
+int _isoWeek(DateTime monday) {
+  final thursday = addDays(monday, 3);
+  final firstThursday = mondayOf(DateTime.utc(thursday.year, 1, 4))
+      .add(const Duration(days: 3));
+  return thursday.difference(firstThursday).inDays ~/ 7 + 1;
+}

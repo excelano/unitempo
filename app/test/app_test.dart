@@ -1,0 +1,149 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo/app.dart';
+import 'package:unitempo/sample/sample_provider.dart';
+import 'package:unitempo/state/calendar_store.dart';
+import 'package:unitempo/state/settings.dart';
+import 'package:unitempo/ui/editor/event_editor_page.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+final _now = DateTime.utc(2026, 3, 11, 12);
+
+Future<AppScope> _pump(WidgetTester tester, {Locale? locale}) async {
+  tester.view.physicalSize = const Size(1280, 900);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  final scope = AppScope(
+    settings: Settings()..appLocale = locale,
+    store: CalendarStore([SampleProvider(now: _now)]),
+    deviceZone: 'America/Chicago',
+    clock: () => _now,
+    child: const UnitempoApp(),
+  );
+  await tester.pumpWidget(scope);
+  await tester.pumpAndSettle();
+  return scope;
+}
+
+void main() {
+  testWidgets('week view shows UTC days, events and the local scale', (
+    tester,
+  ) async {
+    await _pump(tester);
+    expect(find.text('March 2026 · Week 11'), findsOneWidget);
+    expect(find.text('Mon 9'), findsOneWidget);
+    expect(find.text('Focus block'), findsOneWidget);
+    expect(find.text('19:00 −1d'), findsOneWidget);
+  });
+
+  testWidgets('every view renders in German', (tester) async {
+    await _pump(tester, locale: const Locale('de'));
+    expect(find.text('März 2026 · KW 11'), findsOneWidget);
+    for (final view in ['Tag', 'Monat', 'Agenda', 'Woche']) {
+      await tester.tap(find.text(view));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    }
+    await tester.tap(find.text('Neuer Termin'));
+    await tester.pumpAndSettle();
+    expect(find.text('Zum Ansagen'), findsOneWidget);
+  });
+
+  testWidgets('the editor converts a pasted time and flags the local day', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Start (UTC)'),
+      '2026-03-12T19:00-05:00',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Friday, March 13 · 00:00 UTC'), findsOneWidget);
+    expect(find.text('Thu 19:00'), findsOneWidget);
+    expect(find.text('−1d'), findsOneWidget);
+  });
+
+  testWidgets('the start field rejects a mismatched weekday', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Start (UTC)'),
+      'Thu March 13 2026 15:00',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('March 13, 2026 is a Friday'), findsOneWidget);
+  });
+
+  testWidgets('answering an invitation is read back from the provider', (
+    tester,
+  ) async {
+    final scope = await _pump(tester);
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Roadmap review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Awaiting your answer'), findsOneWidget);
+    await tester.tap(find.text('Accept'));
+    await tester.pumpAndSettle();
+    expect(find.text('Your answer'), findsOneWidget);
+    final roadmap = scope.store.events.firstWhere(
+      (e) => e.title == 'Roadmap review',
+    );
+    expect(roadmap.userResponse, Response.accepted);
+  });
+
+  testWidgets('a plain event saves without a preview', (tester) async {
+    final scope = await _pump(tester);
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Planning');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Start (UTC)'),
+      '2026-03-12T09:00Z',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventEditorPage), findsNothing);
+    expect(scope.store.events.map((e) => e.title), contains('Planning'));
+  });
+
+  testWidgets('an invitation is sent only after its preview is confirmed', (
+    tester,
+  ) async {
+    final scope = await _pump(tester);
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Sync');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Start (UTC)'),
+      '2026-03-13T15:00Z',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Attendees (optional)'),
+      'maria@example.com',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Preview and send'));
+    await tester.pumpAndSettle();
+    expect(find.text('Send this invitation?'), findsOneWidget);
+    expect(
+      find.text(courtesyLine(DateTime.utc(2026, 3, 13, 15))),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(scope.store.events.map((e) => e.title), isNot(contains('Sync')));
+    await tester.tap(find.text('Preview and send'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Send'));
+    await tester.pumpAndSettle();
+    expect(scope.store.events.map((e) => e.title), contains('Sync'));
+  });
+}

@@ -1,0 +1,90 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+import '../../app.dart';
+import '../days.dart';
+import '../event_style.dart';
+
+/// The events ahead, one heading per UTC day that has any.
+class AgendaView extends StatelessWidget {
+  const AgendaView({super.key, required this.events, required this.onEvent});
+
+  final List<CalendarEvent> events;
+  final ValueChanged<CalendarEvent> onEvent;
+
+  @override
+  Widget build(BuildContext context) {
+    if (events.isEmpty) return Center(child: Text(context.l10n.agendaEmpty));
+    final theme = Theme.of(context);
+    final zone = AppScope.of(context).deviceZone;
+    final locale = context.timeLocale;
+    final rows = <Widget>[];
+    DateTime? heading;
+    for (final e in events) {
+      final day = utcDay(e.startUtc);
+      if (day != heading) {
+        heading = day;
+        rows.add(
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
+            child: Text(
+              formatLongDate(day, locale: locale, year: true),
+              style: theme.textTheme.titleSmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
+          ),
+        );
+      }
+      final (fill, ink) = calendarColors(context, e.calendarId);
+      rows.add(
+        ListTile(
+          onTap: () => onEvent(e),
+          leading: Container(
+            width: 64,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: e.awaitingAnswer ? null : fill,
+              border: Border.all(color: ink.withValues(alpha: 0.6)),
+              borderRadius: BorderRadius.circular(6),
+            ),
+            child: FittedBox(
+              child: Column(
+                children: [
+                  Text(
+                    formatClock(e.startUtc),
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      color: e.awaitingAnswer ? null : ink,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  Text(
+                    'UTC',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: e.awaitingAnswer ? null : ink,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          title: Text(
+            e.title,
+            style: e.userResponse == Response.declined
+                ? const TextStyle(decoration: TextDecoration.lineThrough)
+                : null,
+          ),
+          subtitle: Text(
+            '${formatClock(e.startUtc)}–${formatClock(e.endUtc)} UTC · '
+            '${localLabel(context, e.startUtc, zone)}',
+          ),
+          trailing: e.isPlain ? null : ResponseBadges(e, size: 14),
+        ),
+      );
+    }
+    return ListView(padding: const EdgeInsets.only(bottom: 88), children: rows);
+  }
+}

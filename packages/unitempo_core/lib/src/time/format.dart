@@ -8,14 +8,20 @@ import 'zone.dart';
 String formatLong(DateTime instant, {TimeLocale locale = TimeLocale.en}) =>
     '${formatLongDate(instant, locale: locale)} · ${formatClock(instant)} UTC';
 
-/// `Friday, March 13`
-String formatLongDate(DateTime instant, {TimeLocale locale = TimeLocale.en}) {
+/// `Friday, March 13`, or with [year] `Friday, March 13, 2026`
+String formatLongDate(
+  DateTime instant, {
+  TimeLocale locale = TimeLocale.en,
+  bool year = false,
+}) {
   final t = instant.toUtc();
   final weekday = locale.weekday(t.weekday);
   final month = locale.month(t.month);
-  return switch (locale) {
-    TimeLocale.en => '$weekday, $month ${t.day}',
-    TimeLocale.de => '$weekday, ${t.day}. $month',
+  return switch ((locale, year)) {
+    (TimeLocale.en, false) => '$weekday, $month ${t.day}',
+    (TimeLocale.en, true) => '$weekday, $month ${t.day}, ${t.year}',
+    (TimeLocale.de, false) => '$weekday, ${t.day}. $month',
+    (TimeLocale.de, true) => '$weekday, ${t.day}. $month ${t.year}',
   };
 }
 

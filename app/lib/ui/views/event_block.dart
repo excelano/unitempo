@@ -1,0 +1,101 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+import '../../app.dart';
+import '../event_style.dart';
+
+/// An event drawn in the day and week grids.
+class EventBlock extends StatelessWidget {
+  const EventBlock(this.event, {super.key, required this.onTap});
+
+  final CalendarEvent event;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (fill, ink) = calendarColors(context, event.calendarId);
+    final scheme = Theme.of(context).colorScheme;
+    final awaiting = event.awaitingAnswer;
+    final declined = event.userResponse == Response.declined;
+    final background = awaiting ? scheme.surface : fill;
+    final text = awaiting ? scheme.onSurface : ink;
+    final local = localTime(event.startUtc, AppScope.of(context).deviceZone);
+    final flag = formatDayOffset(local.dayOffset);
+    final localText =
+        '${formatLocal(local, locale: context.timeLocale)}${flag.isEmpty ? '' : ' $flag'}';
+    final title = TextStyle(
+      fontSize: 12,
+      fontWeight: FontWeight.w600,
+      color: text,
+      decoration: declined ? TextDecoration.lineThrough : null,
+    );
+    final detail = TextStyle(fontSize: 11, color: text);
+
+    return Opacity(
+      opacity: declined ? 0.55 : 1,
+      child: Material(
+        color: background,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(6),
+          side: awaiting
+              ? BorderSide(color: ink, width: 1.5)
+              : BorderSide(color: scheme.surface, width: 0.5),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+            child: LayoutBuilder(
+              builder: (context, size) {
+                final timed = size.maxHeight >= 30;
+                final roomy = size.maxHeight >= 46;
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            timed
+                                ? event.title
+                                : '${formatClock(event.startUtc)} ${event.title}',
+                            style: title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        if (!event.isPlain)
+                          ResponseBadges(event, color: text, size: 10),
+                      ],
+                    ),
+                    if (timed)
+                      Text(
+                        '${formatClock(event.startUtc)}–${formatClock(event.endUtc)}'
+                        '${roomy ? '' : '  $localText'}',
+                        style: detail,
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                      ),
+                    if (roomy)
+                      Text(
+                        localText,
+                        style: detail.copyWith(
+                          color: text.withValues(alpha: 0.75),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.clip,
+                      ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

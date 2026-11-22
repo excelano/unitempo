@@ -85,6 +85,11 @@ void moreFormats() {
     expect(formatDate(friday13, locale: TimeLocale.de), 'Fr 13. Mär 2026');
     expect(formatClock(DateTime.utc(2026, 3, 13, 7, 5)), '07:05');
     expect(formatLongDate(friday13), 'Friday, March 13');
+    expect(formatLongDate(friday13, year: true), 'Friday, March 13, 2026');
+    expect(
+      formatLongDate(friday13, locale: TimeLocale.de, year: true),
+      'Freitag, 13. März 2026',
+    );
     expect(
       formatLongDate(friday13, locale: TimeLocale.de),
       'Freitag, 13. März',

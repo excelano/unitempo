@@ -1,0 +1,851 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+import '../../app.dart';
+import '../../state/calendar_store.dart';
+import '../days.dart';
+import 'send_preview.dart';
+
+enum _SeriesEnd { never, count, until }
+
+const _durations = [15, 30, 45, 60, 90, 120, 180];
+const _conflictWindow = Duration(days: 84);
+const _noteWindow = Duration(days: 365);
+final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
+
+/// Creates an event at [start], or edits [editing], which the user
+/// organizes and which is not part of a series.
+class EventEditorPage extends StatefulWidget {
+  const EventEditorPage({super.key, required this.start, this.editing});
+
+  final DateTime start;
+  final CalendarEvent? editing;
+
+  @override
+  State<EventEditorPage> createState() => _EventEditorPageState();
+}
+
+class _EventEditorPageState extends State<EventEditorPage> {
+  late final _title = TextEditingController(text: widget.editing?.title);
+  late final _startText = TextEditingController(text: formatIso(widget.start));
+  late final _attendees = TextEditingController(
+    text: widget.editing?.attendees.map((a) => a.email).join(', '),
+  );
+  late final _location = TextEditingController(text: widget.editing?.location);
+  late final _link = TextEditingController(
+    text: widget.editing?.onlineMeetingUrl,
+  );
+  late final _interval = TextEditingController(text: '1');
+  late final _count = TextEditingController(text: '10');
+
+  late DateTime _start = widget.start;
+  String? _startError;
+  late int _minutes = widget.editing?.duration.inMinutes ?? 60;
+  RecurrenceFrequency? _frequency;
+  late Set<int> _weekdays = {_start.weekday};
+  var _end = _SeriesEnd.never;
+  DateTime? _untilDay;
+  String? _calendarId;
+  TimeLocale? _invitationLocale;
+  String? _counterpartZone;
+  var _conflicts = <CalendarEvent>[];
+  var _conflictCheck = 0;
+
+  bool get _editing => widget.editing != null;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _calendarId ??=
+        widget.editing?.calendarId ??
+        AppScope.of(context).store.writableCalendars.firstOrNull?.id;
+    _invitationLocale ??= context.invitationLocale;
+    if (_conflictCheck == 0) _checkConflicts();
+  }
+
+  @override
+  void dispose() {
+    for (final c in [
+      _title,
+      _startText,
+      _attendees,
+      _location,
+      _link,
+      _interval,
+      _count,
+    ]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  List<String> get _emails => [
+    for (final part in _attendees.text.split(RegExp(r'[,;\s]+')))
+      if (part.isNotEmpty) part,
+  ];
+
+  List<String> get _badEmails => [
+    for (final e in _emails)
+      if (!_emailPattern.hasMatch(e)) e,
+  ];
+
+  int? get _intervalValue => int.tryParse(_interval.text);
+  int? get _countValue => int.tryParse(_count.text);
+
+  /// The series as entered, or null for a single event. Throws
+  /// [ArgumentError] when the entry is not a valid series.
+  UtcRecurrence? get _recurrence {
+    final frequency = _frequency;
+    if (frequency == null) return null;
+    return UtcRecurrence(
+      frequency: frequency,
+      interval: _intervalValue ?? 0,
+      weekdays: frequency == RecurrenceFrequency.weekly ? _weekdays : const {},
+      count: _end == _SeriesEnd.count ? (_countValue ?? 0) : null,
+      untilUtc: _end == _SeriesEnd.until && _untilDay != null
+          ? addDays(_untilDay!, 1).subtract(const Duration(milliseconds: 1))
+          : null,
+    );
+  }
+
+  UtcRecurrence? get _validRecurrence {
+    try {
+      final r = _recurrence;
+      r?.occurrences(_start);
+      return r;
+    } on ArgumentError {
+      return null;
+    }
+  }
+
+  bool get _seriesInvalid => _frequency != null && _validRecurrence == null;
+
+  List<DateTime> _occurrences(Duration window) {
+    final r = _validRecurrence;
+    if (r == null) return [_start];
+    final end = _start.add(window);
+    return r.occurrences(_start).takeWhile((t) => t.isBefore(end)).toList();
+  }
+
+  void _setStart(DateTime start, {bool fromText = false}) {
+    setState(() {
+      _start = start;
+      _startError = null;
+      _weekdays = {..._weekdays, start.weekday};
+      if (!fromText) _startText.text = formatIso(start);
+    });
+    _checkConflicts();
+  }
+
+  void _onStartText(String text) {
+    try {
+      _setStart(
+        parseUtc(
+          text,
+          locale: context.timeLocale,
+          now: AppScope.of(context).nowUtc(),
+        ),
+        fromText: true,
+      );
+    } on TimeParseException catch (e) {
+      setState(() => _startError = e.message);
+    }
+  }
+
+  Future<void> _pickDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(_start.year, _start.month, _start.day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null) return;
+    _setStart(
+      DateTime.utc(
+        picked.year,
+        picked.month,
+        picked.day,
+        _start.hour,
+        _start.minute,
+      ),
+    );
+  }
+
+  Future<void> _pickTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: _start.hour, minute: _start.minute),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+    if (picked == null) return;
+    _setStart(
+      DateTime.utc(
+        _start.year,
+        _start.month,
+        _start.day,
+        picked.hour,
+        picked.minute,
+      ),
+    );
+  }
+
+  Future<void> _pickUntil() async {
+    final initial = _untilDay ?? addDays(_start, 90);
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(initial.year, initial.month, initial.day),
+      firstDate: DateTime(_start.year, _start.month, _start.day),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null) return;
+    setState(
+      () => _untilDay = DateTime.utc(picked.year, picked.month, picked.day),
+    );
+    _checkConflicts();
+  }
+
+  Future<void> _checkConflicts() async {
+    final check = ++_conflictCheck;
+    final store = AppScope.of(context).store;
+    final length = Duration(minutes: _minutes);
+    final starts = _occurrences(_conflictWindow);
+    final events = await store.fetch(starts.first, starts.last.add(length));
+    if (!mounted || check != _conflictCheck) return;
+    setState(() {
+      _conflicts = [
+        for (final e in events)
+          if (e.providerId != widget.editing?.providerId &&
+              e.userResponse != Response.declined &&
+              starts.any(
+                (s) =>
+                    e.startUtc.isBefore(s.add(length)) && e.endUtc.isAfter(s),
+              ))
+            e,
+      ];
+    });
+  }
+
+  /// "From Mon 9 Mar 2026, this shows as 10:00 in Chicago instead of
+  /// 09:00", for each zone shown.
+  List<String> _dstNotes() {
+    if (_validRecurrence == null) return const [];
+    final occurrences = _occurrences(_noteWindow);
+    final zones = {AppScope.of(context).deviceZone, ?_counterpartZone};
+    String wall(DateTime t, Duration offset) => formatClock(t.add(offset));
+    return [
+      for (final zone in zones)
+        for (final c in seriesOffsetChanges(occurrences, zone))
+          context.l10n.dstNote(
+            formatDate(c.atUtc, locale: context.timeLocale),
+            wall(c.atUtc, c.after),
+            zoneCity(zone),
+            wall(c.atUtc, c.before),
+          ),
+    ];
+  }
+
+  String? _repeatsText(UtcRecurrence? r) {
+    if (r == null) return null;
+    final l = context.l10n;
+    final locale = context.timeLocale;
+    final days = (r.weekdays.toList()..sort())
+        .map(locale.shortWeekday)
+        .join(', ');
+    final pattern = switch (r.frequency) {
+      RecurrenceFrequency.daily => l.repeatsDaily(r.interval),
+      RecurrenceFrequency.weekly => l.repeatsWeekly(r.interval, days),
+    };
+    final end = switch ((r.count, r.untilUtc)) {
+      (final n?, _) => l.repeatsCount(n),
+      (_, final until?) => l.repeatsUntil(formatDate(until, locale: locale)),
+      _ => '',
+    };
+    return '$pattern$end · ${formatClock(_start)} UTC';
+  }
+
+  Future<void> _save() async {
+    final settings = AppScope.of(context).settings;
+    final store = AppScope.of(context).store;
+    final navigator = Navigator.of(context);
+    final locale = _invitationLocale!;
+    final emails = _emails;
+    final recurrence = _validRecurrence;
+    final content = EventContent(
+      title: _title.text.trim(),
+      startUtc: _start,
+      endUtc: _start.add(Duration(minutes: _minutes)),
+      attendeeEmails: emails,
+      location: _location.text.trim().isEmpty ? null : _location.text.trim(),
+      onlineMeetingUrl: _link.text.trim().isEmpty ? null : _link.text.trim(),
+      description: emails.isNotEmpty && settings.courtesyLine
+          ? courtesyLine(_start, locale: locale)
+          : null,
+    );
+    if (emails.isNotEmpty) {
+      final confirmed = await showSendPreview(
+        context,
+        kind: _editing ? SendKind.update : SendKind.invitation,
+        title: content.title,
+        startUtc: content.startUtc,
+        endUtc: content.endUtc,
+        recipients: emails,
+        locale: locale,
+        repeats: _repeatsText(recurrence),
+        description: content.description,
+        notes: _dstNotes(),
+      );
+      if (!confirmed) return;
+    }
+    if (_editing) {
+      await store.update(widget.editing!, content);
+    } else {
+      await store.create(
+        NewEvent(
+          calendarId: _calendarId!,
+          content: content,
+          recurrence: recurrence,
+        ),
+      );
+    }
+    navigator.pop(true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final store = AppScope.of(context).store;
+    final canSave =
+        _title.text.trim().isNotEmpty &&
+        _startError == null &&
+        _badEmails.isEmpty &&
+        !_seriesInvalid &&
+        _calendarId != null;
+    final hasAttendees = _emails.isNotEmpty;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(_editing ? l.editEvent : l.newEvent),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton(
+              onPressed: canSave ? _save : null,
+              child: Text(hasAttendees ? l.previewAndSend : l.save),
+            ),
+          ),
+        ],
+      ),
+      body: LayoutBuilder(
+        builder: (context, size) {
+          final form = _form(context, store);
+          final guides = _Guides(
+            start: _start,
+            locale: _invitationLocale!,
+            counterpartZone: _counterpartZone,
+            onCounterpartZone: (zone) =>
+                setState(() => _counterpartZone = zone),
+            conflicts: _conflicts,
+            dstNotes: _dstNotes(),
+          );
+          if (size.maxWidth < 900) {
+            return ListView(
+              padding: const EdgeInsets.all(16),
+              children: [...form, const SizedBox(height: 16), guides],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                flex: 3,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: form,
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [guides],
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  List<Widget> _form(BuildContext context, CalendarStore store) {
+    final l = context.l10n;
+    final locale = context.timeLocale;
+    final gap = const SizedBox(height: 16);
+    final durations = {..._durations, _minutes}.toList()..sort();
+
+    return [
+      TextField(
+        controller: _title,
+        autofocus: !_editing,
+        decoration: InputDecoration(
+          labelText: l.title,
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      gap,
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _startText,
+              decoration: InputDecoration(
+                labelText: l.startUtc,
+                helperText: l.startHelp,
+                helperMaxLines: 2,
+                errorText: _startError,
+                errorMaxLines: 2,
+                border: const OutlineInputBorder(),
+              ),
+              onChanged: _onStartText,
+            ),
+          ),
+          const SizedBox(width: 8),
+          IconButton.outlined(
+            tooltip: l.pickDate,
+            onPressed: _pickDate,
+            icon: const Icon(Icons.event),
+          ),
+          const SizedBox(width: 4),
+          IconButton.outlined(
+            tooltip: l.pickTime,
+            onPressed: _pickTime,
+            icon: const Icon(Icons.schedule),
+          ),
+        ],
+      ),
+      gap,
+      DropdownButtonFormField<int>(
+        initialValue: _minutes,
+        decoration: InputDecoration(
+          labelText: l.duration,
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          for (final m in durations)
+            DropdownMenuItem(value: m, child: Text(l.minutes(m))),
+        ],
+        onChanged: (m) {
+          setState(() => _minutes = m!);
+          _checkConflicts();
+        },
+      ),
+      gap,
+      TextField(
+        controller: _attendees,
+        decoration: InputDecoration(
+          labelText: l.attendeesField,
+          helperText: l.attendeesHelp,
+          errorText: _badEmails.isEmpty
+              ? null
+              : l.badEmails(_badEmails.join(', ')),
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+      if (_emails.isNotEmpty) ...[
+        gap,
+        DropdownButtonFormField<TimeLocale>(
+          initialValue: _invitationLocale,
+          decoration: InputDecoration(
+            labelText: l.invitationLanguage,
+            border: const OutlineInputBorder(),
+          ),
+          items: [
+            for (final t in TimeLocale.values)
+              DropdownMenuItem(value: t, child: Text(languageName(context, t))),
+          ],
+          onChanged: (t) => setState(() => _invitationLocale = t),
+        ),
+      ],
+      if (!_editing) ...[gap, ..._repeatFields(context, locale)],
+      gap,
+      DropdownButtonFormField<String>(
+        initialValue: _calendarId,
+        decoration: InputDecoration(
+          labelText: l.calendar,
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          for (final c in store.writableCalendars)
+            DropdownMenuItem(value: c.id, child: Text(c.name)),
+        ],
+        onChanged: _editing ? null : (id) => setState(() => _calendarId = id),
+      ),
+      gap,
+      TextField(
+        controller: _location,
+        decoration: InputDecoration(
+          labelText: l.location,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      gap,
+      TextField(
+        controller: _link,
+        decoration: InputDecoration(
+          labelText: l.meetingLink,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _repeatFields(BuildContext context, TimeLocale locale) {
+    final l = context.l10n;
+    final frequency = _frequency;
+    return [
+      DropdownButtonFormField<RecurrenceFrequency?>(
+        initialValue: frequency,
+        decoration: InputDecoration(
+          labelText: l.repeat,
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          DropdownMenuItem(value: null, child: Text(l.repeatNone)),
+          DropdownMenuItem(
+            value: RecurrenceFrequency.daily,
+            child: Text(l.repeatDaily),
+          ),
+          DropdownMenuItem(
+            value: RecurrenceFrequency.weekly,
+            child: Text(l.repeatWeekly),
+          ),
+        ],
+        onChanged: (f) {
+          setState(() => _frequency = f);
+          _checkConflicts();
+        },
+      ),
+      if (frequency != null) ...[
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Text(l.every),
+            const SizedBox(width: 8),
+            SizedBox(
+              width: 64,
+              child: TextField(
+                controller: _interval,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: const InputDecoration(
+                  isDense: true,
+                  border: OutlineInputBorder(),
+                ),
+                onChanged: (_) {
+                  setState(() {});
+                  _checkConflicts();
+                },
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              frequency == RecurrenceFrequency.daily
+                  ? l.daysUnit(_intervalValue ?? 0)
+                  : l.weeksUnit(_intervalValue ?? 0),
+            ),
+          ],
+        ),
+        if (frequency == RecurrenceFrequency.weekly) ...[
+          const SizedBox(height: 12),
+          Text(l.onUtcWeekdays, style: Theme.of(context).textTheme.labelMedium),
+          const SizedBox(height: 4),
+          Wrap(
+            spacing: 6,
+            children: [
+              for (var d = 1; d <= 7; d++)
+                FilterChip(
+                  label: Text(locale.shortWeekday(d)),
+                  selected: _weekdays.contains(d),
+                  onSelected: d == _start.weekday
+                      ? null
+                      : (on) {
+                          setState(
+                            () => on ? _weekdays.add(d) : _weekdays.remove(d),
+                          );
+                          _checkConflicts();
+                        },
+                ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 12),
+        SegmentedButton<_SeriesEnd>(
+          segments: [
+            ButtonSegment(value: _SeriesEnd.never, label: Text(l.endNever)),
+            ButtonSegment(value: _SeriesEnd.count, label: Text(l.endAfter)),
+            ButtonSegment(value: _SeriesEnd.until, label: Text(l.endOn)),
+          ],
+          selected: {_end},
+          onSelectionChanged: (s) {
+            setState(() => _end = s.single);
+            if (_end == _SeriesEnd.until && _untilDay == null) _pickUntil();
+            _checkConflicts();
+          },
+        ),
+        if (_end == _SeriesEnd.count) ...[
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              SizedBox(
+                width: 80,
+                child: TextField(
+                  controller: _count,
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                  decoration: const InputDecoration(
+                    isDense: true,
+                    border: OutlineInputBorder(),
+                  ),
+                  onChanged: (_) {
+                    setState(() {});
+                    _checkConflicts();
+                  },
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(l.occurrencesUnit(_countValue ?? 0)),
+            ],
+          ),
+        ],
+        if (_end == _SeriesEnd.until) ...[
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _pickUntil,
+            icon: const Icon(Icons.event),
+            label: Text(
+              _untilDay == null
+                  ? l.pickDate
+                  : l.lastUtcDay(formatDate(_untilDay!, locale: locale)),
+            ),
+          ),
+        ],
+        if (_seriesInvalid)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              l.seriesInvalid,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(
+              _repeatsText(_validRecurrence)!,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+      ],
+    ];
+  }
+}
+
+String languageName(BuildContext context, TimeLocale locale) =>
+    switch (locale) {
+      TimeLocale.en => context.l10n.languageEnglish,
+      TimeLocale.de => context.l10n.languageGerman,
+    };
+
+/// The guides beside the start: local times, the line to say, conflicts
+/// and the dates a series' local time moves.
+class _Guides extends StatelessWidget {
+  const _Guides({
+    required this.start,
+    required this.locale,
+    required this.counterpartZone,
+    required this.onCounterpartZone,
+    required this.conflicts,
+    required this.dstNotes,
+  });
+
+  final DateTime start;
+  final TimeLocale locale;
+  final String? counterpartZone;
+  final ValueChanged<String?> onCounterpartZone;
+  final List<CalendarEvent> conflicts;
+  final List<String> dstNotes;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final scope = AppScope.of(context);
+    final line = formatLong(start, locale: locale);
+    final heading = theme.textTheme.labelLarge?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.lineToSay, style: heading),
+            Row(
+              children: [
+                Expanded(
+                  child: SelectableText(
+                    line,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.copy,
+                  icon: const Icon(Icons.copy),
+                  onPressed: () => Clipboard.setData(ClipboardData(text: line)),
+                ),
+              ],
+            ),
+            const Divider(height: 24),
+            Text(l.yourTime, style: heading),
+            _LocalTimeRow(start: start, zone: scope.deviceZone),
+            const SizedBox(height: 12),
+            Text(l.theirTime, style: heading),
+            if (counterpartZone case final zone?)
+              Row(
+                children: [
+                  Expanded(
+                    child: _LocalTimeRow(start: start, zone: zone),
+                  ),
+                  IconButton(
+                    tooltip: l.clear,
+                    icon: const Icon(Icons.close),
+                    onPressed: () => onCounterpartZone(null),
+                  ),
+                ],
+              )
+            else
+              _ZonePicker(onSelected: onCounterpartZone),
+            const Divider(height: 24),
+            Text(l.conflicts, style: heading),
+            if (conflicts.isEmpty)
+              Text(l.noConflicts)
+            else
+              for (final e in conflicts)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber,
+                        size: 18,
+                        color: theme.colorScheme.error,
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          '${e.title} · ${formatCompact(e.startUtc, locale: context.timeLocale)}'
+                          '–${formatClock(e.endUtc)}Z',
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            if (dstNotes.isNotEmpty) ...[
+              const Divider(height: 24),
+              Text(l.localTimeMoves, style: heading),
+              for (final note in dstNotes)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: Text(note),
+                ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LocalTimeRow extends StatelessWidget {
+  const _LocalTimeRow({required this.start, required this.zone});
+
+  final DateTime start;
+  final String zone;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final local = localTime(start, zone);
+    final flag = formatDayOffset(local.dayOffset);
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Text('${zoneCity(zone)}  ', style: theme.textTheme.bodyMedium),
+          Text(
+            formatLocal(local, locale: context.timeLocale),
+            style: theme.textTheme.titleMedium,
+          ),
+          if (flag.isNotEmpty) ...[
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: theme.colorScheme.tertiaryContainer,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Text(
+                flag,
+                style: theme.textTheme.labelLarge?.copyWith(
+                  color: theme.colorScheme.onTertiaryContainer,
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ZonePicker extends StatelessWidget {
+  const _ZonePicker({required this.onSelected});
+
+  final ValueChanged<String> onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final zones = ianaZones();
+    return Autocomplete<String>(
+      optionsBuilder: (value) {
+        final query = value.text.toLowerCase().replaceAll(' ', '_');
+        if (query.isEmpty) return const [];
+        return zones.where((z) => z.toLowerCase().contains(query)).take(20);
+      },
+      onSelected: onSelected,
+      fieldViewBuilder: (context, controller, focus, submit) => TextField(
+        controller: controller,
+        focusNode: focus,
+        onSubmitted: (_) => submit(),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: context.l10n.pickZone,
+          helperText: context.l10n.zoneNotKept,
+          prefixIcon: const Icon(Icons.public, size: 18),
+        ),
+      ),
+    );
+  }
+}

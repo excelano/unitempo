@@ -1,0 +1,93 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
+import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+import 'l10n/app_localizations.dart';
+import 'state/calendar_store.dart';
+import 'state/settings.dart';
+import 'ui/home_page.dart';
+
+const appName = 'Unitempo';
+
+typedef Clock = DateTime Function();
+
+/// What every screen reads: preferences, events, the device's zone and the
+/// clock.
+class AppScope extends InheritedWidget {
+  const AppScope({
+    super.key,
+    required this.settings,
+    required this.store,
+    required this.deviceZone,
+    required this.clock,
+    required super.child,
+  });
+
+  final Settings settings;
+  final CalendarStore store;
+  final String deviceZone;
+  final Clock clock;
+
+  DateTime nowUtc() => clock().toUtc();
+
+  static AppScope of(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<AppScope>()!;
+
+  @override
+  bool updateShouldNotify(AppScope oldWidget) =>
+      settings != oldWidget.settings ||
+      store != oldWidget.store ||
+      deviceZone != oldWidget.deviceZone;
+}
+
+class UnitempoApp extends StatelessWidget {
+  const UnitempoApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final settings = AppScope.of(context).settings;
+    return ListenableBuilder(
+      listenable: settings,
+      builder: (context, _) => MaterialApp(
+        title: appName,
+        theme: _theme(Brightness.light),
+        darkTheme: _theme(Brightness.dark),
+        locale: settings.appLocale,
+        localizationsDelegates: const [
+          AppLocalizations.delegate,
+          GlobalMaterialLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+        ],
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: const HomePage(),
+      ),
+    );
+  }
+}
+
+ThemeData _theme(Brightness brightness) => ThemeData(
+  colorScheme: ColorScheme.fromSeed(
+    seedColor: const Color(0xFF2B6CB0),
+    brightness: brightness,
+  ),
+);
+
+extension AppContext on BuildContext {
+  AppLocalizations get l10n => AppLocalizations.of(this);
+
+  /// The app language as the time core's locale.
+  TimeLocale get timeLocale => Localizations.localeOf(this).languageCode == 'de'
+      ? TimeLocale.de
+      : TimeLocale.en;
+
+  /// The language of what is sent to attendees.
+  TimeLocale get invitationLocale =>
+      AppScope.of(this).settings.invitationLocale ?? timeLocale;
+}
