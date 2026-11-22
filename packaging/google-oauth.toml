@@ -1,0 +1,30 @@
+# The Google Cloud registration Unitempo signs in through.
+
+[project]
+name = "Unitempo"
+id = "unitempo"
+id_fallback = "excelano-unitempo"
+
+[consent]
+app_name = "Unitempo"
+audience = "External"
+publishing_status = "Testing"
+home_page = "https://excelano.com/unitempo"
+authorized_domain = "excelano.com"
+
+[api]
+library_name = "Google Calendar API"
+service = "calendar-json.googleapis.com"
+
+[[scopes]]
+scope = "https://www.googleapis.com/auth/calendar.events"
+purpose = "Read, create, edit and answer events"
+
+[[scopes]]
+scope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
+purpose = "List the user's calendars"
+fallback = "https://www.googleapis.com/auth/calendar.readonly"
+
+[[clients]]
+type = "Desktop app"
+name = "Unitempo desktop"
