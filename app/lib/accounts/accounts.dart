@@ -11,17 +11,21 @@ import 'secret_store.dart';
 enum AccountKind { google }
 
 class ConnectedAccount {
-  const ConnectedAccount(this.kind, this.email, this.provider);
+  ConnectedAccount(this.kind, this.email, this.provider, this.tokens);
 
   final AccountKind kind;
   final String email;
   final CalendarProvider provider;
+
+  /// The latest tokens, replaced on every refresh.
+  OAuthTokens tokens;
 }
 
 typedef OpenBrowser = Future<void> Function(Uri url);
 
-/// The connected accounts, with their tokens in the secret store and
-/// nothing else kept.
+/// The connected accounts. Every account and its tokens are kept under one
+/// key of the secret store and written whole on every change: the Linux
+/// keyring plugin keeps only the key written last.
 class Accounts extends ChangeNotifier {
   Accounts({
     required this.secrets,
@@ -43,32 +47,25 @@ class Accounts extends ChangeNotifier {
   ];
 
   Future<void> load() async {
-    final index = await secrets.read(_indexKey);
-    final entries = index == null
+    final stored = await secrets.read(_key);
+    final entries = stored == null
         ? const <Map<String, Object?>>[]
-        : (jsonDecode(index) as List).cast<Map<String, Object?>>();
-    final loaded = <ConnectedAccount>[];
-    for (final entry in entries) {
-      final kind = AccountKind.values.byName(entry['kind']! as String);
-      final email = entry['email']! as String;
-      final tokens = await secrets.read(_tokensKey(kind, email));
-      if (tokens == null || googleClient == null) continue;
-      loaded.add(
-        _account(
-          kind,
-          email,
-          OAuthTokens.fromJson(jsonDecode(tokens) as Map<String, Object?>),
-        ),
-      );
-    }
-    _accounts = loaded;
+        : (jsonDecode(stored) as List).cast<Map<String, Object?>>();
+    _accounts = [
+      for (final entry in entries)
+        if (googleClient != null)
+          _account(
+            AccountKind.values.byName(entry['kind']! as String),
+            entry['email']! as String,
+            OAuthTokens.fromJson(entry['tokens']! as Map<String, Object?>),
+          ),
+    ];
     notifyListeners();
   }
 
   Future<void> connectGoogle({Future<void>? cancel}) async {
-    final client = googleClient!;
     final tokens = await signInWithLoopback(
-      client,
+      googleClient!,
       openBrowser: openBrowser,
       cancel: cancel,
     );
@@ -77,23 +74,21 @@ class Accounts extends ChangeNotifier {
       accessToken: () async => tokens.accessToken,
     );
     final email = await probe.primaryCalendarId();
-    await _saveTokens(AccountKind.google, email, tokens);
     _accounts = [
       for (final a in _accounts)
         if (!(a.kind == AccountKind.google && a.email == email)) a,
       _account(AccountKind.google, email, tokens),
     ];
-    await _saveIndex();
+    await _save();
     notifyListeners();
   }
 
   Future<void> disconnect(ConnectedAccount account) async {
-    await secrets.delete(_tokensKey(account.kind, account.email));
     _accounts = [
       for (final a in _accounts)
         if (a != account) a,
     ];
-    await _saveIndex();
+    await _save();
     notifyListeners();
   }
 
@@ -102,36 +97,33 @@ class Accounts extends ChangeNotifier {
     String email,
     OAuthTokens tokens,
   ) {
+    late final ConnectedAccount account;
     final session = OAuthSession(
       googleClient!,
       tokens,
-      onRefresh: (fresh) => _saveTokens(kind, email, fresh),
+      onRefresh: (fresh) {
+        account.tokens = fresh;
+        return _save();
+      },
     );
-    return ConnectedAccount(
+    return account = ConnectedAccount(
       kind,
       email,
       GoogleCalendarProvider(
         accountId: email,
         accessToken: session.accessToken,
       ),
+      tokens,
     );
   }
 
-  Future<void> _saveTokens(
-    AccountKind kind,
-    String email,
-    OAuthTokens tokens,
-  ) => secrets.write(_tokensKey(kind, email), jsonEncode(tokens.toJson()));
-
-  Future<void> _saveIndex() => secrets.write(
-    _indexKey,
+  Future<void> _save() => secrets.write(
+    _key,
     jsonEncode([
-      for (final a in _accounts) {'kind': a.kind.name, 'email': a.email},
+      for (final a in _accounts)
+        {'kind': a.kind.name, 'email': a.email, 'tokens': a.tokens.toJson()},
     ]),
   );
 }
 
-const _indexKey = 'accounts';
-
-String _tokensKey(AccountKind kind, String email) =>
-    'tokens:${kind.name}:$email';
+const _key = 'accounts';
