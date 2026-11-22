@@ -197,3 +197,46 @@ Future<OAuthTokens> _tokenRequest(
     if (httpClient == null) transport.close();
   }
 }
+
+/// Hands out a valid access token for one account, refreshing it when it
+/// expires; concurrent callers share one refresh. [onRefresh] persists the
+/// new tokens.
+class OAuthSession {
+  OAuthSession(
+    this.client,
+    this._tokens, {
+    required this.onRefresh,
+    DateTime Function()? now,
+    http.Client? httpClient,
+  }) : _now = now ?? DateTime.now,
+       _httpClient = httpClient;
+
+  final OAuthClient client;
+  final Future<void> Function(OAuthTokens tokens) onRefresh;
+  final DateTime Function() _now;
+  final http.Client? _httpClient;
+  OAuthTokens _tokens;
+  Future<OAuthTokens>? _refreshing;
+
+  Future<String> accessToken() async {
+    if (!_tokens.isExpired(_now().toUtc())) return _tokens.accessToken;
+    _refreshing ??= _refresh();
+    try {
+      return (await _refreshing!).accessToken;
+    } finally {
+      _refreshing = null;
+    }
+  }
+
+  Future<OAuthTokens> _refresh() async {
+    final fresh = await refreshOAuthTokens(
+      client,
+      _tokens.refreshToken,
+      httpClient: _httpClient,
+      now: _now,
+    );
+    _tokens = fresh;
+    await onRefresh(fresh);
+    return fresh;
+  }
+}

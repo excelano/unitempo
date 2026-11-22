@@ -10,6 +10,7 @@ import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
+  group('session', sessionTests);
   test('RFC 7636 appendix B challenge', () {
     expect(
       pkceChallenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'),
@@ -164,4 +165,49 @@ void main() {
     expect(back.isExpired(now.subtract(const Duration(minutes: 2))), isTrue);
     expect(back.isExpired(now.subtract(const Duration(minutes: 10))), isFalse);
   });
+}
+
+void sessionTests() {
+  final client = OAuthClient(
+    authorizationEndpoint: Uri.parse('https://auth.example/authorize'),
+    tokenEndpoint: Uri.parse('https://auth.example/token'),
+    clientId: 'client-1',
+    scopes: const ['s'],
+  );
+  var now = DateTime.utc(2026, 11, 22, 12);
+
+  test(
+    'a session refreshes once when the token expires and saves it',
+    () async {
+      var refreshes = 0;
+      final saved = <OAuthTokens>[];
+      final session = OAuthSession(
+        client,
+        OAuthTokens(
+          accessToken: 'a1',
+          refreshToken: 'r1',
+          expiresAt: now.add(const Duration(hours: 1)),
+        ),
+        onRefresh: (t) async => saved.add(t),
+        now: () => now,
+        httpClient: MockClient((request) async {
+          refreshes++;
+          return http.Response(
+            jsonEncode({'access_token': 'a2', 'expires_in': 3600}),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }),
+      );
+      expect(await session.accessToken(), 'a1');
+      now = now.add(const Duration(hours: 1));
+      final both = await Future.wait([
+        session.accessToken(),
+        session.accessToken(),
+      ]);
+      expect(both, ['a2', 'a2']);
+      expect(refreshes, 1);
+      expect(saved.single.refreshToken, 'r1');
+    },
+  );
 }
