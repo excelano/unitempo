@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
+  group('more formats', moreFormats);
   final friday13 = DateTime.utc(2026, 3, 13, 15);
 
   group('spec 4.1 table', () {
@@ -73,5 +74,42 @@ void main() {
       'Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', //
       'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember',
     ]);
+  });
+}
+
+void moreFormats() {
+  final friday13 = DateTime.utc(2026, 3, 13, 15);
+
+  test('date, clock and long date', () {
+    expect(formatDate(friday13), 'Fri 13 Mar 2026');
+    expect(formatDate(friday13, locale: TimeLocale.de), 'Fr 13. Mär 2026');
+    expect(formatClock(DateTime.utc(2026, 3, 13, 7, 5)), '07:05');
+    expect(formatLongDate(friday13), 'Friday, March 13');
+    expect(
+      formatLongDate(friday13, locale: TimeLocale.de),
+      'Freitag, 13. März',
+    );
+  });
+
+  test('local time and day offset labels', () {
+    final houston = localTime(DateTime.utc(2026, 1, 16, 1), 'America/Chicago');
+    expect(formatLocal(houston), 'Thu 19:00');
+    expect(formatLocal(houston, locale: TimeLocale.de), 'Do 19:00');
+    expect(formatDayOffset(-1), '−1d');
+    expect(formatDayOffset(1), '+1d');
+    expect(formatDayOffset(0), '');
+  });
+
+  test('spec 6.3 courtesy line', () {
+    expect(
+      courtesyLine(friday13),
+      'Scheduled for 15:00 UTC on Friday, March 13. '
+      'Your calendar shows this in your local time.',
+    );
+    expect(
+      courtesyLine(friday13, locale: TimeLocale.de),
+      'Geplant für 15:00 UTC am Freitag, 13. März. '
+      'Ihr Kalender zeigt den Termin in Ihrer Ortszeit an.',
+    );
   });
 }

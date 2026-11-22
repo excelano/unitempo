@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
+  group('zone names', zoneNames);
   group('spec 4.5 day offset', () {
     final vectors = [
       (
@@ -122,5 +123,19 @@ void main() {
       offsetChanges('America/Chicago', DateTime.utc(2026), change),
       isEmpty,
     );
+  });
+}
+
+void zoneNames() {
+  test('city of a zone', () {
+    expect(zoneCity('America/Chicago'), 'Chicago');
+    expect(zoneCity('America/Argentina/Buenos_Aires'), 'Buenos Aires');
+    expect(zoneCity('UTC'), 'UTC');
+  });
+
+  test('zone list is sorted and holds the common zones', () {
+    final zones = ianaZones();
+    expect(zones, containsAll(['America/Chicago', 'Asia/Kolkata', 'UTC']));
+    expect(zones, orderedEquals([...zones]..sort()));
   });
 }

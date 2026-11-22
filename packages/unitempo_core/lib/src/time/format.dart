@@ -2,37 +2,80 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'time_locale.dart';
+import 'zone.dart';
 
-String formatLong(DateTime instant, {TimeLocale locale = TimeLocale.en}) {
+/// `Friday, March 13 · 15:00 UTC`: the line to say.
+String formatLong(DateTime instant, {TimeLocale locale = TimeLocale.en}) =>
+    '${formatLongDate(instant, locale: locale)} · ${formatClock(instant)} UTC';
+
+/// `Friday, March 13`
+String formatLongDate(DateTime instant, {TimeLocale locale = TimeLocale.en}) {
   final t = instant.toUtc();
   final weekday = locale.weekday(t.weekday);
   final month = locale.month(t.month);
-  final date = switch (locale) {
+  return switch (locale) {
     TimeLocale.en => '$weekday, $month ${t.day}',
     TimeLocale.de => '$weekday, ${t.day}. $month',
   };
-  return '$date · ${_clock(t)} UTC';
 }
 
-String formatCompact(DateTime instant, {TimeLocale locale = TimeLocale.en}) {
+/// `Fri 13 Mar 15:00Z`
+String formatCompact(DateTime instant, {TimeLocale locale = TimeLocale.en}) =>
+    '${_shortDate(instant.toUtc(), locale)} ${formatClock(instant)}Z';
+
+/// `Fri 13 Mar 2026`
+String formatDate(DateTime instant, {TimeLocale locale = TimeLocale.en}) {
   final t = instant.toUtc();
-  final weekday = locale.shortWeekday(t.weekday);
-  final month = locale.shortMonth(t.month);
-  final date = switch (locale) {
-    TimeLocale.en => '$weekday ${t.day} $month',
-    TimeLocale.de => '$weekday ${t.day}. $month',
-  };
-  return '$date ${_clock(t)}Z';
+  return '${_shortDate(t, locale)} ${t.year}';
 }
 
+/// `2026-03-13T15:00Z`, with seconds only when there are some.
 String formatIso(DateTime instant) {
   final t = instant.toUtc();
   final date =
       '${t.year.toString().padLeft(4, '0')}-${_two(t.month)}-${_two(t.day)}';
   final seconds = t.second == 0 ? '' : ':${_two(t.second)}';
-  return '${date}T${_clock(t)}${seconds}Z';
+  return '${date}T${formatClock(t)}${seconds}Z';
 }
 
-String _clock(DateTime t) => '${_two(t.hour)}:${_two(t.minute)}';
+/// `15:00`, the UTC time of day.
+String formatClock(DateTime instant) {
+  final t = instant.toUtc();
+  return '${_two(t.hour)}:${_two(t.minute)}';
+}
+
+/// `Thu 19:00`, a wall clock in some zone.
+String formatLocal(LocalTime local, {TimeLocale locale = TimeLocale.en}) =>
+    '${locale.shortWeekday(local.weekday)} ${_two(local.hour)}:${_two(local.minute)}';
+
+/// `+1d`, `−1d`, or nothing on the same date.
+String formatDayOffset(int days) => switch (days) {
+  0 => '',
+  > 0 => '+${days}d',
+  _ => '−${-days}d',
+};
+
+/// The line Unitempo adds to an invitation's description.
+String courtesyLine(DateTime start, {TimeLocale locale = TimeLocale.en}) {
+  final clock = formatClock(start);
+  final date = formatLongDate(start, locale: locale);
+  return switch (locale) {
+    TimeLocale.en =>
+      'Scheduled for $clock UTC on $date. '
+          'Your calendar shows this in your local time.',
+    TimeLocale.de =>
+      'Geplant für $clock UTC am $date. '
+          'Ihr Kalender zeigt den Termin in Ihrer Ortszeit an.',
+  };
+}
+
+String _shortDate(DateTime t, TimeLocale locale) {
+  final weekday = locale.shortWeekday(t.weekday);
+  final month = locale.shortMonth(t.month);
+  return switch (locale) {
+    TimeLocale.en => '$weekday ${t.day} $month',
+    TimeLocale.de => '$weekday ${t.day}. $month',
+  };
+}
 
 String _two(int n) => n.toString().padLeft(2, '0');

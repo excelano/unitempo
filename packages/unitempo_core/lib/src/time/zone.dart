@@ -82,13 +82,25 @@ OffsetChange? _change(tz.Location location, int at, tz.TimeZone next) {
   );
 }
 
+/// The last part of a zone's name, as a place: `Buenos Aires`.
+String zoneCity(String zone) => zone.split('/').last.replaceAll('_', ' ');
+
+/// Every IANA zone name, sorted.
+List<String> ianaZones() {
+  _loadDatabase();
+  return tz.timeZoneDatabase.locations.keys.toList()..sort();
+}
+
 var _databaseLoaded = false;
 
+void _loadDatabase() {
+  if (_databaseLoaded) return;
+  tzdata.initializeTimeZones();
+  _databaseLoaded = true;
+}
+
 tz.Location _location(String zone) {
-  if (!_databaseLoaded) {
-    tzdata.initializeTimeZones();
-    _databaseLoaded = true;
-  }
+  _loadDatabase();
   try {
     return tz.getLocation(zone);
   } on tz.LocationNotFoundException {

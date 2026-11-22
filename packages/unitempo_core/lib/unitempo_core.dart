@@ -7,3 +7,6 @@ export 'src/time/parse.dart';
 export 'src/time/parse_error.dart';
 export 'src/time/zone.dart';
 export 'src/time/recurrence.dart';
+export 'src/model/calendar.dart';
+export 'src/model/calendar_event.dart';
+export 'src/model/calendar_provider.dart';

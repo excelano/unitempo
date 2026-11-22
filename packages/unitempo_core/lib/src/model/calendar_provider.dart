@@ -1,0 +1,44 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import '../time/recurrence.dart';
+import 'calendar.dart';
+import 'calendar_event.dart';
+
+final class NewEvent {
+  const NewEvent({
+    required this.calendarId,
+    required this.content,
+    this.recurrence,
+  });
+
+  final String calendarId;
+  final EventContent content;
+  final UtcRecurrence? recurrence;
+}
+
+/// One connected account. The provider sends every invitation, update,
+/// cancellation and reply as a side effect of the change.
+abstract interface class CalendarProvider {
+  String get accountId;
+
+  Future<List<Calendar>> listCalendars();
+
+  /// Every calendar's events in [fromUtc, toUtc), series expanded.
+  Future<List<CalendarEvent>> listEvents(DateTime fromUtc, DateTime toUtc);
+
+  Future<CalendarEvent> createEvent(NewEvent event);
+
+  /// For an event the user organizes.
+  Future<CalendarEvent> updateEvent(String id, EventContent content);
+
+  /// For an invitation the user received.
+  Future<void> respond(String id, Response response);
+
+  Future<CalendarEvent> getEvent(String id);
+
+  /// One event, or a whole series by its series id.
+  Future<void> cancelEvent(String id);
+
+  Future<void> cancelOccurrence(String seriesId, DateTime occurrenceStartUtc);
+}
