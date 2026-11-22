@@ -24,8 +24,10 @@ Run from the repo root unless noted.
 | Test the app | `cd app && flutter test` |
 | Analyze | `dart analyze packages/unitempo_core && (cd app && flutter analyze)` |
 | Format | `dart format packages app/lib app/test` |
-| Run on Linux | `cd app && flutter run -d linux` |
-| Build for Linux | `cd app && flutter build linux` |
+| Run on Linux | `cd app && flutter run -d linux --dart-define-from-file=google_oauth.json` |
+| Build for Linux | `cd app && flutter build linux --dart-define-from-file=google_oauth.json` |
+
+`app/google_oauth.json` is gitignored and holds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the Desktop OAuth client in Google Cloud project `unitempo` (the registration is recorded in `packaging/google-oauth.toml`). It is built from the client JSON the console downloads, keeping only those two values. Google treats an installed app's client secret as non-confidential, since it ships inside every binary; it stays out of the repo so GitHub secret scanning has nothing to flag.
 
 To see the app without opening a window on the desktop, run the built bundle under `xvfb-run` with `GDK_BACKEND=x11` and `WAYLAND_DISPLAY` unset, drive it with `xdotool` and capture it with `import -window root`. Setting `LANGUAGE=de` shows it in German.
 
