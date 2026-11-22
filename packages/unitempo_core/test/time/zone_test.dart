@@ -128,9 +128,17 @@ void main() {
 
 void zoneNames() {
   test('city of a zone', () {
-    expect(zoneCity('America/Chicago'), 'Chicago');
+    expect(zoneCity('America/Chicago'), 'Houston');
+    expect(zoneCity('America/New_York'), 'New York');
     expect(zoneCity('America/Argentina/Buenos_Aires'), 'Buenos Aires');
     expect(zoneCity('UTC'), 'UTC');
+  });
+
+  test('zones match by name or by the city shown for them', () {
+    expect(zonesMatching('houston'), contains('America/Chicago'));
+    expect(zonesMatching('chicago'), contains('America/Chicago'));
+    expect(zonesMatching('new york'), contains('America/New_York'));
+    expect(zonesMatching(''), isEmpty);
   });
 
   test('zone list is sorted and holds the common zones', () {

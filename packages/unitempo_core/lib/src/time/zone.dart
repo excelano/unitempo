@@ -82,8 +82,24 @@ OffsetChange? _change(tz.Location location, int at, tz.TimeZone next) {
   );
 }
 
-/// The last part of a zone's name, as a place: `Buenos Aires`.
-String zoneCity(String zone) => zone.split('/').last.replaceAll('_', ' ');
+/// The place shown for a zone: the last part of its name, `Buenos Aires`,
+/// or a chosen city where the zone's own is not the one people know it by.
+String zoneCity(String zone) =>
+    _shownCities[zone] ?? zone.split('/').last.replaceAll('_', ' ');
+
+const _shownCities = {'America/Chicago': 'Houston'};
+
+/// Zones whose name or shown city contains [query], ignoring case.
+List<String> zonesMatching(String query) {
+  final q = query.trim().toLowerCase();
+  if (q.isEmpty) return const [];
+  return [
+    for (final zone in ianaZones())
+      if (zone.toLowerCase().replaceAll('_', ' ').contains(q) ||
+          zoneCity(zone).toLowerCase().contains(q))
+        zone,
+  ];
+}
 
 /// Every IANA zone name, sorted.
 List<String> ianaZones() {

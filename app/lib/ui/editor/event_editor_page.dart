@@ -831,13 +831,9 @@ class _ZonePicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final zones = ianaZones();
     return Autocomplete<String>(
-      optionsBuilder: (value) {
-        final query = value.text.toLowerCase().replaceAll(' ', '_');
-        if (query.isEmpty) return const [];
-        return zones.where((z) => z.toLowerCase().contains(query)).take(20);
-      },
+      optionsBuilder: (value) => zonesMatching(value.text).take(20),
+      displayStringForOption: (zone) => '${zoneCity(zone)} · $zone',
       onSelected: onSelected,
       fieldViewBuilder: (context, controller, focus, submit) => TextField(
         controller: controller,
