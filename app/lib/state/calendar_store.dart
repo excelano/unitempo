@@ -7,12 +7,12 @@ import 'package:unitempo_core/unitempo_core.dart';
 /// The events of every connected account for the range on screen, held in
 /// memory only.
 class CalendarStore extends ChangeNotifier {
-  CalendarStore(this.providers);
+  CalendarStore(this._providers);
 
-  final List<CalendarProvider> providers;
-
+  List<CalendarProvider> _providers;
   List<Calendar> _calendars = const [];
   List<CalendarEvent> _events = const [];
+  Map<String, Object> _errors = const {};
   DateTime? _fromUtc, _toUtc;
 
   List<Calendar> get calendars => _calendars;
@@ -22,8 +22,16 @@ class CalendarStore extends ChangeNotifier {
   ];
   List<CalendarEvent> get events => _events;
 
+  /// The last read failure of each account that failed, by account id.
+  Map<String, Object> get errors => _errors;
+
   Calendar? calendar(String id) =>
       _calendars.where((c) => c.id == id).firstOrNull;
+
+  Future<void> useProviders(List<CalendarProvider> providers) {
+    _providers = providers;
+    return _reload();
+  }
 
   Future<void> show(DateTime fromUtc, DateTime toUtc) async {
     _fromUtc = fromUtc;
@@ -31,13 +39,14 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
-  /// Events overlapping [fromUtc, toUtc), fetched from the providers.
+  /// Events overlapping [fromUtc, toUtc), fetched from the providers that
+  /// answer.
   Future<List<CalendarEvent>> fetch(DateTime fromUtc, DateTime toUtc) async {
     final lists = await Future.wait([
-      for (final p in providers) p.listEvents(fromUtc, toUtc),
+      for (final p in _providers)
+        p.listEvents(fromUtc, toUtc).catchError((_) => <CalendarEvent>[]),
     ]);
-    return [for (final l in lists) ...l]
-      ..sort((a, b) => a.startUtc.compareTo(b.startUtc));
+    return _sorted([for (final l in lists) ...l]);
   }
 
   Future<void> create(NewEvent event) async {
@@ -55,11 +64,8 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
-  Future<CalendarEvent> refresh(CalendarEvent event) async {
-    final fresh = await _provider(event).getEvent(event.providerId);
-    await _reload();
-    return fresh;
-  }
+  Future<CalendarEvent> refresh(CalendarEvent event) =>
+      _provider(event).getEvent(event.providerId);
 
   Future<void> cancel(CalendarEvent event) async {
     await _provider(event).cancelEvent(event.providerId);
@@ -78,17 +84,36 @@ class CalendarStore extends ChangeNotifier {
   }
 
   Future<void> _reload() async {
-    final calendars = await Future.wait([
-      for (final p in providers) p.listCalendars(),
+    final providers = _providers;
+    final errors = <String, Object>{};
+    final calendars = <Calendar>[];
+    final events = <CalendarEvent>[];
+    await Future.wait([
+      for (final p in providers)
+        () async {
+          try {
+            calendars.addAll(await p.listCalendars());
+            if (_fromUtc != null) {
+              events.addAll(await p.listEvents(_fromUtc!, _toUtc!));
+            }
+          } on Object catch (e) {
+            errors[p.accountId] = e;
+          }
+        }(),
     ]);
-    _calendars = [for (final l in calendars) ...l];
-    if (_fromUtc != null) _events = await fetch(_fromUtc!, _toUtc!);
+    if (!identical(providers, _providers)) return;
+    _calendars = calendars;
+    _events = _sorted(events);
+    _errors = errors;
     notifyListeners();
   }
 
   CalendarProvider _provider(CalendarEvent event) =>
-      providers.firstWhere((p) => p.accountId == event.accountId);
+      _providers.firstWhere((p) => p.accountId == event.accountId);
 
-  CalendarProvider _providerOfCalendar(String calendarId) => providers
+  CalendarProvider _providerOfCalendar(String calendarId) => _providers
       .firstWhere((p) => p.accountId == calendar(calendarId)!.accountId);
 }
+
+List<CalendarEvent> _sorted(List<CalendarEvent> events) =>
+    events..sort((a, b) => a.startUtc.compareTo(b.startUtc));

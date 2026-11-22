@@ -55,18 +55,19 @@ class AgendaView extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    formatClock(e.startUtc),
+                    e.allDay ? context.l10n.allDay : formatClock(e.startUtc),
                     style: theme.textTheme.titleSmall?.copyWith(
                       color: e.awaitingAnswer ? null : ink,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
-                  Text(
-                    'UTC',
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: e.awaitingAnswer ? null : ink,
+                  if (!e.allDay)
+                    Text(
+                      'UTC',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: e.awaitingAnswer ? null : ink,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -77,10 +78,12 @@ class AgendaView extends StatelessWidget {
                 ? const TextStyle(decoration: TextDecoration.lineThrough)
                 : null,
           ),
-          subtitle: Text(
-            '${formatClock(e.startUtc)}–${formatClock(e.endUtc)} UTC · '
-            '${localLabel(context, e.startUtc, zone)}',
-          ),
+          subtitle: e.allDay
+              ? null
+              : Text(
+                  '${formatClock(e.startUtc)}–${formatClock(e.endUtc)} UTC · '
+                  '${localLabel(context, e.startUtc, zone)}',
+                ),
           trailing: e.isPlain ? null : ResponseBadges(e, size: 14),
         ),
       );

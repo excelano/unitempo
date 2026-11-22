@@ -182,7 +182,9 @@ class _MonthEntry extends StatelessWidget {
             const SizedBox(width: 3),
             Expanded(
               child: Text(
-                '${formatClock(event.startUtc)} ${event.title}',
+                event.allDay
+                    ? event.title
+                    : '${formatClock(event.startUtc)} ${event.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(

@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
+import 'accounts_page.dart';
 import 'days.dart';
 import 'editor/event_editor_page.dart';
 import 'event_detail_page.dart';
@@ -141,6 +142,12 @@ class _HomePageState extends State<HomePage> {
             onPressed: () => _step(1),
           ),
           IconButton(
+            tooltip: l.accounts,
+            icon: const Icon(Icons.account_circle_outlined),
+            onPressed: () => Navigator.of(context)
+                .push(MaterialPageRoute(builder: (_) => const AccountsPage())),
+          ),
+          IconButton(
             tooltip: l.settings,
             icon: const Icon(Icons.settings_outlined),
             onPressed: () => Navigator.of(context)
@@ -177,7 +184,25 @@ class _HomePageState extends State<HomePage> {
       ),
       body: ListenableBuilder(
         listenable: scope.store,
-        builder: (context, _) => _body(scope.store.events),
+        builder: (context, _) => Column(
+          children: [
+            for (final MapEntry(key: account, value: error)
+                in scope.store.errors.entries)
+              Container(
+                width: double.infinity,
+                color: theme.colorScheme.errorContainer,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 8,
+                ),
+                child: Text(
+                  l.readFailed(account, '$error'),
+                  style: TextStyle(color: theme.colorScheme.onErrorContainer),
+                ),
+              ),
+            Expanded(child: _body(scope.store.events)),
+          ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _openEditor(_nextHour(now)),

@@ -13,11 +13,13 @@ dependencies:
     sdk: flutter
   flutter_localizations:
     sdk: flutter
+  flutter_secure_storage: ^11.2.0
   flutter_timezone: ^5.1.1
   intl: any
   material_ui: ^1.1.0
   unitempo_core:
     path: ../packages/unitempo_core
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:

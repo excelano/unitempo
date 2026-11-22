@@ -3,6 +3,8 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unitempo/accounts/accounts.dart';
+import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/app.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 import 'package:unitempo/state/calendar_store.dart';
@@ -18,6 +20,11 @@ Future<AppScope> _pump(WidgetTester tester, {Locale? locale}) async {
   addTearDown(tester.view.reset);
   final scope = AppScope(
     settings: Settings()..appLocale = locale,
+    accounts: Accounts(
+      secrets: MemorySecretStore(),
+      googleClient: null,
+      openBrowser: (_) async {},
+    ),
     store: CalendarStore([SampleProvider(now: _now)]),
     deviceZone: 'America/Chicago',
     clock: () => _now,

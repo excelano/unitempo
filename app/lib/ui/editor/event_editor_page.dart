@@ -8,6 +8,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 import '../../app.dart';
 import '../../state/calendar_store.dart';
 import '../days.dart';
+import '../attempt.dart';
 import 'send_preview.dart';
 
 enum _SeriesEnd { never, count, until }
@@ -303,17 +304,20 @@ class _EventEditorPageState extends State<EventEditorPage> {
       );
       if (!confirmed) return;
     }
-    if (_editing) {
-      await store.update(widget.editing!, content);
-    } else {
-      await store.create(
-        NewEvent(
-          calendarId: _calendarId!,
-          content: content,
-          recurrence: recurrence,
-        ),
-      );
-    }
+    if (!mounted) return;
+    final saved = await attempt(
+      context,
+      () => _editing
+          ? store.update(widget.editing!, content)
+          : store.create(
+              NewEvent(
+                calendarId: _calendarId!,
+                content: content,
+                recurrence: recurrence,
+              ),
+            ),
+    );
+    if (!saved) return;
     navigator.pop(true);
   }
 

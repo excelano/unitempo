@@ -7,6 +7,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 import '../app.dart';
 import 'editor/event_editor_page.dart';
 import 'editor/send_preview.dart';
+import 'attempt.dart';
 import 'event_style.dart';
 
 class EventDetailPage extends StatefulWidget {
@@ -32,13 +33,19 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<void> _refresh() async {
-    final fresh = await AppScope.of(context).store.refresh(_event);
-    if (mounted) setState(() => _event = fresh);
+    final store = AppScope.of(context).store;
+    await attempt(context, () async {
+      final fresh = await store.refresh(_event);
+      if (mounted) setState(() => _event = fresh);
+    });
   }
 
   Future<void> _respond(Response response) async {
-    await AppScope.of(context).store.respond(_event, response);
-    await _refresh();
+    final store = AppScope.of(context).store;
+    if (await attempt(context, () => store.respond(_event, response)) &&
+        mounted) {
+      await _refresh();
+    }
   }
 
   Future<void> _edit() async {
@@ -66,15 +73,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
       endUtc: _event.endUtc,
       recipients: [for (final a in _event.attendees) a.email],
     );
-    if (!confirmed) return;
-    if (wholeSeries) {
-      await store.cancelSeries(_event);
-    } else if (_event.seriesId != null) {
-      await store.cancelOccurrence(_event);
-    } else {
-      await store.cancel(_event);
-    }
-    navigator.pop();
+    if (!confirmed || !mounted) return;
+    final done = await attempt(
+      context,
+      () => switch ((wholeSeries, _event.seriesId)) {
+        (true, _) => store.cancelSeries(_event),
+        (false, _?) => store.cancelOccurrence(_event),
+        (false, null) => store.cancel(_event),
+      },
+    );
+    if (done) navigator.pop();
   }
 
   @override
@@ -95,17 +103,22 @@ class _EventDetailPageState extends State<EventDetailPage> {
           padding: const EdgeInsets.all(16),
           children: [
             Text(
-              formatLong(e.startUtc, locale: locale),
+              e.allDay
+                  ? formatLongDate(e.startUtc, locale: locale, year: true)
+                  : formatLong(e.startUtc, locale: locale),
               style: theme.textTheme.headlineSmall,
             ),
             const SizedBox(height: 4),
-            Text(l.untilTime(formatClock(e.endUtc), minutes)),
             Text(
-              localLabel(context, e.startUtc, scope.deviceZone),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+              e.allDay ? l.allDay : l.untilTime(formatClock(e.endUtc), minutes),
             ),
+            if (!e.allDay)
+              Text(
+                localLabel(context, e.startUtc, scope.deviceZone),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             const SizedBox(height: 16),
             if (calendar != null)
               _Fact(icon: Icons.calendar_today_outlined, text: calendar.name),

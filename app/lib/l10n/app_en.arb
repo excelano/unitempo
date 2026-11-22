@@ -1,6 +1,15 @@
 {
   "@@locale": "en",
   "accept": "Accept",
+  "accounts": "Accounts",
+  "actionFailed": "That didn't go through: {reason}",
+  "@actionFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "agendaEmpty": "Nothing in the next four weeks",
   "agendaTitle": "From {date}",
   "@agendaTitle": {
@@ -10,6 +19,7 @@
       }
     }
   },
+  "allDay": "All day",
   "appLanguage": "App language",
   "attendees": "Attendees",
   "attendeesField": "Attendees (optional)",
@@ -31,6 +41,7 @@
   "clear": "Clear",
   "confirmDelete": "Delete this event?",
   "conflicts": "Conflicts",
+  "connectGoogle": "Connect a Google account",
   "copy": "Copy",
   "courtesyLineSetting": "Add a UTC note to invitations",
   "daysUnit": "{count, plural, =1{day} other{days}}",
@@ -47,6 +58,16 @@
   "@deviceZone": {
     "placeholders": {
       "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "disconnect": "Disconnect",
+  "disconnectBody": "Unitempo forgets this account's sign-in. Your calendar and its events stay as they are.",
+  "disconnectTitle": "Disconnect {email}?",
+  "@disconnectTitle": {
+    "placeholders": {
+      "email": {
         "type": "String"
       }
     }
@@ -75,6 +96,8 @@
   "endNever": "No end",
   "endOn": "On a date",
   "every": "Every",
+  "finishInBrowser": "Finish signing in in your browser, then come back here.",
+  "googleNotConfigured": "This build carries no Google client, so Google accounts can't be connected.",
   "invitationLanguage": "Invitation language",
   "invitationLanguageHelp": "The language of the line to say and the note in invitations. The person you invite may not share your language.",
   "languageEnglish": "English",
@@ -111,6 +134,7 @@
   },
   "newEvent": "New event",
   "next": "Next",
+  "noAccounts": "No account is connected. Until one is, Unitempo shows sample events.",
   "noConflicts": "None in your calendars",
   "nowLine": "Now {utc} UTC · {local}",
   "@nowLine": {
@@ -158,6 +182,17 @@
   "previewUpdate": "Send this update?",
   "previewWhen": "When",
   "previous": "Previous",
+  "readFailed": "Couldn't read {account}: {reason}",
+  "@readFailed": {
+    "placeholders": {
+      "account": {
+        "type": "String"
+      },
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "refresh": "Refresh",
   "repeat": "Repeat",
   "repeatDaily": "Daily",
@@ -203,6 +238,14 @@
   "seriesInvalid": "Enter an interval and an end of at least 1.",
   "seriesNotEditable": "A series can't be edited. Cancel it and create it again.",
   "settings": "Settings",
+  "signInFailed": "Sign-in did not finish: {reason}",
+  "@signInFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
   "startHelp": "Type a UTC time, or paste one with an offset, such as 2026-03-13T10:00-05:00",
   "startUtc": "Start (UTC)",
   "statusAccepted": "Accepted",

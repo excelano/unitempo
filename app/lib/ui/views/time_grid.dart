@@ -97,6 +97,15 @@ class _TimeGridState extends State<TimeGrid> {
             ],
           ),
         ),
+        if (widget.events.any((e) => e.allDay))
+          _AllDayRow(
+            days: widget.days,
+            events: [
+              for (final e in widget.events)
+                if (e.allDay) e,
+            ],
+            onEvent: widget.onEvent,
+          ),
         const Divider(height: 1),
         Expanded(
           child: SingleChildScrollView(
@@ -300,7 +309,8 @@ List<PlacedEvent> layoutDay(List<CalendarEvent> events, DateTime day) {
   const dayMinutes = 24 * 60;
   final segments = [
     for (final e in events)
-      if (e.startUtc.isBefore(day.add(const Duration(days: 1))) &&
+      if (!e.allDay &&
+          e.startUtc.isBefore(day.add(const Duration(days: 1))) &&
           e.endUtc.isAfter(day))
         (
           e,
@@ -338,4 +348,60 @@ List<PlacedEvent> layoutDay(List<CalendarEvent> events, DateTime day) {
   }
   closeCluster();
   return placed;
+}
+
+/// Date-only events, on the UTC days their dates name.
+class _AllDayRow extends StatelessWidget {
+  const _AllDayRow({
+    required this.days,
+    required this.events,
+    required this.onEvent,
+  });
+
+  final List<DateTime> days;
+  final List<CalendarEvent> events;
+  final ValueChanged<CalendarEvent> onEvent;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: _utcGutter + _localGutter,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Text(
+              context.l10n.allDay,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
+        for (final day in days)
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Column(
+                children: [
+                  for (final e in events)
+                    if (e.startUtc.isBefore(day.add(const Duration(days: 1))) &&
+                        e.endUtc.isAfter(day))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 2),
+                        child: SizedBox(
+                          height: 22,
+                          width: double.infinity,
+                          child: EventBlock(e, onTap: () => onEvent(e)),
+                        ),
+                      ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }

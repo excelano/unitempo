@@ -8,6 +8,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
+import 'accounts/accounts.dart';
 import 'l10n/app_localizations.dart';
 import 'state/calendar_store.dart';
 import 'state/settings.dart';
@@ -23,6 +24,7 @@ class AppScope extends InheritedWidget {
   const AppScope({
     super.key,
     required this.settings,
+    required this.accounts,
     required this.store,
     required this.deviceZone,
     required this.clock,
@@ -30,6 +32,7 @@ class AppScope extends InheritedWidget {
   });
 
   final Settings settings;
+  final Accounts accounts;
   final CalendarStore store;
   final String deviceZone;
   final Clock clock;
@@ -42,6 +45,7 @@ class AppScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
       settings != oldWidget.settings ||
+      accounts != oldWidget.accounts ||
       store != oldWidget.store ||
       deviceZone != oldWidget.deviceZone;
 }
