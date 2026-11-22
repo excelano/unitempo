@@ -1,0 +1,199 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:http/http.dart' as http;
+
+import 'pkce.dart';
+
+/// An OAuth 2.0 public client registered with a provider.
+final class OAuthClient {
+  const OAuthClient({
+    required this.authorizationEndpoint,
+    required this.tokenEndpoint,
+    required this.clientId,
+    this.clientSecret,
+    required this.scopes,
+    this.extraAuthorizationParameters = const {},
+  });
+
+  final Uri authorizationEndpoint, tokenEndpoint;
+  final String clientId;
+
+  /// Google's desktop clients have one; it ships inside every copy of the
+  /// app, so it is not confidential.
+  final String? clientSecret;
+  final List<String> scopes;
+  final Map<String, String> extraAuthorizationParameters;
+}
+
+final class OAuthTokens {
+  const OAuthTokens({
+    required this.accessToken,
+    required this.refreshToken,
+    required this.expiresAt,
+  });
+
+  factory OAuthTokens.fromJson(Map<String, Object?> json) => OAuthTokens(
+    accessToken: json['accessToken']! as String,
+    refreshToken: json['refreshToken']! as String,
+    expiresAt: DateTime.parse(json['expiresAt']! as String),
+  );
+
+  final String accessToken, refreshToken;
+  final DateTime expiresAt;
+
+  /// True from five minutes before the access token's expiry.
+  bool isExpired(DateTime nowUtc) =>
+      !nowUtc.isBefore(expiresAt.subtract(const Duration(minutes: 5)));
+
+  Map<String, Object?> toJson() => {
+    'accessToken': accessToken,
+    'refreshToken': refreshToken,
+    'expiresAt': expiresAt.toUtc().toIso8601String(),
+  };
+}
+
+final class OAuthException implements Exception {
+  const OAuthException(this.code, [this.description]);
+
+  final String code;
+  final String? description;
+
+  @override
+  String toString() =>
+      'OAuthException: $code${description == null ? '' : ' ($description)'}';
+}
+
+/// Signs in through the system browser with a loopback redirect to
+/// 127.0.0.1 on a free port, and PKCE. [openBrowser] shows the provider's
+/// page; the provider then redirects the browser back here.
+Future<OAuthTokens> signInWithLoopback(
+  OAuthClient client, {
+  required Future<void> Function(Uri url) openBrowser,
+  http.Client? httpClient,
+  DateTime Function()? now,
+  Duration timeout = const Duration(minutes: 5),
+  String? doneHtml,
+}) async {
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+  try {
+    final redirectUri = Uri.parse('http://127.0.0.1:${server.port}/');
+    final verifier = generatePkceVerifier();
+    final state = randomUrlSafe(24);
+    final url = client.authorizationEndpoint.replace(
+      queryParameters: {
+        ...client.authorizationEndpoint.queryParameters,
+        'client_id': client.clientId,
+        'redirect_uri': redirectUri.toString(),
+        'response_type': 'code',
+        'scope': client.scopes.join(' '),
+        'code_challenge': pkceChallenge(verifier),
+        'code_challenge_method': 'S256',
+        'state': state,
+        ...client.extraAuthorizationParameters,
+      },
+    );
+
+    final callback = _awaitCallback(server, doneHtml).timeout(timeout);
+    await openBrowser(url);
+    final params = await callback;
+
+    if (params['state'] != state) {
+      throw const OAuthException('state_mismatch');
+    }
+    if (params['error'] case final error?) {
+      throw OAuthException(error, params['error_description']);
+    }
+    final code = params['code'] ?? (throw const OAuthException('no_code'));
+    return await _tokenRequest(client, httpClient, now, {
+      'grant_type': 'authorization_code',
+      'code': code,
+      'code_verifier': verifier,
+      'redirect_uri': redirectUri.toString(),
+    });
+  } finally {
+    await server.close(force: true);
+  }
+}
+
+Future<OAuthTokens> refreshOAuthTokens(
+  OAuthClient client,
+  String refreshToken, {
+  http.Client? httpClient,
+  DateTime Function()? now,
+}) => _tokenRequest(client, httpClient, now, {
+  'grant_type': 'refresh_token',
+  'refresh_token': refreshToken,
+}, previousRefreshToken: refreshToken);
+
+/// The query of the first request to reach [server] that carries a code or
+/// an error; anything else, such as a favicon request, gets a 404.
+Future<Map<String, String>> _awaitCallback(
+  HttpServer server,
+  String? doneHtml,
+) async {
+  await for (final request in server) {
+    final params = request.uri.queryParameters;
+    if (!params.containsKey('code') && !params.containsKey('error')) {
+      request.response.statusCode = HttpStatus.notFound;
+      await request.response.close();
+      continue;
+    }
+    request.response
+      ..statusCode = HttpStatus.ok
+      ..headers.contentType = ContentType.html
+      ..write(
+        doneHtml ??
+            '<!doctype html><title>Signed in</title>'
+                '<p>You can close this tab.</p>',
+      );
+    await request.response.close();
+    return params;
+  }
+  throw const OAuthException('no_callback');
+}
+
+Future<OAuthTokens> _tokenRequest(
+  OAuthClient client,
+  http.Client? httpClient,
+  DateTime Function()? now,
+  Map<String, String> grant, {
+  String? previousRefreshToken,
+}) async {
+  final transport = httpClient ?? http.Client();
+  try {
+    final response = await transport.post(
+      client.tokenEndpoint,
+      body: {
+        ...grant,
+        'client_id': client.clientId,
+        'client_secret': ?client.clientSecret,
+      },
+    );
+    final body = jsonDecode(response.body) as Map<String, Object?>;
+    if (response.statusCode != 200) {
+      throw OAuthException(
+        body['error'] as String? ?? 'transport${response.statusCode}',
+        body['error_description'] as String?,
+      );
+    }
+    final refresh =
+        body['refresh_token'] as String? ??
+        previousRefreshToken ??
+        (throw const OAuthException('no_refresh_token'));
+    final issued = (now ?? DateTime.now)().toUtc();
+    return OAuthTokens(
+      accessToken: body['access_token']! as String,
+      refreshToken: refresh,
+      expiresAt: issued.add(
+        Duration(seconds: (body['expires_in'] as num).toInt()),
+      ),
+    );
+  } finally {
+    if (httpClient == null) transport.close();
+  }
+}
