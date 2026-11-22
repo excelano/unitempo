@@ -7,6 +7,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 void main() {
   CalendarEvent event({
     bool userIsOrganizer = false,
+    bool userIsInvited = true,
     Response? userResponse,
     List<Attendee> attendees = const [],
   }) => CalendarEvent(
@@ -17,6 +18,7 @@ void main() {
     startUtc: DateTime.utc(2026, 3, 13, 15),
     endUtc: DateTime.utc(2026, 3, 13, 16),
     userIsOrganizer: userIsOrganizer,
+    userIsInvited: userIsInvited,
     userResponse: userResponse,
     attendees: attendees,
   );
@@ -25,6 +27,40 @@ void main() {
     expect(event().isInvitation, isTrue);
     expect(event().awaitingAnswer, isTrue);
     expect(event(userResponse: Response.tentative).awaitingAnswer, isFalse);
+  });
+
+  test('an event the user is not invited to is not an invitation', () {
+    final shared = event(userIsInvited: false);
+    expect(shared.isInvitation, isFalse);
+    expect(shared.awaitingAnswer, isFalse);
+    expect(shared.isPlain, isFalse);
+  });
+
+  test('an all-day event spans whole UTC days', () {
+    final holiday = CalendarEvent(
+      providerId: 'h',
+      accountId: 'a1',
+      calendarId: 'c1',
+      title: 'Holiday',
+      startUtc: DateTime.utc(2026, 11, 26),
+      endUtc: DateTime.utc(2026, 11, 27),
+      allDay: true,
+      userIsOrganizer: false,
+    );
+    expect(holiday.allDay, isTrue);
+    expect(
+      () => CalendarEvent(
+        providerId: 'h',
+        accountId: 'a1',
+        calendarId: 'c1',
+        title: 'Holiday',
+        startUtc: DateTime.utc(2026, 11, 26, 6),
+        endUtc: DateTime.utc(2026, 11, 27),
+        allDay: true,
+        userIsOrganizer: false,
+      ),
+      throwsArgumentError,
+    );
   });
 
   test('the user\'s own events are not invitations', () {

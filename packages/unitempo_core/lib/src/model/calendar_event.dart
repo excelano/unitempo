@@ -22,14 +22,19 @@ final class CalendarEvent {
     required this.title,
     required this.startUtc,
     required this.endUtc,
+    this.allDay = false,
     this.organizerEmail,
     required this.userIsOrganizer,
+    this.userIsInvited = false,
     this.userResponse,
     List<Attendee> attendees = const [],
     this.location,
     this.onlineMeetingUrl,
   }) : attendees = List.unmodifiable(attendees) {
     _checkTimes(startUtc, endUtc);
+    if (allDay && !(_isMidnight(startUtc) && _isMidnight(endUtc))) {
+      throw ArgumentError('an all-day event runs from 00:00 UTC to 00:00 UTC');
+    }
   }
 
   final String providerId, accountId, calendarId;
@@ -38,17 +43,24 @@ final class CalendarEvent {
   final String? seriesId;
   final String title;
   final DateTime startUtc, endUtc;
+
+  /// A date-only event, placed on its calendar dates as UTC days.
+  final bool allDay;
   final String? organizerEmail;
 
   /// True for the user's own events, plain or with attendees.
   final bool userIsOrganizer;
+
+  /// True when the user is among the attendees of someone else's event;
+  /// false on a calendar the user only sees, such as a shared one.
+  final bool userIsInvited;
 
   /// The user's answer to an invitation they received.
   final Response? userResponse;
   final List<Attendee> attendees;
   final String? location, onlineMeetingUrl;
 
-  bool get isInvitation => !userIsOrganizer;
+  bool get isInvitation => userIsInvited && !userIsOrganizer;
   bool get awaitingAnswer => isInvitation && userResponse == null;
   bool get isPlain => userIsOrganizer && attendees.isEmpty;
   Duration get duration => endUtc.difference(startUtc);
@@ -69,14 +81,18 @@ final class CalendarEvent {
     title: title ?? this.title,
     startUtc: startUtc ?? this.startUtc,
     endUtc: endUtc ?? this.endUtc,
+    allDay: allDay,
     organizerEmail: organizerEmail,
     userIsOrganizer: userIsOrganizer,
+    userIsInvited: userIsInvited,
     userResponse: userResponse ?? this.userResponse,
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,
     onlineMeetingUrl: onlineMeetingUrl ?? this.onlineMeetingUrl,
   );
 }
+
+bool _isMidnight(DateTime t) => t.hour == 0 && t.minute == 0 && t.second == 0;
 
 void _checkTimes(DateTime startUtc, DateTime endUtc) {
   if (!startUtc.isUtc || !endUtc.isUtc) {

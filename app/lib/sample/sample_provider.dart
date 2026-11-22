@@ -141,6 +141,9 @@ class SampleProvider implements CalendarProvider {
         endUtc: start.add(length),
         organizerEmail: organizer,
         userIsOrganizer: organizer == sampleUserEmail,
+        userIsInvited:
+            organizer != sampleUserEmail &&
+            attendees.containsKey(sampleUserEmail),
         userResponse: response,
         attendees: [
           for (final MapEntry(key: email, value: status) in attendees.entries)
@@ -292,6 +295,7 @@ class _Series {
     endUtc: start.add(template.duration),
     organizerEmail: template.organizerEmail,
     userIsOrganizer: template.userIsOrganizer,
+    userIsInvited: template.userIsInvited,
     userResponse: template.userResponse,
     attendees: template.attendees,
     location: template.location,
