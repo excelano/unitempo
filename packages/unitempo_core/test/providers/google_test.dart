@@ -218,7 +218,7 @@ void main() {
       final roadmap = byTitle('Roadmap');
       expect(roadmap.isInvitation, isTrue);
       expect(roadmap.awaitingAnswer, isTrue);
-      expect(roadmap.seriesId, 'invite1');
+      expect(roadmap.seriesId, '${Uri.encodeComponent(_me)}/invite1');
       expect(roadmap.organizerEmail, 'aroha@example.co.nz');
       expect(roadmap.onlineMeetingUrl, 'https://meet.google.com/abc-defg-hij');
       expect(roadmap.location, 'Online');

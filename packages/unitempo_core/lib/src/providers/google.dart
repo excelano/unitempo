@@ -97,33 +97,136 @@ class GoogleCalendarProvider implements CalendarProvider {
   @override
   Future<CalendarEvent> getEvent(String id) async {
     final (calendarId, eventId) = _split(id);
-    final item = await _get(
-      Uri.parse(
-        '$_api/calendars/${Uri.encodeComponent(calendarId)}/events/${Uri.encodeComponent(eventId)}',
-      ),
+    final item = await _send(
+      'GET',
+      _events(calendarId, eventId),
+      notify: false,
     );
     return _event(calendarId, item);
   }
 
   @override
-  Future<CalendarEvent> createEvent(NewEvent event) =>
-      throw UnimplementedError('Google writes arrive with M4');
+  Future<CalendarEvent> createEvent(NewEvent event) async {
+    final item = await _send(
+      'POST',
+      _events(event.calendarId),
+      body: {
+        ..._contentFields(event.content),
+        'attendees': [
+          for (final email in event.content.attendeeEmails) {'email': email},
+        ],
+        if (event.recurrence case final r?) 'recurrence': [r.toRrule()],
+      },
+    );
+    return _event(event.calendarId, item);
+  }
 
   @override
-  Future<CalendarEvent> updateEvent(String id, EventContent content) =>
-      throw UnimplementedError('Google writes arrive with M4');
+  Future<CalendarEvent> updateEvent(String id, EventContent content) async {
+    final (calendarId, eventId) = _split(id);
+    final url = _events(calendarId, eventId);
+    final current = await _send('GET', url, notify: false);
+    final kept = {
+      for (final a in _attendeesOf(current)) a['email']! as String: a,
+    };
+    final self = kept.values.where((a) => a['self'] == true);
+    final item = await _send(
+      'PATCH',
+      url,
+      body: {
+        ..._contentFields(content),
+        'location': content.location,
+        'description': _description(content),
+        'attendees': [
+          ...self,
+          for (final email in content.attendeeEmails)
+            if (kept[email]?['self'] != true) kept[email] ?? {'email': email},
+        ],
+      },
+    );
+    return _event(calendarId, item);
+  }
 
   @override
-  Future<void> respond(String id, Response response) =>
-      throw UnimplementedError('Google writes arrive with M4');
+  Future<void> respond(String id, Response response) async {
+    final (calendarId, eventId) = _split(id);
+    final url = _events(calendarId, eventId);
+    final current = await _send('GET', url, notify: false);
+    final status = switch (response) {
+      Response.accepted => 'accepted',
+      Response.tentative => 'tentative',
+      Response.declined => 'declined',
+    };
+    await _send(
+      'PATCH',
+      url,
+      body: {
+        'attendees': [
+          for (final a in _attendeesOf(current))
+            a['self'] == true ? {...a, 'responseStatus': status} : a,
+        ],
+      },
+    );
+  }
 
   @override
-  Future<void> cancelEvent(String id) =>
-      throw UnimplementedError('Google writes arrive with M4');
+  Future<void> cancelEvent(String id) async {
+    final (calendarId, eventId) = _split(id);
+    await _send('DELETE', _events(calendarId, eventId));
+  }
 
   @override
-  Future<void> cancelOccurrence(String seriesId, DateTime occurrenceStartUtc) =>
-      throw UnimplementedError('Google writes arrive with M4');
+  Future<void> cancelOccurrence(
+    String seriesId,
+    DateTime occurrenceStartUtc,
+  ) async {
+    final (calendarId, recurringId) = _split(seriesId);
+    final instances = await _send(
+      'GET',
+      Uri.parse('${_events(calendarId, recurringId)}/instances').replace(
+        queryParameters: {
+          'timeMin': _rfc3339(occurrenceStartUtc),
+          'timeMax': _rfc3339(
+            occurrenceStartUtc.add(const Duration(minutes: 1)),
+          ),
+        },
+      ),
+      notify: false,
+    );
+    for (final item
+        in (instances['items'] as List? ?? const [])
+            .cast<Map<String, Object?>>()) {
+      if (_instant(item['start']! as Map<String, Object?>) ==
+          occurrenceStartUtc) {
+        await _send('DELETE', _events(calendarId, item['id']! as String));
+        return;
+      }
+    }
+    throw ProviderException(
+      404,
+      'No occurrence at ${_rfc3339(occurrenceStartUtc)}',
+    );
+  }
+
+  Uri _events(String calendarId, [String? eventId]) => Uri.parse(
+    '$_api/calendars/${Uri.encodeComponent(calendarId)}/events'
+    '${eventId == null ? '' : '/${Uri.encodeComponent(eventId)}'}',
+  );
+
+  Map<String, Object?> _contentFields(EventContent content) => {
+    'summary': content.title,
+    'start': {'dateTime': _rfc3339(content.startUtc), 'timeZone': 'UTC'},
+    'end': {'dateTime': _rfc3339(content.endUtc), 'timeZone': 'UTC'},
+    'location': ?content.location,
+    'description': ?_description(content),
+  };
+
+  /// Google has no field for a meeting link it did not create, so the link
+  /// goes under the description.
+  String? _description(EventContent content) {
+    final parts = [?content.description, ?content.onlineMeetingUrl];
+    return parts.isEmpty ? null : parts.join('\n\n');
+  }
 
   Future<List<Map<String, Object?>>> _calendarEntries() =>
       _pages('$_api/users/me/calendarList', const {});
@@ -145,7 +248,11 @@ class GoogleCalendarProvider implements CalendarProvider {
       providerId: '${Uri.encodeComponent(calendarId)}/$eventId',
       accountId: accountId,
       calendarId: calendarId,
-      seriesId: item['recurringEventId'] as String?,
+      seriesId: switch (item['recurringEventId']) {
+        final String recurringId =>
+          '${Uri.encodeComponent(calendarId)}/$recurringId',
+        _ => null,
+      },
       title: item['summary'] as String? ?? '',
       startUtc: _instant(start),
       endUtc: _instant(end),
@@ -185,10 +292,12 @@ class GoogleCalendarProvider implements CalendarProvider {
     final items = <Map<String, Object?>>[];
     String? pageToken;
     do {
-      final page = await _get(
+      final page = await _send(
+        'GET',
         Uri.parse(
           url,
         ).replace(queryParameters: {...query, 'pageToken': ?pageToken}),
+        notify: false,
       );
       items.addAll(
         (page['items'] as List? ?? const []).cast<Map<String, Object?>>(),
@@ -198,22 +307,37 @@ class GoogleCalendarProvider implements CalendarProvider {
     return items;
   }
 
-  Future<Map<String, Object?>> _get(Uri url) async {
-    final response = await _http.get(
-      url,
-      headers: {'authorization': 'Bearer ${await accessToken()}'},
-    );
-    final body = response.body.isEmpty
+  /// Sends a request; a change asks Google to notify the attendees.
+  Future<Map<String, Object?>> _send(
+    String method,
+    Uri url, {
+    Map<String, Object?>? body,
+    bool notify = true,
+  }) async {
+    final target = notify
+        ? url.replace(
+            queryParameters: {...url.queryParameters, 'sendUpdates': 'all'},
+          )
+        : url;
+    final request = http.Request(method, target)
+      ..headers['authorization'] = 'Bearer ${await accessToken()}';
+    if (body != null) {
+      request
+        ..headers['content-type'] = 'application/json'
+        ..body = jsonEncode(body);
+    }
+    final response = await http.Response.fromStream(await _http.send(request));
+    final decoded = response.body.isEmpty
         ? const <String, Object?>{}
         : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
-    if (response.statusCode != 200) {
-      final error = body['error'] as Map<String, Object?>?;
+    if (response.statusCode >= 300) {
+      final error = decoded['error'] as Map<String, Object?>?;
       throw ProviderException(
         response.statusCode,
         error?['message'] as String? ?? response.reasonPhrase ?? '',
       );
     }
-    return body;
+    return decoded;
   }
 }
 
@@ -245,3 +369,6 @@ String? _videoEntryPoint(Map<String, Object?> item) {
   final slash = id.indexOf('/');
   return (Uri.decodeComponent(id.substring(0, slash)), id.substring(slash + 1));
 }
+
+List<Map<String, Object?>> _attendeesOf(Map<String, Object?> item) =>
+    (item['attendees'] as List? ?? const []).cast<Map<String, Object?>>();

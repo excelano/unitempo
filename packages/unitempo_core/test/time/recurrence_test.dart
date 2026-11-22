@@ -5,6 +5,7 @@ import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
+  group('RRULE', rruleTests);
   final monday = DateTime.utc(2026, 3, 2, 15);
   DateTime day(int month, int d, [int hour = 15]) =>
       DateTime.utc(2026, month, d, hour);
@@ -211,5 +212,33 @@ void main() {
       );
       expect(seriesOffsetChanges(mondays, 'Asia/Kolkata'), isEmpty);
     });
+  });
+}
+
+void rruleTests() {
+  test('daily, every N days, by count', () {
+    expect(
+      UtcRecurrence(frequency: RecurrenceFrequency.daily, count: 3).toRrule(),
+      'RRULE:FREQ=DAILY;INTERVAL=1;COUNT=3',
+    );
+    expect(
+      UtcRecurrence(
+        frequency: RecurrenceFrequency.daily,
+        interval: 3,
+      ).toRrule(),
+      'RRULE:FREQ=DAILY;INTERVAL=3',
+    );
+  });
+
+  test('weekly on several weekdays, until an instant in UTC', () {
+    expect(
+      UtcRecurrence(
+        frequency: RecurrenceFrequency.weekly,
+        interval: 2,
+        weekdays: {DateTime.friday, DateTime.monday, DateTime.sunday},
+        untilUtc: DateTime.utc(2026, 3, 30, 23, 59, 59, 999),
+      ).toRrule(),
+      'RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR,SU;UNTIL=20260330T235959Z',
+    );
   });
 }

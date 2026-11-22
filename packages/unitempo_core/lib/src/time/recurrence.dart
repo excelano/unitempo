@@ -76,6 +76,19 @@ final class UtcRecurrence {
     return candidates;
   }
 
+  /// The RFC 5545 rule, to go with a DTSTART in UTC.
+  String toRrule() {
+    final parts = [
+      'FREQ=${frequency == RecurrenceFrequency.daily ? 'DAILY' : 'WEEKLY'}',
+      'INTERVAL=$interval',
+      if (frequency == RecurrenceFrequency.weekly)
+        'BYDAY=${(weekdays.toList()..sort()).map((d) => _byDay[d - 1]).join(',')}',
+      if (count case final n?) 'COUNT=$n',
+      if (untilUtc case final until?) 'UNTIL=${_basicUtc(until)}',
+    ];
+    return 'RRULE:${parts.join(';')}';
+  }
+
   Iterable<DateTime> _daily(DateTime start) sync* {
     for (var k = 0; ; k += interval) {
       yield start.add(Duration(days: k));
@@ -110,4 +123,14 @@ List<OffsetChange> seriesOffsetChanges(
     previous = offset;
   }
   return changes;
+}
+
+const _byDay = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+
+/// `20260330T235959Z`
+String _basicUtc(DateTime t) {
+  final u = t.toUtc();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${u.year}${two(u.month)}${two(u.day)}'
+      'T${two(u.hour)}${two(u.minute)}${two(u.second)}Z';
 }
