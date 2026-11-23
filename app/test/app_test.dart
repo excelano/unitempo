@@ -513,6 +513,30 @@ void main() {
     expect(provider.cancelled, ['home/k65.ics']);
   });
 
+  testWidgets('a cancelled meeting from Exchange asks for no answer', (
+    tester,
+  ) async {
+    final cancelled = CalendarEvent(
+      providerId: 'cal/m1',
+      accountId: 'me@contoso.example',
+      calendarId: 'cal',
+      title: 'Canceled: Roadmap',
+      startUtc: DateTime.utc(2026, 3, 11, 15),
+      endUtc: DateTime.utc(2026, 3, 11, 16),
+      organizerEmail: 'troop@gmail.example',
+      userIsOrganizer: false,
+      userIsInvited: true,
+      canRespond: false,
+      cancelled: true,
+    );
+    await _pump(tester, store: CalendarStore([_OneEvent(cancelled)]));
+    await tester.tap(find.text('Canceled: Roadmap'));
+    await tester.pumpAndSettle();
+    expect(find.text('The organizer cancelled this event.'), findsOneWidget);
+    expect(find.textContaining('Apple Calendar'), findsNothing);
+    expect(find.text('Awaiting your answer'), findsNothing);
+  });
+
   testWidgets('removing an occurrence of a cancelled series removes the '
       'series', (tester) async {
     final occurrence = CalendarEvent(

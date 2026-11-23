@@ -195,7 +195,9 @@ class _EventDetailPageState extends State<EventDetailPage> {
             if (e.isInvitation) ...[
               const SizedBox(height: 16),
               Text(
-                e.awaitingAnswer ? l.awaitingAnswer : l.yourAnswer,
+                e.awaitingAnswer && !e.cancelled
+                    ? l.awaitingAnswer
+                    : l.yourAnswer,
                 style: theme.textTheme.titleSmall,
               ),
               const SizedBox(height: 8),
@@ -225,7 +227,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       }
                     : null,
               ),
-              if (!e.canRespond && !e.answerByMail) ...[
+              if (!e.canRespond && !e.answerByMail && !e.cancelled) ...[
                 const SizedBox(height: 8),
                 Text(l.answerInAppleApps, style: theme.textTheme.bodySmall),
               ],
