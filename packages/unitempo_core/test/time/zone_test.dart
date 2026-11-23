@@ -167,22 +167,24 @@ void zoneNames() {
   test('a zone\'s abbreviation and offset at an instant', () {
     final winter = DateTime.utc(2026, 1, 15, 12);
     final summer = DateTime.utc(2026, 7, 15, 12);
-    expect(zoneAbbreviation('America/Chicago', winter), 'CST, UTC−6');
-    expect(zoneAbbreviation('America/Chicago', summer), 'CDT, UTC−5');
-    expect(zoneAbbreviation('Asia/Kolkata', winter), 'IST, UTC+5:30');
+    expect(zoneAbbreviation('America/Chicago', winter), 'CST');
+    expect(zoneAbbreviation('America/Chicago', summer), 'CDT');
+    expect(zoneOffset('America/Chicago', summer), 'UTC−5');
+    expect(zoneAbbreviation('Asia/Kolkata', winter), 'IST');
+    expect(zoneOffset('Asia/Kolkata', winter), 'UTC+5:30');
     expect(zoneAbbreviation('America/Argentina/Buenos_Aires', winter), 'UTC−3');
     expect(zoneAbbreviation('UTC', winter), 'UTC');
+    expect(zoneOffset('UTC', winter), 'UTC');
   });
 
   test('city of a zone', () {
-    expect(zoneCity('America/Chicago'), 'Houston');
+    expect(zoneCity('America/Chicago'), 'Chicago');
     expect(zoneCity('America/New_York'), 'New York');
     expect(zoneCity('America/Argentina/Buenos_Aires'), 'Buenos Aires');
     expect(zoneCity('UTC'), 'UTC');
   });
 
-  test('zones match by name or by the city shown for them', () {
-    expect(zonesMatching('houston'), contains('America/Chicago'));
+  test('zones match by name or by their city', () {
     expect(zonesMatching('chicago'), contains('America/Chicago'));
     expect(zonesMatching('new york'), contains('America/New_York'));
     expect(zonesMatching(''), isEmpty);

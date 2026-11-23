@@ -90,12 +90,16 @@ AttendeeStatus _statusOf(Response response) => switch (response) {
   Response.declined => AttendeeStatus.declined,
 };
 
-/// `Chicago Thu 19:00 −1d`: an instant's wall clock in [zone].
+/// `CST Thu 19:00 −1d`: an instant's wall clock in [zone].
 String localLabel(BuildContext context, DateTime instant, String zone) {
   final local = localTime(instant, zone);
   final flag = formatDayOffset(local.dayOffset);
   final clock = formatLocal(local, locale: context.timeLocale);
-  return [zoneCity(zone), clock, if (flag.isNotEmpty) flag].join(' ');
+  return [
+    zoneAbbreviation(zone, instant),
+    clock,
+    if (flag.isNotEmpty) flag,
+  ].join(' ');
 }
 
 /// [child] with a dashed rounded outline when [dashed]: an invitation held

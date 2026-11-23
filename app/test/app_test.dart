@@ -68,6 +68,7 @@ void main() {
     expect(find.text('Mon 9'), findsOneWidget);
     expect(find.text('Focus block'), findsOneWidget);
     expect(find.text('19:00 −1d'), findsOneWidget);
+    expect(find.text('CDT'), findsOneWidget);
   });
 
   testWidgets('every view renders in German', (tester) async {
@@ -506,6 +507,7 @@ void main() {
     await tester.tap(find.text('Roadmap'));
     await tester.pumpAndSettle();
     expect(find.text('The organizer cancelled this event.'), findsOneWidget);
+    expect(find.text('CDT Wed 10:00'), findsOneWidget);
     expect(find.textContaining('Apple Calendar'), findsNothing);
     await tester.tap(find.text('Remove'));
     await tester.pumpAndSettle();
@@ -544,16 +546,34 @@ void main() {
     expect(find.widgetWithText(AppBar, 'Delta'), findsOneWidget);
   });
 
-  testWidgets('settings name the device\'s zone by its city', (tester) async {
+  testWidgets('settings name the device\'s zone by abbreviation and offset', (
+    tester,
+  ) async {
     await _pump(tester);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'This device\'s time zone: Houston (CDT, UTC−5). Unitempo uses '
-        'it only to show local times.',
+        'This device\'s time zone: CDT, UTC−5. Unitempo uses it only to '
+        'show local times.',
       ),
       findsOneWidget,
+    );
+  });
+
+  testWidgets('a series notes daylight saving by the zone\'s abbreviations', (
+    tester,
+  ) async {
+    await _pump(tester);
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Does not repeat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly').last);
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining(RegExp(r'CST instead of \d\d:\d\d CDT\.')),
+      findsWidgets,
     );
   });
 

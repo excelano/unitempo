@@ -32,7 +32,7 @@
   "disconnect": "Trennen",
   "disconnectBody": "Unitempo vergisst die Anmeldung dieses Kontos. Ihr Kalender und seine Termine bleiben unverändert.",
   "disconnectTitle": "{email} trennen?",
-  "dstNote": "Ab {date} erscheint der Termin in {city} um {newTime} statt um {oldTime}.",
+  "dstNote": "Ab {date} erscheint der Termin um {newTime} {newZone} statt um {oldTime} {oldZone}.",
   "duration": "Dauer",
   "edit": "Bearbeiten",
   "editEvent": "Termin bearbeiten",

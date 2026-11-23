@@ -70,8 +70,10 @@ class SettingsPage extends StatelessWidget {
             const Divider(height: 32),
             Text(
               l.deviceZone(
-                '${zoneCity(scope.deviceZone)} '
-                '(${zoneAbbreviation(scope.deviceZone, scope.nowUtc())})',
+                {
+                  zoneAbbreviation(scope.deviceZone, scope.nowUtc()),
+                  zoneOffset(scope.deviceZone, scope.nowUtc()),
+                }.join(', '),
               ),
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

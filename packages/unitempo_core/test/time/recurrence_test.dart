@@ -210,6 +210,14 @@ void main() {
         [for (final c in berlin) (c.atUtc, c.before.inHours, c.after.inHours)],
         [(day(3, 30), 1, 2)],
       );
+      expect(
+        [for (final c in chicago) (c.beforeName, c.afterName)],
+        [('CST', 'CDT')],
+      );
+      expect(
+        [for (final c in berlin) (c.beforeName, c.afterName)],
+        [('CET', 'CEST')],
+      );
       expect(seriesOffsetChanges(mondays, 'Asia/Kolkata'), isEmpty);
     });
   });

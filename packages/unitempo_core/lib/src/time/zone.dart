@@ -28,10 +28,19 @@ final class LocalTime {
 }
 
 final class OffsetChange {
-  const OffsetChange(this.atUtc, this.before, this.after);
+  const OffsetChange(
+    this.atUtc,
+    this.before,
+    this.after, {
+    required this.beforeName,
+    required this.afterName,
+  });
 
   final DateTime atUtc;
   final Duration before, after;
+
+  /// The zone's abbreviations on each side of the change: `CST`, `CDT`.
+  final String beforeName, afterName;
 }
 
 LocalTime localTime(DateTime instant, String zone) {
@@ -75,38 +84,45 @@ List<OffsetChange> offsetChanges(
 OffsetChange? _change(tz.Location location, int at, tz.TimeZone next) {
   final before = location.lookupTimeZone(at - 1).timeZone.offset;
   if (before == next.offset) return null;
+  final atUtc = DateTime.fromMillisecondsSinceEpoch(at, isUtc: true);
   return OffsetChange(
-    DateTime.fromMillisecondsSinceEpoch(at, isUtc: true),
+    atUtc,
     before,
     next.offset,
+    beforeName: zoneAbbreviation(
+      location.name,
+      atUtc.subtract(const Duration(milliseconds: 1)),
+    ),
+    afterName: zoneAbbreviation(location.name, atUtc),
   );
 }
 
-/// `CST, UTC−6`: the abbreviation the zone uses at [instant], when it has
-/// one of letters, and its offset from UTC then.
+/// `CST`: the abbreviation [zone] uses at [instant], or its offset where
+/// the zone has no abbreviation of letters.
 String zoneAbbreviation(String zone, DateTime instant) {
-  final tz = _location(
-    zone,
-  ).lookupTimeZone(instant.toUtc().millisecondsSinceEpoch).timeZone;
-  final minutes = tz.offset.inMinutes;
-  final offset = minutes == 0
-      ? 'UTC'
-      : 'UTC${minutes < 0 ? '−' : '+'}${minutes.abs() ~/ 60}'
-            '${minutes.abs() % 60 == 0 ? '' : ':${(minutes.abs() % 60).toString().padLeft(2, '0')}'}';
-  final name = tz.abbreviation;
+  final name = _zoneAt(zone, instant).abbreviation;
   return RegExp(r'^[A-Za-z]+$').hasMatch(name) && name != 'UTC'
-      ? '$name, $offset'
-      : offset;
+      ? name
+      : zoneOffset(zone, instant);
 }
 
-/// The place shown for a zone: the last part of its name, `Buenos Aires`,
-/// or a chosen city where the zone's own is not the one people know it by.
-String zoneCity(String zone) =>
-    _shownCities[zone] ?? zone.split('/').last.replaceAll('_', ' ');
+/// `UTC−6`: [zone]'s offset from UTC at [instant].
+String zoneOffset(String zone, DateTime instant) {
+  final minutes = _zoneAt(zone, instant).offset.inMinutes;
+  if (minutes == 0) return 'UTC';
+  final rest = minutes.abs() % 60;
+  return 'UTC${minutes < 0 ? '−' : '+'}${minutes.abs() ~/ 60}'
+      '${rest == 0 ? '' : ':${rest.toString().padLeft(2, '0')}'}';
+}
 
-const _shownCities = {'America/Chicago': 'Houston'};
+tz.TimeZone _zoneAt(String zone, DateTime instant) => _location(
+  zone,
+).lookupTimeZone(instant.toUtc().millisecondsSinceEpoch).timeZone;
 
-/// Zones whose name or shown city contains [query], ignoring case.
+/// The city of a zone's name: `Buenos Aires`.
+String zoneCity(String zone) => zone.split('/').last.replaceAll('_', ' ');
+
+/// Zones whose name or city contains [query], ignoring case.
 List<String> zonesMatching(String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return const [];

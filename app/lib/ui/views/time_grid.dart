@@ -71,7 +71,10 @@ class _TimeGridState extends State<TimeGrid> {
                 width: _localGutter,
                 child: Center(
                   child: Text(
-                    zoneCity(scope.deviceZone),
+                    zoneAbbreviation(
+                      scope.deviceZone,
+                      widget.days.first.add(const Duration(hours: 12)),
+                    ),
                     style: theme.textTheme.labelSmall?.copyWith(color: muted),
                     overflow: TextOverflow.ellipsis,
                   ),

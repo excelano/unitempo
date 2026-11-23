@@ -114,13 +114,21 @@ List<OffsetChange> seriesOffsetChanges(
   String zone,
 ) {
   final changes = <OffsetChange>[];
-  Duration? previous;
+  (DateTime, Duration)? previous;
   for (final t in occurrences) {
     final offset = localTime(t, zone).offset;
-    if (previous != null && offset != previous) {
-      changes.add(OffsetChange(t, previous, offset));
+    if (previous case (final at, final before) when before != offset) {
+      changes.add(
+        OffsetChange(
+          t,
+          before,
+          offset,
+          beforeName: zoneAbbreviation(zone, at),
+          afterName: zoneAbbreviation(zone, t),
+        ),
+      );
     }
-    previous = offset;
+    previous = (t, offset);
   }
   return changes;
 }

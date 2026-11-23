@@ -231,8 +231,8 @@ class _EventEditorPageState extends State<EventEditorPage> {
     });
   }
 
-  /// "From Mon 9 Mar 2026, this shows as 10:00 in Chicago instead of
-  /// 09:00", for each zone shown.
+  /// "From Mon 9 Mar 2026, this shows as 10:00 CDT instead of 09:00 CST",
+  /// for each zone shown.
   List<String> _dstNotes() {
     if (_validRecurrence == null) return const [];
     final occurrences = _occurrences(_noteWindow);
@@ -244,8 +244,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
           context.l10n.dstNote(
             formatDate(c.atUtc, locale: context.timeLocale),
             wall(c.atUtc, c.after),
-            zoneCity(zone),
+            c.afterName,
             wall(c.atUtc, c.before),
+            c.beforeName,
           ),
     ];
   }
@@ -727,14 +728,22 @@ class _Guides extends StatelessWidget {
             ),
             const Divider(height: 24),
             Text(l.yourTime, style: heading),
-            _LocalTimeRow(start: start, zone: scope.deviceZone),
+            _LocalTimeRow(
+              start: start,
+              zone: scope.deviceZone,
+              label: zoneAbbreviation(scope.deviceZone, start),
+            ),
             const SizedBox(height: 12),
             Text(l.theirTime, style: heading),
             if (counterpartZone case final zone?)
               Row(
                 children: [
                   Expanded(
-                    child: _LocalTimeRow(start: start, zone: zone),
+                    child: _LocalTimeRow(
+                      start: start,
+                      zone: zone,
+                      label: zoneCity(zone),
+                    ),
                   ),
                   IconButton(
                     tooltip: l.clear,
@@ -787,10 +796,17 @@ class _Guides extends StatelessWidget {
 }
 
 class _LocalTimeRow extends StatelessWidget {
-  const _LocalTimeRow({required this.start, required this.zone});
+  const _LocalTimeRow({
+    required this.start,
+    required this.zone,
+    required this.label,
+  });
 
   final DateTime start;
   final String zone;
+
+  /// The device's zone by its abbreviation, a chosen one by its city.
+  final String label;
 
   @override
   Widget build(BuildContext context) {
@@ -801,7 +817,7 @@ class _LocalTimeRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          Text('${zoneCity(zone)}  ', style: theme.textTheme.bodyMedium),
+          Text('$label  ', style: theme.textTheme.bodyMedium),
           Text(
             formatLocal(local, locale: context.timeLocale),
             style: theme.textTheme.titleMedium,

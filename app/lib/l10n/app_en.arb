@@ -74,7 +74,7 @@
       }
     }
   },
-  "dstNote": "From {date}, this shows as {newTime} in {city} instead of {oldTime}.",
+  "dstNote": "From {date}, this shows as {newTime} {newZone} instead of {oldTime} {oldZone}.",
   "@dstNote": {
     "placeholders": {
       "date": {
@@ -83,10 +83,13 @@
       "newTime": {
         "type": "String"
       },
-      "city": {
+      "newZone": {
         "type": "String"
       },
       "oldTime": {
+        "type": "String"
+      },
+      "oldZone": {
         "type": "String"
       }
     }
