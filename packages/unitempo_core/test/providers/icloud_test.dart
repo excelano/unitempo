@@ -768,6 +768,39 @@ void main() {
       );
     });
 
+    test(
+      'an occurrence with its own changes is still part of its series',
+      () async {
+        final series = _ics([
+          'BEGIN:VEVENT',
+          'UID:weekly',
+          'SUMMARY:Sync',
+          'DTSTART:20261206T150000Z',
+          'DTEND:20261206T160000Z',
+          'RRULE:FREQ=WEEKLY;COUNT=4',
+          'END:VEVENT',
+          'BEGIN:VEVENT',
+          'UID:weekly',
+          'RECURRENCE-ID:20261213T150000Z',
+          'SUMMARY:Sync',
+          'DTSTART:20261213T150000Z',
+          'DTEND:20261213T160000Z',
+          'END:VEVENT',
+        ]);
+        final dav = FakeDav(
+          withHome({
+            'GET ${_home}weekly.ics': (_) =>
+                (200, series, const {'etag': '"s1"'}),
+          }),
+        );
+        final occurrence = await dav.provider().getEvent(
+          '$_homeId/weekly.ics@20261213T150000Z',
+        );
+        expect(occurrence.seriesId, '$_homeId/weekly.ics');
+        expect(occurrence.providerId, '$_homeId/weekly.ics@20261213T150000Z');
+      },
+    );
+
     test('answering through iCloud is left to Apple\'s apps', () async {
       final dav = FakeDav(withHome({}));
       await expectLater(

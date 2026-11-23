@@ -125,12 +125,16 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
     if (rid == null) {
       return _event(account, calendar, ref.resource, master, ics);
     }
-    final override = events.where((e) {
-      final r = e.property('RECURRENCE-ID');
-      return r != null && icalInstant(r, ics) == rid;
-    }).firstOrNull;
+    final override = _override(ics, rid);
     if (override != null) {
-      return _event(account, calendar, ref.resource, override, ics);
+      return _event(
+        account,
+        calendar,
+        ref.resource,
+        override,
+        ics,
+        recurrenceId: rid,
+      );
     }
     final (start, end) = _times(master, ics);
     return _event(
