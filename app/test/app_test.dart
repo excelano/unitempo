@@ -244,6 +244,76 @@ void main() {
     expect(secrets.values, isEmpty);
   });
 
+  group('mail accounts', () {
+    Future<(Accounts, List<(MailAccount, String)>)> addOne(
+      WidgetTester tester, {
+      Object? refuse,
+    }) async {
+      final checked = <(MailAccount, String)>[];
+      final accounts = Accounts(
+        secrets: MemorySecretStore(),
+        clients: const {},
+        openBrowser: (_) async {},
+        verifyMail: (account, password) async {
+          checked.add((account, password));
+          if (refuse != null) throw refuse;
+        },
+      );
+      await _pump(tester, accounts: accounts);
+      await tester.tap(find.byTooltip('Accounts'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a mail account'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Email address'),
+        'me@example.org',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Password'),
+        'secret',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Outgoing server'),
+        'mail.example.org',
+      );
+      await tester.pump();
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      return (accounts, checked);
+    }
+
+    testWidgets('one is added with its servers and a calendar', (tester) async {
+      final (accounts, checked) = await addOne(tester);
+      final (sending, password) = checked.single;
+      expect(sending.address, 'me@example.org');
+      expect(sending.username, 'me@example.org');
+      expect(sending.server.port, 465);
+      expect(sending.server.security, MailSecurity.tls);
+      expect(password, 'secret');
+      final kept = accounts.mailAccounts.single;
+      expect(kept.incoming.host, 'mail.example.org');
+      expect(kept.incoming.port, 993);
+      expect(kept.calendarId, 'work');
+      expect(find.text('Add mail account'), findsNothing);
+      expect(find.text('me@example.org'), findsWidgets);
+      expect(find.text('Default reply address'), findsOneWidget);
+    });
+
+    testWidgets('a refused login says so and keeps nothing', (tester) async {
+      final (accounts, _) = await addOne(
+        tester,
+        refuse: const MailException(535, 'Authentication failed'),
+      );
+      expect(
+        find.text(
+          'The mail server did not accept the password for me@example.org.',
+        ),
+        findsOneWidget,
+      );
+      expect(accounts.mailAccounts, isEmpty);
+    });
+  });
+
   testWidgets('an iCloud invitation is answered in Apple\'s apps', (
     tester,
   ) async {
@@ -305,12 +375,13 @@ void main() {
       WidgetTester tester, {
       required String invited,
       required List<MailSender> senders,
+      String? defaultReply,
     }) async {
       final provider = _MailEvent(invitation, invited);
       final sent = <(MailMessage, MailAccount, String)>[];
       await _pump(
         tester,
-        accounts: _Senders(senders),
+        accounts: _Senders(senders, defaultReply: defaultReply),
         store: CalendarStore(
           [provider],
           sendMail: (message, account, password) async =>
@@ -375,6 +446,58 @@ void main() {
       );
     });
 
+    testWidgets('from the invited address first, else the default', (
+      tester,
+    ) async {
+      final work = MailSender(
+        MailAccount(
+          address: 'me@work.example',
+          server: const MailServer(
+            host: 'mail.work.example',
+            port: 465,
+            security: MailSecurity.tls,
+          ),
+        ),
+        'secret',
+      );
+      final (_, sent) = await open(
+        tester,
+        invited: 'me@work.example',
+        senders: [icloudMail, work],
+        defaultReply: 'me@icloud.example',
+      );
+      expect(find.textContaining('was not invited'), findsNothing);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single.$1.from, 'me@work.example');
+      expect(sent.single.$2.server.host, 'mail.work.example');
+    });
+
+    testWidgets('from the default when the invited address is not mine', (
+      tester,
+    ) async {
+      final work = MailSender(
+        MailAccount(
+          address: 'me@work.example',
+          server: const MailServer(
+            host: 'mail.work.example',
+            port: 465,
+            security: MailSecurity.tls,
+          ),
+        ),
+        'secret',
+      );
+      final (_, sent) = await open(
+        tester,
+        invited: 'list@example.com',
+        senders: [icloudMail, work],
+        defaultReply: 'me@work.example',
+      );
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single.$1.from, 'me@work.example');
+    });
+
     testWidgets('with no address to send from, nothing can be sent', (
       tester,
     ) async {
@@ -386,7 +509,8 @@ void main() {
       expect(
         find.text(
           'None of your accounts has an address Unitempo can send the answer '
-          'from. Connect iCloud to answer from your iCloud Mail address.',
+          'from. Add a mail account under Accounts, or connect iCloud to '
+          'answer from your iCloud Mail address.',
         ),
         findsOneWidget,
       );
@@ -432,7 +556,7 @@ void main() {
 
 /// Accounts whose mail senders are given.
 class _Senders extends Accounts {
-  _Senders(this.senders)
+  _Senders(this.senders, {this.defaultReply})
     : super(
         secrets: MemorySecretStore(),
         clients: const {},
@@ -440,6 +564,10 @@ class _Senders extends Accounts {
       );
 
   final List<MailSender> senders;
+  final String? defaultReply;
+
+  @override
+  String? get defaultReplyAddress => defaultReply;
 
   @override
   Future<List<MailSender>> mailSenders() async => senders;

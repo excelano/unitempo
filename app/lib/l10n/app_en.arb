@@ -329,7 +329,7 @@
       }
     }
   },
-  "noAddressToAnswerFrom": "None of your accounts has an address Unitempo can send the answer from. Connect iCloud to answer from your iCloud Mail address.",
+  "noAddressToAnswerFrom": "None of your accounts has an address Unitempo can send the answer from. Add a mail account under Accounts, or connect iCloud to answer from your iCloud Mail address.",
   "mailRefused": "The mail server did not accept the password for {address}.",
   "@mailRefused": {
     "placeholders": {
@@ -337,5 +337,39 @@
         "type": "String"
       }
     }
-  }
+  },
+  "mailAccounts": "Mail accounts",
+  "mailAccountsHelp": "Unitempo answers invitations that reached you by mail from these addresses: from the invited address when it is one of them, otherwise from the default.",
+  "addMailAccount": "Add a mail account",
+  "addMailAccountTitle": "Add mail account",
+  "editMailAccountTitle": "Edit mail account",
+  "mailAccountHelp": "The account's own mail servers, as your mail app uses them. Unitempo signs in to the outgoing server before keeping the account.",
+  "emailAddress": "Email address",
+  "password": "Password",
+  "keepPassword": "Leave empty to keep the current password",
+  "outgoingServer": "Outgoing server",
+  "incomingServer": "Incoming server",
+  "incomingServerHelp": "Leave empty to use the outgoing server",
+  "port": "Port",
+  "security": "Security",
+  "securityTls": "TLS",
+  "securityStartTls": "STARTTLS",
+  "userName": "User name",
+  "userNameHelp": "Leave empty to use the email address",
+  "invitationCalendar": "Calendar for invitations",
+  "invitationCalendarHelp": "Where invitations sent to this address are added",
+  "throughICloud": "Through iCloud",
+  "defaultReplyAddress": "Default reply address",
+  "defaultReplyAddressHelp": "Used when an invitation was sent to an address that is not one of these",
+  "noDefault": "None",
+  "remove": "Remove",
+  "removeMailAccountTitle": "Remove {address}?",
+  "@removeMailAccountTitle": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "removeMailAccountBody": "Unitempo forgets this account and its password. Nothing changes on the mail server."
 }

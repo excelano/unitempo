@@ -11,6 +11,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 import '../accounts/accounts.dart';
 import '../app.dart';
 import 'icloud_sign_in.dart';
+import 'mail_account_dialog.dart';
 import '../l10n/app_localizations.dart';
 
 const _returnLink = 'com.excelano.unitempo://signed-in';
@@ -202,9 +203,147 @@ class _AccountsPageState extends State<AccountsPage> {
                   ),
                 ),
               ),
+            const SizedBox(height: 32),
+            _MailAccounts(accounts: accounts),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The addresses Unitempo answers invitations from: the mail accounts on
+/// their own servers, which can be edited here, and the iCloud Mail
+/// addresses of the connected iCloud accounts.
+class _MailAccounts extends StatefulWidget {
+  const _MailAccounts({required this.accounts});
+
+  final Accounts accounts;
+
+  @override
+  State<_MailAccounts> createState() => _MailAccountsState();
+}
+
+class _MailAccountsState extends State<_MailAccounts> {
+  late Future<List<MailSender>> _senders;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    widget.accounts.addListener(_reload);
+  }
+
+  @override
+  void dispose() {
+    widget.accounts.removeListener(_reload);
+    super.dispose();
+  }
+
+  void _load() {
+    _senders = widget.accounts.mailSenders();
+  }
+
+  void _reload() => setState(_load);
+
+  Future<void> _remove(ServerMailAccount account) async {
+    final l = context.l10n;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.removeMailAccountTitle(account.address)),
+        content: Text(l.removeMailAccountBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.back),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await widget.accounts.removeMailAccount(account);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    final accounts = widget.accounts;
+    return FutureBuilder(
+      future: _senders,
+      builder: (context, snapshot) {
+        final senders = snapshot.data ?? const <MailSender>[];
+        final own = {for (final m in accounts.mailAccounts) m.address};
+        final addresses = [for (final s in senders) s.account.address];
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(l.mailAccounts, style: theme.textTheme.titleMedium),
+            const SizedBox(height: 4),
+            Text(l.mailAccountsHelp, style: theme.textTheme.bodySmall),
+            const SizedBox(height: 8),
+            for (final m in accounts.mailAccounts)
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.mail_outline),
+                title: Text(m.address),
+                subtitle: Text(m.outgoing.host),
+                trailing: Wrap(
+                  children: [
+                    TextButton(
+                      onPressed: () =>
+                          showMailAccountDialog(context, editing: m),
+                      child: Text(l.edit),
+                    ),
+                    TextButton(
+                      onPressed: () => _remove(m),
+                      child: Text(l.remove),
+                    ),
+                  ],
+                ),
+              ),
+            for (final s in senders)
+              if (!own.contains(s.account.address))
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: const Icon(Icons.mail_outline),
+                  title: Text(s.account.address),
+                  subtitle: Text(l.throughICloud),
+                ),
+            if (addresses.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String?>(
+                key: ValueKey(addresses.join(',')),
+                initialValue: addresses.contains(accounts.defaultReplyAddress)
+                    ? accounts.defaultReplyAddress
+                    : null,
+                decoration: InputDecoration(
+                  labelText: l.defaultReplyAddress,
+                  helperText: l.defaultReplyAddressHelp,
+                  helperMaxLines: 3,
+                  border: const OutlineInputBorder(),
+                ),
+                items: [
+                  DropdownMenuItem(value: null, child: Text(l.noDefault)),
+                  for (final a in addresses)
+                    DropdownMenuItem(value: a, child: Text(a)),
+                ],
+                onChanged: accounts.setDefaultReplyAddress,
+              ),
+            ],
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              onPressed: () => showMailAccountDialog(context),
+              icon: const Icon(Icons.add),
+              label: Text(l.addMailAccount),
+            ),
+          ],
+        );
+      },
     );
   }
 }

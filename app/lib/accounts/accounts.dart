@@ -39,18 +39,83 @@ class MailSender {
   final String password;
 }
 
+/// A mail account on its own servers, which answers invitations sent to
+/// its address.
+class ServerMailAccount {
+  ServerMailAccount({
+    required this.address,
+    required this.outgoing,
+    required this.incoming,
+    String? username,
+    required this.password,
+    this.calendarId,
+  }) : username = username ?? address;
+
+  factory ServerMailAccount.fromJson(Map<String, Object?> json) =>
+      ServerMailAccount(
+        address: json['address']! as String,
+        outgoing: _server(json['outgoing']! as Map<String, Object?>),
+        incoming: _server(json['incoming']! as Map<String, Object?>),
+        username: json['username']! as String,
+        password: json['password']! as String,
+        calendarId: json['calendar'] as String?,
+      );
+
+  final String address;
+  final MailServer outgoing, incoming;
+  final String username, password;
+
+  /// Where invitations to [address] are added.
+  final String? calendarId;
+
+  MailAccount get sending =>
+      MailAccount(address: address, server: outgoing, username: username);
+
+  Map<String, Object?> toJson() => {
+    'address': address,
+    'outgoing': _serverJson(outgoing),
+    'incoming': _serverJson(incoming),
+    'username': username,
+    'password': password,
+    'calendar': ?calendarId,
+  };
+}
+
+MailServer _server(Map<String, Object?> json) => MailServer(
+  host: json['host']! as String,
+  port: json['port']! as int,
+  security: MailSecurity.values.byName(json['security']! as String),
+);
+
+Map<String, Object?> _serverJson(MailServer server) => {
+  'host': server.host,
+  'port': server.port,
+  'security': server.security.name,
+};
+
 typedef OpenBrowser = Future<void> Function(Uri url);
 
-/// The connected accounts. Every account and its tokens are kept under one
-/// key of the secret store and written whole on every change: the Linux
-/// keyring plugin keeps only the key written last.
+/// Signs in to a mail account's outgoing server, failing on a wrong
+/// server or password.
+typedef VerifyMail = Future<void> Function(
+  MailAccount account,
+  String password,
+);
+
+/// The connected calendar accounts, the mail accounts and the default reply
+/// address. Everything is kept under one key of the secret store and
+/// written whole on every change: the Linux keyring plugin keeps only the
+/// key written last.
 class Accounts extends ChangeNotifier {
   Accounts({
     required this.secrets,
     required this.clients,
     required this.openBrowser,
     this.httpClient,
-  });
+    VerifyMail? verifyMail,
+  }) : _verifyMail = verifyMail ?? SmtpSender().verify;
+
+  final VerifyMail _verifyMail;
 
   final SecretStore secrets;
 
@@ -62,6 +127,14 @@ class Accounts extends ChangeNotifier {
   final OpenBrowser openBrowser;
 
   var _accounts = <ConnectedAccount>[];
+  var _mail = <ServerMailAccount>[];
+  String? _defaultReplyAddress;
+
+  List<ServerMailAccount> get mailAccounts => _mail;
+
+  /// The address answers go from when the invited address is not one of
+  /// the user's.
+  String? get defaultReplyAddress => _defaultReplyAddress;
 
   List<ConnectedAccount> get accounts => _accounts;
   List<CalendarProvider> get providers => [
@@ -70,9 +143,26 @@ class Accounts extends ChangeNotifier {
 
   Future<void> load() async {
     final stored = await secrets.read(_key);
-    final entries = stored == null
-        ? const <Map<String, Object?>>[]
-        : (jsonDecode(stored) as List).cast<Map<String, Object?>>();
+    final decoded = stored == null ? null : jsonDecode(stored);
+    final (entries, mail, defaultReply) = switch (decoded) {
+      {'calendars': final List calendars} => (
+        calendars.cast<Map<String, Object?>>(),
+        (decoded['mail'] as List? ?? const []).cast<Map<String, Object?>>(),
+        decoded['defaultReply'] as String?,
+      ),
+      final List calendars => (
+        calendars.cast<Map<String, Object?>>(),
+        const <Map<String, Object?>>[],
+        null,
+      ),
+      _ => (
+        const <Map<String, Object?>>[],
+        const <Map<String, Object?>>[],
+        null,
+      ),
+    };
+    _mail = [for (final m in mail) ServerMailAccount.fromJson(m)];
+    _defaultReplyAddress = defaultReply;
     _accounts = [
       for (final entry in entries)
         switch (AccountKind.values.asNameMap()[entry['kind']]) {
@@ -153,9 +243,40 @@ class Accounts extends ChangeNotifier {
     password: password,
   );
 
-  /// The addresses answers can be sent from: each connected iCloud
-  /// account's iCloud Mail addresses. An account iCloud cannot reach just
-  /// now offers none.
+  /// Signs in to [account]'s outgoing server, then keeps it, replacing an
+  /// account with the same address.
+  Future<void> addMailAccount(ServerMailAccount account) async {
+    await _verifyMail(account.sending, account.password);
+    _mail = [
+      for (final m in _mail)
+        if (m.address.toLowerCase() != account.address.toLowerCase()) m,
+      account,
+    ];
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> removeMailAccount(ServerMailAccount account) async {
+    _mail = [
+      for (final m in _mail)
+        if (m != account) m,
+    ];
+    if (_defaultReplyAddress?.toLowerCase() == account.address.toLowerCase()) {
+      _defaultReplyAddress = null;
+    }
+    await _save();
+    notifyListeners();
+  }
+
+  Future<void> setDefaultReplyAddress(String? address) async {
+    _defaultReplyAddress = address;
+    await _save();
+    notifyListeners();
+  }
+
+  /// The addresses answers can be sent from: the mail accounts on their own
+  /// servers, then each connected iCloud account's iCloud Mail addresses.
+  /// An iCloud account iCloud cannot reach just now offers none.
   Future<List<MailSender>> mailSenders() async {
     final perAccount = await Future.wait([
       for (final a in _accounts)
@@ -172,7 +293,10 @@ class Accounts extends ChangeNotifier {
             onError: (Object _) => <MailSender>[],
           ),
     ]);
-    return [for (final senders in perAccount) ...senders];
+    return [
+      for (final m in _mail) MailSender(m.sending, m.password),
+      for (final senders in perAccount) ...senders,
+    ];
   }
 
   Future<void> disconnect(ConnectedAccount account) async {
@@ -213,15 +337,19 @@ class Accounts extends ChangeNotifier {
 
   Future<void> _save() => secrets.write(
     _key,
-    jsonEncode([
-      for (final a in _accounts)
-        {
-          'kind': a.kind.name,
-          'email': a.email,
-          if (a.tokens case final tokens?) 'tokens': tokens.toJson(),
-          'password': ?a.password,
-        },
-    ]),
+    jsonEncode({
+      'calendars': [
+        for (final a in _accounts)
+          {
+            'kind': a.kind.name,
+            'email': a.email,
+            if (a.tokens case final tokens?) 'tokens': tokens.toJson(),
+            'password': ?a.password,
+          },
+      ],
+      'mail': [for (final m in _mail) m.toJson()],
+      'defaultReply': ?_defaultReplyAddress,
+    }),
   );
 }
 

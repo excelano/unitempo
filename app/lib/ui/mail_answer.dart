@@ -46,14 +46,14 @@ class _MailAnswerState extends State<_MailAnswer> {
         scope.store.mailInvitation(widget.invitation),
         scope.accounts.mailSenders(),
       ).wait;
+      MailSender? from(String? address) => senders
+          .where(
+            (s) => s.account.address.toLowerCase() == address?.toLowerCase(),
+          )
+          .firstOrNull;
       _sender =
-          senders
-              .where(
-                (s) =>
-                    s.account.address.toLowerCase() ==
-                    invitation.invitedAddress.toLowerCase(),
-              )
-              .firstOrNull ??
+          from(invitation.invitedAddress) ??
+          from(scope.accounts.defaultReplyAddress) ??
           senders.firstOrNull;
       return (invitation, senders);
     }();

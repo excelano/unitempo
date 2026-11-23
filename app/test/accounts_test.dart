@@ -86,7 +86,10 @@ void main() {
     final secrets = stored();
     final accounts = await loaded(secrets, clients: clients);
     await accounts.disconnect(accounts.accounts.first);
-    expect(jsonDecode(secrets.values['accounts']!), hasLength(1));
+    expect(
+      (jsonDecode(secrets.values['accounts']!) as Map)['calendars'],
+      hasLength(1),
+    );
     expect(
       [
         for (final a in (await loaded(secrets, clients: clients)).accounts)
@@ -155,7 +158,7 @@ void main() {
         'abcd efgh ijkl mnop',
       );
       expect(accounts.accounts.single.email, 'me@icloud.example');
-      expect(jsonDecode(secrets.values['accounts']!), [
+      expect((jsonDecode(secrets.values['accounts']!) as Map)['calendars'], [
         {
           'kind': 'icloud',
           'email': 'me@icloud.example',
@@ -185,6 +188,125 @@ void main() {
       );
       expect(accounts.accounts, isEmpty);
       expect(secrets.values, isEmpty);
+    });
+  });
+
+  group('mail accounts', () {
+    final anderix = ServerMailAccount(
+      address: 'me@example.org',
+      outgoing: const MailServer(
+        host: 'mail.example.org',
+        port: 465,
+        security: MailSecurity.tls,
+      ),
+      incoming: const MailServer(
+        host: 'mail.example.org',
+        port: 993,
+        security: MailSecurity.tls,
+      ),
+      password: 'secret',
+      calendarId: 'home',
+    );
+
+    Accounts withMail(
+      SecretStore secrets, {
+      Future<void> Function(MailAccount, String)? verify,
+    }) => Accounts(
+      secrets: secrets,
+      clients: clients,
+      openBrowser: (_) async {},
+      verifyMail: verify ?? (_, _) async {},
+    );
+
+    test(
+      'adding checks the login, then keeps it beside the calendars',
+      () async {
+        final secrets = stored();
+        final checked = <(String, String)>[];
+        final accounts = withMail(
+          secrets,
+          verify: (account, password) async =>
+              checked.add((account.username, password)),
+        );
+        await accounts.load();
+        await accounts.addMailAccount(anderix);
+        expect(checked, [('me@example.org', 'secret')]);
+        final again = withMail(secrets);
+        await again.load();
+        expect(again.accounts, hasLength(2));
+        final kept = again.mailAccounts.single;
+        expect(kept.address, 'me@example.org');
+        expect(kept.outgoing.port, 465);
+        expect(kept.outgoing.security, MailSecurity.tls);
+        expect(kept.incoming.host, 'mail.example.org');
+        expect(kept.password, 'secret');
+        expect(kept.calendarId, 'home');
+        expect(secrets.values.keys, ['accounts']);
+      },
+    );
+
+    test('a refused login is not kept', () async {
+      final secrets = MemorySecretStore();
+      final accounts = withMail(
+        secrets,
+        verify: (_, _) async => throw const MailException(535, 'no'),
+      );
+      await expectLater(
+        accounts.addMailAccount(anderix),
+        throwsA(isA<MailException>()),
+      );
+      expect(accounts.mailAccounts, isEmpty);
+      expect(secrets.values, isEmpty);
+    });
+
+    test('editing replaces the account with the same address', () async {
+      final accounts = withMail(MemorySecretStore());
+      await accounts.addMailAccount(anderix);
+      await accounts.addMailAccount(
+        ServerMailAccount(
+          address: 'ME@example.org',
+          outgoing: const MailServer(
+            host: 'smtp.example.org',
+            port: 587,
+            security: MailSecurity.startTls,
+          ),
+          incoming: anderix.incoming,
+          username: 'me',
+          password: 'new',
+        ),
+      );
+      final kept = accounts.mailAccounts.single;
+      expect(kept.outgoing.host, 'smtp.example.org');
+      expect(kept.username, 'me');
+      expect(kept.calendarId, isNull);
+    });
+
+    test('its address sends answers, and can be the default', () async {
+      final secrets = MemorySecretStore();
+      final accounts = withMail(secrets);
+      await accounts.addMailAccount(anderix);
+      final sender = (await accounts.mailSenders()).single;
+      expect(sender.account.address, 'me@example.org');
+      expect(sender.account.server.host, 'mail.example.org');
+      expect(sender.password, 'secret');
+      expect(accounts.defaultReplyAddress, isNull);
+      await accounts.setDefaultReplyAddress('me@example.org');
+      final again = withMail(secrets);
+      await again.load();
+      expect(again.defaultReplyAddress, 'me@example.org');
+    });
+
+    test('removing forgets it and its default', () async {
+      final secrets = MemorySecretStore();
+      final accounts = withMail(secrets);
+      await accounts.addMailAccount(anderix);
+      await accounts.setDefaultReplyAddress('me@example.org');
+      await accounts.removeMailAccount(accounts.mailAccounts.single);
+      expect(accounts.mailAccounts, isEmpty);
+      expect(accounts.defaultReplyAddress, isNull);
+      final again = withMail(secrets);
+      await again.load();
+      expect(again.mailAccounts, isEmpty);
     });
   });
 
