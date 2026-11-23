@@ -1,0 +1,183 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:convert';
+
+import 'package:test/test.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+/// An IMAP server that answers each command from [script] in turn and
+/// records what the client wrote. A reply is the server's text with CRLF
+/// line ends; a literal is written as `{n}` and the n bytes after it.
+class FakeImap implements ImapChannel {
+  FakeImap(this.script);
+
+  /// The greeting first, then one reply per command written.
+  final List<String> script;
+  final written = <String>[];
+  var closed = false;
+  var _next = 0;
+  List<int> _buffer = [];
+
+  void _fill() {
+    if (_buffer.isEmpty && _next < script.length) {
+      _buffer = utf8.encode(script[_next++]);
+    }
+  }
+
+  @override
+  Future<String> readLine() async {
+    _fill();
+    final end = String.fromCharCodes(_buffer).indexOf('\r\n');
+    if (end < 0) throw StateError('script ran out');
+    final line = utf8.decode(_buffer.sublist(0, end));
+    _buffer = _buffer.sublist(end + 2);
+    return line;
+  }
+
+  @override
+  Future<List<int>> readBytes(int count) async {
+    _fill();
+    final bytes = _buffer.sublist(0, count);
+    _buffer = _buffer.sublist(count);
+    return bytes;
+  }
+
+  @override
+  void write(String data) => written.add(data);
+
+  @override
+  Future<void> close() async => closed = true;
+}
+
+String _literal(String text) => '{${utf8.encode(text).length}}\r\n$text';
+
+const _invite =
+    'BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:k65@google.com\r\n'
+    'END:VEVENT\r\nEND:VCALENDAR\r\n';
+
+void main() {
+  final server = const MailServer(
+    host: 'mail.example.org',
+    port: 993,
+    security: MailSecurity.tls,
+  );
+  Future<ImapSession> open(FakeImap fake) => ImapSession.open(
+    server,
+    username: 'me@example.org',
+    password: 'p"w',
+    connect: (_) async => fake,
+  );
+
+  test('logs in and opens the inbox, reading its UIDVALIDITY', () async {
+    final fake = FakeImap([
+      '* OK IMAP ready\r\n',
+      'A1 OK logged in\r\n',
+      '* 12 EXISTS\r\n* OK [UIDVALIDITY 777] ok\r\nA2 OK [READ-WRITE] done\r\n',
+    ]);
+    final session = await open(fake);
+    final inbox = await session.selectInbox();
+    expect(inbox.uidValidity, 777);
+    expect(inbox.exists, 12);
+    expect(fake.written, [
+      'A1 LOGIN "me@example.org" "p\\"w"\r\n',
+      'A2 SELECT INBOX\r\n',
+    ]);
+  });
+
+  test('a refused login is a mail error', () async {
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 NO [AUTHENTICATIONFAILED] wrong\r\n',
+    ]);
+    await expectLater(
+      open(fake),
+      throwsA(
+        isA<MailException>().having(
+          (e) => e.message,
+          'message',
+          contains('wrong'),
+        ),
+      ),
+    );
+    expect(fake.closed, isTrue);
+  });
+
+  test('searches by UID and finds calendar parts in the structure', () async {
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '* SEARCH 4 9\r\nA2 OK\r\n',
+      '* 1 FETCH (UID 4 BODYSTRUCTURE ("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 12 1 NIL NIL NIL))\r\n'
+          '* 2 FETCH (UID 9 BODYSTRUCTURE (("text" "plain" ("charset" "utf-8") NIL NIL "7bit" 12 1 NIL NIL NIL)'
+          '("text" "calendar" ("charset" "utf-8" "method" "REQUEST") NIL NIL "base64" 120 2 NIL NIL NIL)'
+          '("application" "ics" ("name" "invite.ics") NIL NIL "base64" 120 NIL ("attachment" ("filename" "invite.ics")) NIL) "mixed" ("boundary" "b") NIL NIL))\r\n'
+          'A3 OK\r\n',
+    ]);
+    final session = await open(fake);
+    final uids = await session.searchUids(
+      'UNKEYWORD \$UnitempoAnswered SINCE 1-Nov-2026',
+    );
+    expect(uids, [4, 9]);
+    final parts = await session.calendarParts(uids);
+    expect(parts, {9: (section: '2', encoding: 'base64', charset: 'utf-8')});
+    expect(fake.written.last, 'A3 UID FETCH 4,9 (BODYSTRUCTURE)\r\n');
+  });
+
+  test('a part is fetched without marking it read, and decoded', () async {
+    final encoded = base64.encode(utf8.encode(_invite));
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '* 2 FETCH (UID 9 BODY[2] ${_literal(encoded)})\r\nA2 OK\r\n',
+    ]);
+    final session = await open(fake);
+    final text = await session.fetchPart(9, (
+      section: '2',
+      encoding: 'base64',
+      charset: 'utf-8',
+    ));
+    expect(text, _invite);
+    expect(fake.written.last, 'A2 UID FETCH 9 (BODY.PEEK[2])\r\n');
+  });
+
+  test('quoted-printable parts are decoded', () async {
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '* 2 FETCH (UID 9 BODY[1.2] ${_literal('SUMMARY:Gr=C3=BC=\r\nnde\r\n')})\r\nA2 OK\r\n',
+    ]);
+    final session = await open(fake);
+    expect(
+      await session.fetchPart(9, (
+        section: '1.2',
+        encoding: 'quoted-printable',
+        charset: 'utf-8',
+      )),
+      'SUMMARY:Gründe\r\n',
+    );
+  });
+
+  test('a keyword is set on a message by UID', () async {
+    final fake = FakeImap(['* OK ready\r\n', 'A1 OK\r\n', 'A2 OK\r\n']);
+    final session = await open(fake);
+    await session.addKeyword(9, r'$UnitempoAnswered');
+    expect(
+      fake.written.last,
+      'A2 UID STORE 9 +FLAGS.SILENT (\$UnitempoAnswered)\r\n',
+    );
+  });
+
+  test('IDLE ends when the server reports new mail', () async {
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '+ idling\r\n* 13 EXISTS\r\n',
+      'A2 OK IDLE done\r\n',
+    ]);
+    final session = await open(fake);
+    final changed = await session.idle(const Duration(minutes: 1));
+    expect(changed, isTrue);
+    expect(fake.written.sublist(1), ['A2 IDLE\r\n', 'DONE\r\n']);
+  });
+}

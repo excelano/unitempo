@@ -13,6 +13,7 @@ export 'src/model/calendar_provider.dart';
 export 'src/auth/oauth.dart';
 export 'src/ical/ical.dart';
 export 'src/ical/invitation.dart';
+export 'src/mail/imap.dart';
 export 'src/mail/imip.dart';
 export 'src/mail/mail.dart';
 export 'src/mail/smtp.dart';

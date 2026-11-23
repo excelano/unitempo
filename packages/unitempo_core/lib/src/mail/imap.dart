@@ -1,0 +1,442 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'mail.dart';
+
+/// One connection to an IMAP server: lines, and the bytes of a literal.
+abstract interface class ImapChannel {
+  Future<String> readLine();
+  Future<List<int>> readBytes(int count);
+  void write(String data);
+  Future<void> close();
+}
+
+typedef ImapConnect = Future<ImapChannel> Function(MailServer server);
+
+/// Where a calendar sits in a message: its section, as `BODY[...]` names
+/// it, and how its bytes are encoded.
+typedef CalendarPart = ({String section, String encoding, String charset});
+
+/// An inbox as SELECT reports it.
+typedef Inbox = ({int uidValidity, int exists});
+
+/// The commands Unitempo needs from an IMAP server (RFC 3501) to find
+/// invitations in an inbox and mark the ones it handled. Only TLS from the
+/// first byte is spoken, as port 993 serves it.
+final class ImapSession {
+  ImapSession._(this._channel);
+
+  /// Connects and logs in; a refused login is a [MailException].
+  static Future<ImapSession> open(
+    MailServer server, {
+    required String username,
+    required String password,
+    ImapConnect? connect,
+  }) async {
+    final channel = await (connect ?? _SocketChannel.open)(server);
+    final session = ImapSession._(channel);
+    try {
+      final greeting = await channel.readLine();
+      if (!greeting.startsWith('* OK') && !greeting.startsWith('* PREAUTH')) {
+        throw MailException(0, greeting);
+      }
+      await session._command('LOGIN ${_quote(username)} ${_quote(password)}');
+      return session;
+    } on Object {
+      await channel.close();
+      rethrow;
+    }
+  }
+
+  final ImapChannel _channel;
+  var _tags = 0;
+
+  Future<Inbox> selectInbox() async {
+    final untagged = await _command('SELECT INBOX');
+    var uidValidity = 0;
+    var exists = 0;
+    for (final line in untagged) {
+      final text = line.text;
+      if (RegExp(r'^\* (\d+) EXISTS').firstMatch(text) case final m?) {
+        exists = int.parse(m[1]!);
+      }
+      if (RegExp(r'\[UIDVALIDITY (\d+)\]').firstMatch(text) case final m?) {
+        uidValidity = int.parse(m[1]!);
+      }
+    }
+    return (uidValidity: uidValidity, exists: exists);
+  }
+
+  /// The UIDs of the messages matching [criteria], a SEARCH key list.
+  Future<List<int>> searchUids(String criteria) async => [
+    for (final line in await _command('UID SEARCH $criteria'))
+      if (line.text.startsWith('* SEARCH'))
+        for (final n in line.text.substring(8).trim().split(' '))
+          ?int.tryParse(n),
+  ];
+
+  /// The calendar part of each of [uids] that has one: its `text/calendar`
+  /// part, or else an `application/ics` attachment, which mail clients
+  /// often add beside it with the same text.
+  Future<Map<int, CalendarPart>> calendarParts(List<int> uids) async {
+    if (uids.isEmpty) return const {};
+    final found = <int, CalendarPart>{};
+    for (final line in await _command(
+      'UID FETCH ${uids.join(',')} (BODYSTRUCTURE)',
+    )) {
+      final items = _fetchItems(line);
+      if (items == null) continue;
+      final uid = int.tryParse('${items['UID']}');
+      final structure = items['BODYSTRUCTURE'];
+      if (uid == null || structure is! List) continue;
+      final parts = <(String, CalendarPart)>[];
+      _walk(structure, '', parts);
+      final best =
+          parts.where((p) => p.$1 == 'text/calendar').firstOrNull ??
+          parts.firstOrNull;
+      if (best != null) found[uid] = best.$2;
+    }
+    return found;
+  }
+
+  /// The text of [part] of message [uid], read without marking it seen.
+  Future<String> fetchPart(int uid, CalendarPart part) async {
+    for (final line in await _command(
+      'UID FETCH $uid (BODY.PEEK[${part.section}])',
+    )) {
+      final items = _fetchItems(line);
+      final body = items?['BODY[${part.section}]'];
+      if (body == null) continue;
+      final bytes = body is Uint8List ? body : utf8.encode('$body');
+      final decoded = switch (part.encoding.toLowerCase()) {
+        'base64' => base64.decode(
+          String.fromCharCodes(bytes).replaceAll(RegExp(r'\s'), ''),
+        ),
+        'quoted-printable' => _quotedPrintable(bytes),
+        _ => bytes,
+      };
+      return part.charset.toLowerCase() == 'utf-8' ||
+              part.charset.toLowerCase() == 'us-ascii'
+          ? utf8.decode(decoded, allowMalformed: true)
+          : latin1.decode(decoded, allowInvalid: true);
+    }
+    throw MailException(0, 'message $uid has no part ${part.section}');
+  }
+
+  Future<void> addKeyword(int uid, String keyword) =>
+      _command('UID STORE $uid +FLAGS.SILENT ($keyword)');
+
+  /// Waits in IDLE for up to [limit]; true when the server reported a
+  /// change to the inbox before then.
+  Future<bool> idle(Duration limit) async {
+    final tag = _tag();
+    _channel.write('$tag IDLE\r\n');
+    final ready = await _channel.readLine();
+    if (!ready.startsWith('+')) throw MailException(0, ready);
+    final deadline = DateTime.now().add(limit);
+    var pending = _channel.readLine();
+    var changed = false;
+    while (true) {
+      final left = deadline.difference(DateTime.now());
+      final line = await Future.any<String?>([
+        pending,
+        Future.delayed(left.isNegative ? Duration.zero : left, () => null),
+      ]);
+      if (line == null) break;
+      if (RegExp(r'^\* \d+ (EXISTS|EXPUNGE|RECENT)').hasMatch(line)) {
+        changed = true;
+        pending = Future.value('');
+        break;
+      }
+      pending = _channel.readLine();
+    }
+    _channel.write('DONE\r\n');
+    var line = await pending;
+    while (!line.startsWith('$tag ')) {
+      line = await _channel.readLine();
+    }
+    if (!line.startsWith('$tag OK')) throw MailException(0, line);
+    return changed;
+  }
+
+  Future<void> close() async {
+    try {
+      await _command('LOGOUT');
+    } on Object {
+      // Leaving anyway.
+    }
+    await _channel.close();
+  }
+
+  String _tag() => 'A${++_tags}';
+
+  /// Sends [command] and returns its untagged responses, each with its
+  /// literals, once the tagged OK arrives.
+  Future<List<_Response>> _command(String command) async {
+    final tag = _tag();
+    _channel.write('$tag $command\r\n');
+    final untagged = <_Response>[];
+    while (true) {
+      final response = await _readResponse();
+      if (response.text.startsWith('$tag ')) {
+        final status = response.text.substring(tag.length + 1);
+        if (!status.startsWith('OK')) {
+          throw MailException(0, status.replaceFirst(RegExp(r'^\w+ '), ''));
+        }
+        return untagged;
+      }
+      untagged.add(response);
+    }
+  }
+
+  /// One response, with each literal read in full: its text holds `{n}`
+  /// where a literal stood, and the literals follow in order.
+  Future<_Response> _readResponse() async {
+    final text = StringBuffer();
+    final literals = <Uint8List>[];
+    while (true) {
+      final line = await _channel.readLine();
+      text.write(line);
+      final m = RegExp(r'\{(\d+)\}$').firstMatch(line);
+      if (m == null) return _Response(text.toString(), literals);
+      literals.add(
+        Uint8List.fromList(await _channel.readBytes(int.parse(m[1]!))),
+      );
+    }
+  }
+}
+
+final class _Response {
+  _Response(this.text, this.literals);
+
+  final String text;
+  final List<Uint8List> literals;
+}
+
+/// The items of a `* n FETCH (...)` response, by name.
+Map<String, Object?>? _fetchItems(_Response response) {
+  final m = RegExp(r'^\* \d+ FETCH ').firstMatch(response.text);
+  if (m == null) return null;
+  final values = _Parser(
+    response.text.substring(m.end),
+    response.literals,
+  ).value();
+  if (values is! List) return null;
+  return {
+    for (var i = 0; i + 1 < values.length; i += 2)
+      '${values[i]}'.toUpperCase(): values[i + 1],
+  };
+}
+
+/// Collects the calendar parts of a BODYSTRUCTURE, numbering sections as
+/// RFC 3501 does.
+void _walk(
+  List<Object?> part,
+  String section,
+  List<(String, CalendarPart)> found,
+) {
+  if (part.isNotEmpty && part.first is List) {
+    var n = 0;
+    for (final child in part) {
+      if (child is! List) break;
+      n++;
+      _walk(child, section.isEmpty ? '$n' : '$section.$n', found);
+    }
+    return;
+  }
+  if (part.length < 6) return;
+  final type = '${part[0]}'.toLowerCase();
+  final subtype = '${part[1]}'.toLowerCase();
+  if (!((type == 'text' && subtype == 'calendar') ||
+      (type == 'application' && subtype == 'ics'))) {
+    return;
+  }
+  final params = part[2] is List ? part[2]! as List : const [];
+  var charset = 'utf-8';
+  for (var i = 0; i + 1 < params.length; i += 2) {
+    if ('${params[i]}'.toLowerCase() == 'charset') charset = '${params[i + 1]}';
+  }
+  found.add((
+    '$type/$subtype',
+    (
+      section: section.isEmpty ? '1' : section,
+      encoding: '${part[5]}',
+      charset: charset,
+    ),
+  ));
+}
+
+/// Reads IMAP values: atoms, quoted strings, NIL, parenthesized lists and
+/// literals, which stand in the text as `{n}`.
+final class _Parser {
+  _Parser(this.text, this.literals);
+
+  final String text;
+  final List<Uint8List> literals;
+  var _at = 0;
+  var _literal = 0;
+
+  Object? value() {
+    _skipSpaces();
+    if (_at >= text.length) return null;
+    final c = text[_at];
+    if (c == '(') {
+      _at++;
+      final list = <Object?>[];
+      while (true) {
+        _skipSpaces();
+        if (_at >= text.length) return list;
+        if (text[_at] == ')') {
+          _at++;
+          return list;
+        }
+        list.add(value());
+      }
+    }
+    if (c == '"') {
+      final out = StringBuffer();
+      _at++;
+      while (_at < text.length && text[_at] != '"') {
+        if (text[_at] == r'\') _at++;
+        out.write(text[_at++]);
+      }
+      _at++;
+      return out.toString();
+    }
+    if (c == '{') {
+      _at = text.indexOf('}', _at) + 1;
+      return literals[_literal++];
+    }
+    final start = _at;
+    var depth = 0;
+    while (_at < text.length) {
+      final ch = text[_at];
+      if (ch == '[') depth++;
+      if (ch == ']') depth--;
+      if (depth == 0 && (ch == ' ' || ch == '(' || ch == ')')) break;
+      _at++;
+    }
+    final atom = text.substring(start, _at);
+    return atom.toUpperCase() == 'NIL' ? null : atom;
+  }
+
+  void _skipSpaces() {
+    while (_at < text.length && text[_at] == ' ') {
+      _at++;
+    }
+  }
+}
+
+String _quote(String s) =>
+    '"${s.replaceAll(r'\', r'\\').replaceAll('"', r'\"')}"';
+
+List<int> _quotedPrintable(List<int> bytes) {
+  final out = <int>[];
+  for (var i = 0; i < bytes.length; i++) {
+    final b = bytes[i];
+    if (b != 0x3D) {
+      out.add(b);
+      continue;
+    }
+    if (i + 2 < bytes.length && bytes[i + 1] == 0x0D && bytes[i + 2] == 0x0A) {
+      i += 2;
+      continue;
+    }
+    if (i + 1 < bytes.length && bytes[i + 1] == 0x0A) {
+      i += 1;
+      continue;
+    }
+    if (i + 2 < bytes.length) {
+      final hex = int.tryParse(
+        String.fromCharCodes(bytes.sublist(i + 1, i + 3)),
+        radix: 16,
+      );
+      if (hex != null) {
+        out.add(hex);
+        i += 2;
+        continue;
+      }
+    }
+    out.add(b);
+  }
+  return out;
+}
+
+final class _SocketChannel implements ImapChannel {
+  _SocketChannel(this._socket) {
+    _socket.listen(
+      (data) {
+        _buffer.addAll(data);
+        _wake();
+      },
+      onError: (Object e) {
+        _error = e;
+        _wake();
+      },
+      onDone: () {
+        _done = true;
+        _wake();
+      },
+    );
+  }
+
+  static Future<ImapChannel> open(MailServer server) async => _SocketChannel(
+    await SecureSocket.connect(
+      server.host,
+      server.port,
+      timeout: const Duration(seconds: 30),
+    ),
+  );
+
+  final SecureSocket _socket;
+  final _buffer = <int>[];
+  Object? _error;
+  var _done = false;
+  Completer<void>? _waiting;
+
+  void _wake() {
+    _waiting?.complete();
+    _waiting = null;
+  }
+
+  Future<void> _more() {
+    if (_error case final e?) throw e;
+    if (_done) throw const MailException(0, 'the server closed the connection');
+    return (_waiting = Completer()).future;
+  }
+
+  @override
+  Future<String> readLine() async {
+    while (true) {
+      for (var i = 0; i + 1 < _buffer.length; i++) {
+        if (_buffer[i] == 13 && _buffer[i + 1] == 10) {
+          final line = utf8.decode(_buffer.sublist(0, i), allowMalformed: true);
+          _buffer.removeRange(0, i + 2);
+          return line;
+        }
+      }
+      await _more();
+    }
+  }
+
+  @override
+  Future<List<int>> readBytes(int count) async {
+    while (_buffer.length < count) {
+      await _more();
+    }
+    final bytes = _buffer.sublist(0, count);
+    _buffer.removeRange(0, count);
+    return bytes;
+  }
+
+  @override
+  void write(String data) => _socket.write(data);
+
+  @override
+  Future<void> close() async => _socket.destroy();
+}

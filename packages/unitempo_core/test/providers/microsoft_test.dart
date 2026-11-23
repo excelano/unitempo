@@ -609,12 +609,7 @@ void main() {
         ...calendarList,
         'GET $_v/calendars/$_mainId/calendarView': (_) => {
           'value': [
-            meeting(
-              'o2',
-              '2026-12-18T16:00:00',
-              cancelled: true,
-              master: 'w1',
-            ),
+            meeting('o2', '2026-12-18T16:00:00', cancelled: true, master: 'w1'),
             {
               'id': 'gone',
               'isCancelled': true,
