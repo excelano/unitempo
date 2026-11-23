@@ -145,6 +145,7 @@ final _homeEvents = _multistatus(
           'BEGIN:VEVENT',
           'UID:plain',
           'SUMMARY:Focus',
+          'LOCATION:',
           'DTSTART:20261203T140000Z',
           'DTEND:20261203T150000Z',
           'END:VEVENT',
@@ -322,6 +323,7 @@ void main() {
         expect(focus.providerId, '$_homeId/plain.ics');
         expect(focus.startUtc, DateTime.utc(2026, 12, 3, 14));
         expect(focus.isPlain, isTrue);
+        expect(focus.location, isNull);
         expect(focus.calendarId, _home);
       });
 

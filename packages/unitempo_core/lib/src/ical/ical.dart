@@ -69,7 +69,12 @@ final class IcalComponent {
   Iterable<IcalProperty> all(String name) =>
       properties.where((p) => p.name == name);
 
-  String? text(String name) => property(name)?.text;
+  /// The text of the first [name] property; null when there is none or it
+  /// is blank.
+  String? text(String name) => switch (property(name)?.text) {
+    final text? when text.trim().isNotEmpty => text,
+    _ => null,
+  };
 
   /// Replaces the first [name] property where it stands, removing any others,
   /// or adds it at the end.
