@@ -21,7 +21,12 @@ class InvitationPage extends StatefulWidget {
 }
 
 class _InvitationPageState extends State<InvitationPage> {
-  String? _calendarId;
+  /// The calendar the user chose; until then, the one [_calendar] picks.
+  String? _chosenCalendar;
+
+  /// The default calendar of the invited mail account, or of the default
+  /// reply address's.
+  String? _preferredCalendar;
   Future<String?>? _invited;
 
   @override
@@ -42,19 +47,20 @@ class _InvitationPageState extends State<InvitationPage> {
           ?.calendarId;
       final preferred =
           calendarOf(invited) ?? calendarOf(scope.accounts.defaultReplyAddress);
-      final calendars = scope.store.copyCalendars;
-      if (mounted) {
-        setState(
-          () => _calendarId ??=
-              calendars.where((c) => c.id == preferred).firstOrNull?.id ??
-              calendars.firstOrNull?.id,
-        );
-      }
+      if (mounted) setState(() => _preferredCalendar = preferred);
       return invited;
     }();
   }
 
+  /// The calendar the copy goes to: the one chosen, else the preferred
+  /// one, else the first that keeps copies; null while none is known.
+  String? _calendar(List<Calendar> calendars) =>
+      calendars.where((c) => c.id == _chosenCalendar).firstOrNull?.id ??
+      calendars.where((c) => c.id == _preferredCalendar).firstOrNull?.id ??
+      calendars.firstOrNull?.id;
+
   Future<void> _answer(ReceivedInvitation invitation, Response response) async {
+    final calendarId = _calendar(AppScope.of(context).store.copyCalendars);
     final invitations = AppScope.of(context).invitations;
     final navigator = Navigator.of(context);
     final organizer = invitation.organizer ?? '';
@@ -74,7 +80,7 @@ class _InvitationPageState extends State<InvitationPage> {
         message: message,
         sender: sender,
         attendee: attendee,
-        calendarId: _calendarId ?? '',
+        calendarId: calendarId ?? '',
       ),
     );
     if (sent) navigator.pop();
@@ -82,6 +88,14 @@ class _InvitationPageState extends State<InvitationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final scope = AppScope.of(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([scope.store, scope.invitations]),
+      builder: (context, _) => _page(context),
+    );
+  }
+
+  Widget _page(BuildContext context) {
     final l = context.l10n;
     final scope = AppScope.of(context);
     final theme = Theme.of(context);
@@ -97,8 +111,9 @@ class _InvitationPageState extends State<InvitationPage> {
       );
     }
     final calendars = scope.store.copyCalendars;
+    final calendarId = _calendar(calendars);
     final minutes = invitation.endUtc.difference(invitation.startUtc).inMinutes;
-    final canKeep = _calendarId != null;
+    final canKeep = calendarId != null;
     return Scaffold(
       appBar: AppBar(title: Text(l.invitation)),
       body: ListView(
@@ -139,8 +154,8 @@ class _InvitationPageState extends State<InvitationPage> {
             Text(l.noCopyCalendar, style: theme.textTheme.bodySmall)
           else
             DropdownButtonFormField<String>(
-              key: ValueKey(_calendarId),
-              initialValue: _calendarId,
+              key: ValueKey(calendarId),
+              initialValue: calendarId,
               isExpanded: true,
               decoration: InputDecoration(
                 labelText: l.calendarForEvent,
@@ -156,7 +171,7 @@ class _InvitationPageState extends State<InvitationPage> {
                     ),
                   ),
               ],
-              onChanged: (id) => setState(() => _calendarId = id),
+              onChanged: (id) => setState(() => _chosenCalendar = id),
             ),
           const SizedBox(height: 16),
           Text(l.awaitingAnswer, style: theme.textTheme.titleSmall),

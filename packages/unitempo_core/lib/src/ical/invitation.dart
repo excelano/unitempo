@@ -45,8 +45,8 @@ final class ReceivedInvitation {
   String get uid => event.text('UID')!;
   int get sequence => int.tryParse(event.text('SEQUENCE') ?? '') ?? 0;
   String get title => event.text('SUMMARY') ?? '';
-  String? get location => event.text('LOCATION');
-  String? get description => event.text('DESCRIPTION');
+  String? get location => _nonEmpty(event.text('LOCATION'));
+  String? get description => _nonEmpty(event.text('DESCRIPTION'));
   bool get repeats => event.property('RRULE') != null;
   bool get allDay => isIcalDate(event.property('DTSTART')!);
 
@@ -109,3 +109,6 @@ final class ReceivedInvitation {
 
   String encode() => calendar.encode();
 }
+
+String? _nonEmpty(String? text) =>
+    text == null || text.trim().isEmpty ? null : text;

@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -436,6 +438,24 @@ void main() {
       expect(find.text('Work'), findsOneWidget);
     });
 
+    testWidgets('opened before the calendars load, it offers them once '
+        'they do', (tester) async {
+      final keeper = _LateKeeper();
+      await _pump(
+        tester,
+        accounts: _Senders([work]),
+        store: CalendarStore([keeper]),
+      );
+      await openInvitationFile(file);
+      await tester.pumpAndSettle();
+      expect(find.text('Calendar for this event'), findsNothing);
+      keeper.release.complete();
+      await AppScope.of(tester.element(find.text('Roadmap'))).store.reload();
+      await tester.pumpAndSettle();
+      expect(find.text('Calendar for this event'), findsOneWidget);
+      expect(find.textContaining('Connect iCloud'), findsNothing);
+    });
+
     testWidgets('a file that is no invitation says so', (tester) async {
       await _pump(tester);
       await openInvitationFile('hello');
@@ -788,6 +808,15 @@ class _Keeper implements CalendarProvider, KeepsInvitationCopies {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A [_Keeper] whose calendars are missing until the test releases them.
+class _LateKeeper extends _Keeper {
+  final release = Completer<void>();
+
+  @override
+  Future<List<Calendar>> listCalendars() async =>
+      release.isCompleted ? super.listCalendars() : const [];
 }
 
 /// A provider with one event, on one calendar.

@@ -78,6 +78,18 @@ void main() {
     expect(mail.invitedAddress, 'me@example.org');
   });
 
+  test('an empty location or description is none', () {
+    final invitation = ReceivedInvitation.parse(
+      _file('REQUEST', [
+        ..._event.where((l) => !l.startsWith('LOCATION')),
+        'LOCATION:',
+        'DESCRIPTION:',
+      ]),
+    );
+    expect(invitation.location, isNull);
+    expect(invitation.description, isNull);
+  });
+
   test('a series is marked as repeating; a cancellation is read', () {
     final series = ReceivedInvitation.parse(
       _file('REQUEST', [..._event, 'RRULE:FREQ=WEEKLY;COUNT=4']),
