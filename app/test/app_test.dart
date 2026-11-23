@@ -77,14 +77,19 @@ void main() {
     expect(find.text('So 15'), findsOneWidget);
   });
 
-  testWidgets('on a wide window the view switcher shares the title row', (
-    tester,
-  ) async {
+  testWidgets('on a wide window the view switcher sits centred in the title '
+      'row', (tester) async {
     double top(Finder f) => tester.getCenter(f).dy;
     await _pump(tester, size: const Size(1280, 900));
     final title = find.text('March 2026 · Week 11');
     final switcher = find.byType(SegmentedButton<CalendarView>);
     expect((top(switcher) - top(title)).abs(), lessThan(20));
+    expect((tester.getCenter(switcher).dx - 640).abs(), lessThan(2));
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(find.text('March 2026'), findsOneWidget);
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
     await _pump(tester, size: const Size(800, 900));
     expect(top(switcher), greaterThan(top(title) + 20));
   });

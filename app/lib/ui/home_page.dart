@@ -160,7 +160,7 @@ class _HomePageState extends State<HomePage> {
       onSelectionChanged: (s) => _go(_anchor!, s.single),
     );
 
-    /// Wide enough for the switcher beside the title, saving a row.
+    // Wide enough for the switcher centred on the title row, saving a row.
     final wide = MediaQuery.sizeOf(context).width >= 1000;
 
     return Scaffold(
@@ -181,7 +181,6 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          if (wide) ...[switcher, const SizedBox(width: 16)],
           if (!phone)
             IconButton(
               tooltip: l.previous,
@@ -245,6 +244,7 @@ class _HomePageState extends State<HomePage> {
           ],
           const SizedBox(width: 8),
         ],
+        flexibleSpace: wide ? SafeArea(child: Center(child: switcher)) : null,
         bottom: wide
             ? null
             : PreferredSize(
