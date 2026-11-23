@@ -1,0 +1,632 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:convert';
+
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:test/test.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+const _me = 'me@example.com';
+const _home = '/1/calendars/home/';
+const _family = '/1/calendars/family/';
+const _feed = '/1/calendars/feed/';
+final _homeId = Uri.encodeComponent(_home);
+
+typedef Answer = (int, String, Map<String, String>);
+
+/// A CalDAV server that answers from [routes], keyed by `METHOD path`, and
+/// records every request.
+class FakeDav {
+  FakeDav(this.routes);
+
+  final Map<String, Answer Function(http.Request)> routes;
+  final requests = <http.Request>[];
+
+  late final client = MockClient((request) async {
+    requests.add(request);
+    final route = routes['${request.method} ${request.url.path}'];
+    if (route == null) return http.Response('', 404);
+    final (status, body, headers) = route(request);
+    return http.Response(body, status, headers: headers);
+  });
+
+  ICloudCalendarProvider provider() => ICloudCalendarProvider(
+    accountId: _me,
+    password: 'app-password',
+    httpClient: client,
+    newUid: () => 'new-uid',
+    now: () => DateTime.utc(2026, 11, 23, 12),
+  );
+
+  http.Request last(String method) =>
+      requests.lastWhere((r) => r.method == method);
+}
+
+String _multistatus(String responses) =>
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<multistatus xmlns="DAV:">$responses</multistatus>';
+
+String _calendarResponse(
+  String href,
+  String name, {
+  bool calendar = true,
+  bool write = true,
+  String comp = 'VEVENT',
+  String extraType = '',
+}) =>
+    '<response><href>$href</href><propstat><prop>'
+    '<displayname>$name</displayname>'
+    '<resourcetype><collection/>'
+    '${calendar ? '<calendar xmlns="urn:ietf:params:xml:ns:caldav"/>' : ''}'
+    '$extraType</resourcetype>'
+    '<supported-calendar-component-set xmlns="urn:ietf:params:xml:ns:caldav">'
+    "<comp name='$comp'/></supported-calendar-component-set>"
+    '<current-user-privilege-set><privilege><read/></privilege>'
+    '${write ? '<privilege><write/></privilege><privilege><write-content/></privilege>' : ''}'
+    '</current-user-privilege-set>'
+    '</prop><status>HTTP/1.1 200 OK</status></propstat></response>';
+
+String _dataResponse(String href, String ics, {String etag = '"e1"'}) =>
+    '<response><href>$href</href><propstat><prop><getetag>$etag</getetag>'
+    '<calendar-data xmlns="urn:ietf:params:xml:ns:caldav">'
+    '${const HtmlEscape(HtmlEscapeMode.element).convert(ics)}'
+    '</calendar-data></prop><status>HTTP/1.1 200 OK</status></propstat></response>';
+
+String _ics(List<String> events) => [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'PRODID:-//Apple Inc.//iCloud//EN',
+  ...events,
+  'END:VCALENDAR',
+  '',
+].join('\r\n');
+
+const _principal = '/1/principal/';
+final _principalLine = ':$_principal';
+
+Map<String, Answer Function(http.Request)> _discovery() => {
+  'PROPFIND /': (_) => (
+    207,
+    _multistatus(
+      '<response><href>/</href><propstat><prop><current-user-principal>'
+      '<href>$_principal</href></current-user-principal></prop>'
+      '<status>HTTP/1.1 200 OK</status></propstat></response>',
+    ),
+    const {},
+  ),
+  'PROPFIND $_principal': (_) => (
+    207,
+    _multistatus(
+      '<response><href>$_principal</href><propstat><prop>'
+      '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav">'
+      '<href xmlns="DAV:">https://p1-caldav.example.com/1/calendars/</href>'
+      '</calendar-home-set>'
+      '<calendar-user-address-set xmlns="urn:ietf:params:xml:ns:caldav">'
+      '<href xmlns="DAV:">$_principal</href>'
+      '<href xmlns="DAV:">mailto:$_me</href>'
+      '<href xmlns="DAV:">mailto:me@icloud.example</href>'
+      '</calendar-user-address-set></prop>'
+      '<status>HTTP/1.1 200 OK</status></propstat></response>',
+    ),
+    const {},
+  ),
+  'PROPFIND /1/calendars/': (_) => (
+    207,
+    _multistatus(
+      _calendarResponse('/1/calendars/', 'Me', calendar: false) +
+          _calendarResponse(_home, 'Home') +
+          _calendarResponse(_family, 'Family', write: false) +
+          _calendarResponse('/1/calendars/tasks/', 'Reminders', comp: 'VTODO') +
+          _calendarResponse(
+            _feed,
+            'School',
+            calendar: false,
+            write: false,
+            extraType: '<subscribed xmlns="http://calendarserver.org/ns/"/>',
+          ) +
+          _calendarResponse(
+            '/1/calendars/inbox/',
+            '',
+            calendar: false,
+            extraType:
+                '<schedule-inbox xmlns="urn:ietf:params:xml:ns:caldav"/>',
+          ),
+    ),
+    const {},
+  ),
+};
+
+final _homeEvents = _multistatus(
+  _dataResponse(
+        '${_home}plain.ics',
+        _ics([
+          'BEGIN:VEVENT',
+          'UID:plain',
+          'SUMMARY:Focus',
+          'DTSTART:20261203T140000Z',
+          'DTEND:20261203T150000Z',
+          'END:VEVENT',
+        ]),
+      ) +
+      _dataResponse(
+        '${_home}weekly.ics',
+        _ics([
+          for (final day in ['06', '13']) ...[
+            'BEGIN:VEVENT',
+            'UID:weekly',
+            'SUMMARY:Sync',
+            'DTSTART;TZID=America/Chicago:202612${day}T090000',
+            'DTEND;TZID=America/Chicago:202612${day}T100000',
+            'RECURRENCE-ID:202612${day}T150000Z',
+            'ORGANIZER;CN=Me;EMAIL=$_me$_principalLine',
+            'ATTENDEE;CN=Me;PARTSTAT=ACCEPTED;ROLE=CHAIR;EMAIL=$_me$_principalLine',
+            'ATTENDEE;CN=Maria;PARTSTAT=ACCEPTED;ROLE=REQ-PARTICIPANT;'
+                'SCHEDULE-STATUS=2.0:mailto:maria@example.com',
+            'ATTENDEE;CUTYPE=ROOM;PARTSTAT=ACCEPTED:mailto:room4@example.com',
+            'LOCATION:Room 4',
+            'URL:https://meet.example.com/sync',
+            'END:VEVENT',
+          ],
+        ]),
+      ) +
+      _dataResponse(
+        '$_home${Uri.encodeComponent('k65@google.com')}.ics',
+        _ics([
+          'BEGIN:VEVENT',
+          'UID:k65@google.com',
+          'SUMMARY:Roadmap',
+          'DTSTART:20261204T150000Z',
+          'DTEND:20261204T153000Z',
+          'ORGANIZER;CN=Troop;EMAIL=troop@gmail.example;SCHEDULE-AGENT=NONE:'
+              'mailto:troop@gmail.example',
+          'ATTENDEE;CN=me@example.com;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;'
+              'SCHEDULE-AGENT=NONE:mailto:me@example.com',
+          'END:VEVENT',
+        ]),
+      ) +
+      _dataResponse(
+        '${_home}holiday.ics',
+        _ics([
+          'BEGIN:VEVENT',
+          'UID:holiday',
+          'SUMMARY:Holiday',
+          'DTSTART;VALUE=DATE:20261226',
+          'DTEND;VALUE=DATE:20261227',
+          'END:VEVENT',
+        ]),
+      ) +
+      _dataResponse(
+        '${_home}gone.ics',
+        _ics([
+          'BEGIN:VEVENT',
+          'UID:gone',
+          'SUMMARY:Gone',
+          'STATUS:CANCELLED',
+          'DTSTART:20261203T160000Z',
+          'DTEND:20261203T170000Z',
+          'END:VEVENT',
+        ]),
+      ),
+);
+
+final _familyEvents = _multistatus(
+  _dataResponse(
+    '${_family}trip.ics',
+    _ics([
+      'BEGIN:VEVENT',
+      'UID:trip',
+      'SUMMARY:Trip',
+      'DTSTART:20261205T150000Z',
+      'DTEND:20261205T160000Z',
+      'ORGANIZER;EMAIL=$_me$_principalLine',
+      'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:$_me',
+      'END:VEVENT',
+    ]),
+  ),
+);
+
+void main() {
+  group('reading', () {
+    late FakeDav dav;
+    late ICloudCalendarProvider icloud;
+    setUp(() {
+      dav = FakeDav({
+        ..._discovery(),
+        'REPORT $_home': (_) => (207, _homeEvents, const {}),
+        'REPORT $_family': (_) => (207, _familyEvents, const {}),
+      });
+      icloud = dav.provider();
+    });
+
+    test('finds the event calendars behind the partition host', () async {
+      final calendars = await icloud.listCalendars();
+      expect(
+        [for (final c in calendars) (c.id, c.name, c.writable)],
+        [(_home, 'Home', true), (_family, 'Family', false)],
+      );
+      expect(dav.requests.last.url.host, 'p1-caldav.example.com');
+      expect(
+        dav.requests.first.headers['authorization'],
+        'Basic ${base64.encode(utf8.encode('$_me:app-password'))}',
+      );
+    });
+
+    test('asks the server to expand series in the range', () async {
+      await icloud.listEvents(
+        DateTime.utc(2026, 12, 1),
+        DateTime.utc(2027, 1, 1),
+      );
+      final report = dav.requests.firstWhere((r) => r.method == 'REPORT');
+      expect(report.headers['depth'], '1');
+      expect(
+        report.body,
+        contains('<c:expand start="20261201T000000Z" end="20270101T000000Z"/>'),
+      );
+      expect(
+        report.body,
+        contains(
+          '<c:time-range start="20261201T000000Z" end="20270101T000000Z"/>',
+        ),
+      );
+    });
+
+    group('events', () {
+      late List<CalendarEvent> events;
+      setUp(() async {
+        events = await icloud.listEvents(
+          DateTime.utc(2026, 12, 1),
+          DateTime.utc(2027, 1, 1),
+        );
+      });
+      CalendarEvent byTitle(String t) => events.firstWhere((e) => e.title == t);
+
+      test('cancelled events are left out', () {
+        expect(events.map((e) => e.title), isNot(contains('Gone')));
+        expect(events.where((e) => e.title == 'Sync'), hasLength(2));
+      });
+
+      test('a plain event of the user', () {
+        final focus = byTitle('Focus');
+        expect(focus.providerId, '$_homeId/plain.ics');
+        expect(focus.startUtc, DateTime.utc(2026, 12, 3, 14));
+        expect(focus.isPlain, isTrue);
+        expect(focus.calendarId, _home);
+      });
+
+      test('an occurrence of the user\'s series, in UTC from its zone', () {
+        final sync = events.where((e) => e.title == 'Sync').toList();
+        expect(
+          [for (final e in sync) e.startUtc],
+          [DateTime.utc(2026, 12, 6, 15), DateTime.utc(2026, 12, 13, 15)],
+        );
+        final first = sync.first;
+        expect(first.providerId, '$_homeId/weekly.ics@20261206T150000Z');
+        expect(first.seriesId, '$_homeId/weekly.ics');
+        expect(first.userIsOrganizer, isTrue);
+        expect(first.organizerEmail, _me);
+        expect(first.location, 'Room 4');
+        expect(first.onlineMeetingUrl, 'https://meet.example.com/sync');
+        expect(
+          [for (final a in first.attendees) (a.email, a.name, a.status)],
+          [('maria@example.com', 'Maria', AttendeeStatus.accepted)],
+        );
+      });
+
+      test(
+        'an invitation added by Apple\'s apps is shown, not answered here',
+        () {
+          final roadmap = byTitle('Roadmap');
+          expect(roadmap.providerId, '$_homeId/k65%40google.com.ics');
+          expect(roadmap.isInvitation, isTrue);
+          expect(roadmap.awaitingAnswer, isTrue);
+          expect(roadmap.canRespond, isFalse);
+          expect(roadmap.organizerEmail, 'troop@gmail.example');
+          expect([for (final a in roadmap.attendees) a.email], [_me]);
+        },
+      );
+
+      test('an all-day event keeps its date as a UTC day', () {
+        final holiday = byTitle('Holiday');
+        expect(holiday.allDay, isTrue);
+        expect(holiday.startUtc, DateTime.utc(2026, 12, 26));
+        expect(holiday.endUtc, DateTime.utc(2026, 12, 27));
+      });
+
+      test(
+        'nothing on a read-only calendar is the user\'s own or an invitation',
+        () {
+          final trip = byTitle('Trip');
+          expect(trip.userIsOrganizer, isFalse);
+          expect(trip.isInvitation, isFalse);
+        },
+      );
+    });
+
+    test('a refused sign-in is a provider error with its status', () async {
+      final refused = FakeDav({
+        'PROPFIND /': (_) => (401, 'Unauthorized', const {}),
+      });
+      await expectLater(
+        refused.provider().listCalendars(),
+        throwsA(
+          isA<ProviderException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            401,
+          ),
+        ),
+      );
+    });
+  });
+
+  group('writing', () {
+    final start = DateTime.utc(2026, 12, 3, 16);
+    final end = DateTime.utc(2026, 12, 3, 16, 30);
+    const newHref = '${_home}new-uid.ics';
+
+    Map<String, Answer Function(http.Request)> withHome(
+      Map<String, Answer Function(http.Request)> more,
+    ) => {..._discovery(), ...more};
+
+    test('a plain event is written in UTC with no organizer', () async {
+      String? written;
+      final dav = FakeDav(
+        withHome({
+          'PUT $newHref': (r) {
+            written = r.body;
+            return (201, '', const {'etag': '"e1"'});
+          },
+          'GET $newHref': (_) => (200, written!, const {'etag': '"e1"'}),
+        }),
+      );
+      final event = await dav.provider().createEvent(
+        NewEvent(
+          calendarId: _home,
+          content: EventContent(title: 'Focus', startUtc: start, endUtc: end),
+        ),
+      );
+      final put = dav.last('PUT');
+      expect(put.headers['if-none-match'], '*');
+      expect(put.headers['content-type'], startsWith('text/calendar'));
+      expect(written, contains('UID:new-uid\r\n'));
+      expect(written, contains('DTSTART:20261203T160000Z\r\n'));
+      expect(written, contains('DTEND:20261203T163000Z\r\n'));
+      expect(written, contains('SUMMARY:Focus\r\n'));
+      expect(written, isNot(contains('ORGANIZER')));
+      expect(event.providerId, '$_homeId/new-uid.ics');
+      expect(event.isPlain, isTrue);
+    });
+
+    test(
+      'an invitation series names the organizer, attendees and rule',
+      () async {
+        String? written;
+        final dav = FakeDav(
+          withHome({
+            'PUT $newHref': (r) {
+              written = r.body;
+              return (201, '', const {});
+            },
+            'GET $newHref': (_) => (200, written!, const {'etag': '"e1"'}),
+          }),
+        );
+        await dav.provider().createEvent(
+          NewEvent(
+            calendarId: _home,
+            content: EventContent(
+              title: 'Sync, weekly',
+              startUtc: start,
+              endUtc: end,
+              attendeeEmails: ['maria@example.com'],
+              location: 'Room 4',
+              onlineMeetingUrl: 'https://meet.example.com/x',
+              description: courtesyLine(start),
+            ),
+            recurrence: UtcRecurrence(
+              frequency: RecurrenceFrequency.weekly,
+              weekdays: {DateTime.thursday},
+              count: 4,
+            ),
+          ),
+        );
+        final event = IcalComponent.parse(written!).components.single;
+        expect(event.text('SUMMARY'), 'Sync, weekly');
+        expect(
+          event.property('RRULE')!.value,
+          'FREQ=WEEKLY;INTERVAL=1;BYDAY=TH;COUNT=4',
+        );
+        expect(event.property('ORGANIZER')!.value, 'mailto:$_me');
+        expect(
+          [
+            for (final a in event.all('ATTENDEE'))
+              (a.value, a.params['PARTSTAT']),
+          ],
+          [
+            ('mailto:$_me', 'ACCEPTED'),
+            ('mailto:maria@example.com', 'NEEDS-ACTION'),
+          ],
+        );
+        expect(event.text('LOCATION'), 'Room 4');
+        expect(
+          event.text('DESCRIPTION'),
+          '${courtesyLine(start)}\n\nhttps://meet.example.com/x',
+        );
+      },
+    );
+
+    final existing = _ics([
+      'BEGIN:VEVENT',
+      'UID:sync',
+      'SEQUENCE:2',
+      'DTSTAMP:20261120T100000Z',
+      'SUMMARY:Sync',
+      'DTSTART;TZID=America/Chicago:20261203T090000',
+      'DTEND;TZID=America/Chicago:20261203T093000',
+      'ORGANIZER;CN=Me;EMAIL=$_me$_principalLine',
+      'ATTENDEE;CN=Me;PARTSTAT=ACCEPTED;ROLE=CHAIR;EMAIL=$_me$_principalLine',
+      'ATTENDEE;CN=Maria;PARTSTAT=ACCEPTED;SCHEDULE-STATUS=2.0:mailto:maria@example.com',
+      'ATTENDEE;PARTSTAT=DECLINED:mailto:jon@example.org',
+      'LOCATION:Room 4',
+      'X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC',
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      'TRIGGER:-PT15M',
+      'END:VALARM',
+      'END:VEVENT',
+    ]);
+
+    test(
+      'an edit rewrites times in UTC and keeps what it does not change',
+      () async {
+        String? written;
+        final dav = FakeDav(
+          withHome({
+            'GET ${_home}sync.ics': (_) =>
+                (200, written ?? existing, const {'etag': '"e7"'}),
+            'PUT ${_home}sync.ics': (r) {
+              written = r.body;
+              return (204, '', const {'etag': '"e8"'});
+            },
+          }),
+        );
+        final updated = await dav.provider().updateEvent(
+          '$_homeId/sync.ics',
+          EventContent(
+            title: 'Sync, moved',
+            startUtc: DateTime.utc(2026, 12, 3, 17),
+            endUtc: DateTime.utc(2026, 12, 3, 17, 30),
+            attendeeEmails: ['Maria@example.com', 'lena@example.de'],
+            description: courtesyLine(DateTime.utc(2026, 12, 3, 17)),
+          ),
+        );
+        expect(dav.last('PUT').headers['if-match'], '"e7"');
+        final event = IcalComponent.parse(written!).components.single;
+        expect(event.property('DTSTART')!.params, isEmpty);
+        expect(event.property('DTSTART')!.value, '20261203T170000Z');
+        expect(event.property('DTEND')!.value, '20261203T173000Z');
+        expect(event.text('SUMMARY'), 'Sync, moved');
+        expect(event.property('SEQUENCE')!.value, '3');
+        expect(event.property('DTSTAMP')!.value, '20261123T120000Z');
+        expect(event.property('LOCATION'), isNull);
+        expect(event.property('X-APPLE-TRAVEL-ADVISORY-BEHAVIOR'), isNotNull);
+        expect(event.components.single.name, 'VALARM');
+        expect(
+          [
+            for (final a in event.all('ATTENDEE'))
+              (a.value, a.params['PARTSTAT']),
+          ],
+          [
+            (_principal, 'ACCEPTED'),
+            ('mailto:maria@example.com', 'ACCEPTED'),
+            ('mailto:lena@example.de', 'NEEDS-ACTION'),
+          ],
+        );
+        expect(updated.startUtc, DateTime.utc(2026, 12, 3, 17));
+      },
+    );
+
+    test('an occurrence cannot be edited on its own', () async {
+      final dav = FakeDav(withHome({}));
+      await expectLater(
+        dav.provider().updateEvent(
+          '$_homeId/weekly.ics@20261206T150000Z',
+          EventContent(title: 'x', startUtc: start, endUtc: end),
+        ),
+        throwsA(isA<ProviderException>()),
+      );
+    });
+
+    test('cancelling deletes the event with its etag', () async {
+      final dav = FakeDav(
+        withHome({
+          'GET ${_home}sync.ics': (_) =>
+              (200, existing, const {'etag': '"e7"'}),
+          'DELETE ${_home}sync.ics': (_) => (204, '', const {}),
+        }),
+      );
+      await dav.provider().cancelEvent('$_homeId/sync.ics');
+      expect(dav.last('DELETE').headers['if-match'], '"e7"');
+    });
+
+    test(
+      'cancelling one occurrence adds an EXDATE in the series\' zone',
+      () async {
+        final series = _ics([
+          'BEGIN:VEVENT',
+          'UID:weekly',
+          'SEQUENCE:0',
+          'SUMMARY:Sync',
+          'DTSTART;TZID=America/Chicago:20261206T090000',
+          'DTEND;TZID=America/Chicago:20261206T100000',
+          'RRULE:FREQ=WEEKLY;COUNT=4',
+          'END:VEVENT',
+          'BEGIN:VEVENT',
+          'UID:weekly',
+          'RECURRENCE-ID;TZID=America/Chicago:20261213T090000',
+          'SUMMARY:Sync, moved once',
+          'DTSTART;TZID=America/Chicago:20261213T110000',
+          'DTEND;TZID=America/Chicago:20261213T120000',
+          'END:VEVENT',
+        ]);
+        String? written;
+        final dav = FakeDav(
+          withHome({
+            'GET ${_home}weekly.ics': (_) =>
+                (200, series, const {'etag': '"s1"'}),
+            'PUT ${_home}weekly.ics': (r) {
+              written = r.body;
+              return (204, '', const {});
+            },
+          }),
+        );
+        await dav.provider().cancelOccurrence(
+          '$_homeId/weekly.ics',
+          DateTime.utc(2026, 12, 13, 15),
+        );
+        expect(dav.last('PUT').headers['if-match'], '"s1"');
+        final calendar = IcalComponent.parse(written!);
+        expect(calendar.components, hasLength(1));
+        final master = calendar.components.single;
+        final exdate = master.property('EXDATE')!;
+        expect(exdate.params['TZID'], 'America/Chicago');
+        expect(exdate.value, '20261213T090000');
+        expect(master.property('SEQUENCE')!.value, '1');
+      },
+    );
+
+    test('an occurrence is read from its series', () async {
+      final series = _ics([
+        'BEGIN:VEVENT',
+        'UID:weekly',
+        'SUMMARY:Sync',
+        'DTSTART:20261206T150000Z',
+        'DTEND:20261206T160000Z',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'END:VEVENT',
+      ]);
+      final dav = FakeDav(
+        withHome({
+          'GET ${_home}weekly.ics': (_) =>
+              (200, series, const {'etag': '"s1"'}),
+        }),
+      );
+      final occurrence = await dav.provider().getEvent(
+        '$_homeId/weekly.ics@20261220T150000Z',
+      );
+      expect(occurrence.startUtc, DateTime.utc(2026, 12, 20, 15));
+      expect(occurrence.endUtc, DateTime.utc(2026, 12, 20, 16));
+      expect(occurrence.seriesId, '$_homeId/weekly.ics');
+    });
+
+    test('answering is left to Apple\'s apps', () async {
+      final dav = FakeDav(withHome({}));
+      await expectLater(
+        dav.provider().respond('$_homeId/x.ics', Response.accepted),
+        throwsA(isA<ProviderException>()),
+      );
+      expect(dav.requests, isEmpty);
+    });
+  });
+}

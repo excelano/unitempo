@@ -14,4 +14,5 @@ export 'src/auth/oauth.dart';
 export 'src/ical/ical.dart';
 export 'src/auth/pkce.dart' show generatePkceVerifier, pkceChallenge;
 export 'src/providers/google.dart';
+export 'src/providers/icloud.dart';
 export 'src/providers/microsoft.dart';

@@ -1,0 +1,726 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+import 'package:xml/xml.dart';
+
+import '../ical/ical.dart';
+import '../model/calendar.dart';
+import '../model/calendar_event.dart';
+import '../model/calendar_provider.dart';
+import '../time/zone.dart';
+
+const _davNs = 'DAV:';
+const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
+
+/// iCloud Calendar over CalDAV, signed in with an Apple ID and an
+/// app-specific password.
+///
+/// iCloud schedules the events Unitempo writes: it sends invitations,
+/// updates and cancellations to attendees, and records the answers that
+/// reach it. It does not answer invitations from outside organizers;
+/// Apple's apps send those answers by mail, so such invitations are shown
+/// with [CalendarEvent.canRespond] false.
+///
+/// Event ids are `<calendar path, URI-encoded>/<resource name, URI-encoded>`,
+/// and an occurrence of a series adds `@<its RECURRENCE-ID in UTC>`.
+class ICloudCalendarProvider implements CalendarProvider {
+  ICloudCalendarProvider({
+    required this.accountId,
+    required String password,
+    http.Client? httpClient,
+    Uri? server,
+    String Function()? newUid,
+    DateTime Function()? now,
+  }) : _authorization =
+           'Basic ${base64.encode(utf8.encode('$accountId:$password'))}',
+       _http = httpClient ?? http.Client(),
+       _server = server ?? Uri.parse('https://caldav.icloud.com/'),
+       _newUid = newUid ?? _randomUid,
+       _now = now ?? DateTime.now;
+
+  /// The Apple ID.
+  @override
+  final String accountId;
+
+  final String _authorization;
+  final http.Client _http;
+  final Uri _server;
+  final String Function() _newUid;
+  final DateTime Function() _now;
+
+  Future<_Account>? _account;
+
+  /// Signs in and finds the calendars, so a wrong password fails here.
+  Future<void> verify() => listCalendars();
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    for (final c in await _calendars())
+      Calendar(
+        id: c.path,
+        accountId: accountId,
+        name: c.name,
+        writable: c.writable,
+      ),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) async {
+    final account = await _discover();
+    final range = 'start="${icalUtc(fromUtc)}" end="${icalUtc(toUtc)}"';
+    final perCalendar = await Future.wait([
+      for (final calendar in await _calendars())
+        _send(
+          'REPORT',
+          account.home.resolve(calendar.path),
+          depth: '1',
+          body:
+              '<?xml version="1.0" encoding="UTF-8"?>'
+              '<c:calendar-query xmlns:d="DAV:" xmlns:c="$_caldavNs">'
+              '<d:prop><d:getetag/><c:calendar-data><c:expand $range/>'
+              '</c:calendar-data></d:prop><c:filter>'
+              '<c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
+              '<c:time-range $range/></c:comp-filter></c:comp-filter>'
+              '</c:filter></c:calendar-query>',
+        ).then(
+          (response) => [
+            for (final item in _multistatus(response.body))
+              if (_prop(item, 'calendar-data', _caldavNs)?.innerText
+                  case final String data when data.trim().isNotEmpty)
+                ..._events(account, calendar, _lastSegment(item.href), data),
+          ],
+        ),
+    ]);
+    return [for (final events in perCalendar) ...events];
+  }
+
+  @override
+  Future<CalendarEvent> getEvent(String id) async {
+    final ref = _Ref.parse(id);
+    final account = await _discover();
+    final calendar = await _calendar(ref.calendarPath);
+    final (data, _) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final events = ics.components.where((c) => c.name == 'VEVENT').toList();
+    final master = events.firstWhere(
+      (e) => e.property('RECURRENCE-ID') == null,
+      orElse: () => events.first,
+    );
+    final rid = ref.recurrenceId;
+    if (rid == null) {
+      return _event(account, calendar, ref.resource, master, ics);
+    }
+    final override = events.where((e) {
+      final r = e.property('RECURRENCE-ID');
+      return r != null && icalInstant(r, ics) == rid;
+    }).firstOrNull;
+    if (override != null) {
+      return _event(account, calendar, ref.resource, override, ics);
+    }
+    final (start, end) = _times(master, ics);
+    return _event(
+      account,
+      calendar,
+      ref.resource,
+      master,
+      ics,
+      recurrenceId: rid,
+      startUtc: rid,
+      endUtc: rid.add(end.difference(start)),
+    );
+  }
+
+  @override
+  Future<CalendarEvent> createEvent(NewEvent event) async {
+    final account = await _discover();
+    final content = event.content;
+    final uid = _newUid();
+    final resource = '$uid.ics';
+    final vevent = IcalComponent('VEVENT')
+      ..set('UID', uid)
+      ..set('DTSTAMP', icalUtc(_now()))
+      ..set('SEQUENCE', '0');
+    _writeContent(vevent, content);
+    if (event.recurrence case final r?) {
+      vevent.set('RRULE', r.toRrule().replaceFirst('RRULE:', ''));
+    }
+    _writeAttendees(vevent, account, content.attendeeEmails);
+    final calendar = IcalComponent('VCALENDAR')
+      ..set('VERSION', '2.0')
+      ..set('PRODID', '-//Excelano//Unitempo//EN')
+      ..set('CALSCALE', 'GREGORIAN');
+    calendar.components.add(vevent);
+    await _send(
+      'PUT',
+      account.home.resolve(
+        '${event.calendarId}${Uri.encodeComponent(resource)}',
+      ),
+      body: calendar.encode(),
+      contentType: 'text/calendar; charset=utf-8',
+      headers: {'if-none-match': '*'},
+    );
+    return getEvent(_Ref(event.calendarId, resource).id);
+  }
+
+  @override
+  Future<CalendarEvent> updateEvent(String id, EventContent content) async {
+    final ref = _Ref.parse(id);
+    if (ref.recurrenceId != null) {
+      throw const ProviderException(
+        400,
+        'An occurrence of a series cannot be edited on its own',
+      );
+    }
+    final account = await _discover();
+    final (data, etag) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final master = _master(ics);
+    _writeContent(master, content);
+    master.removeAll('DURATION');
+    _writeAttendees(master, account, content.attendeeEmails);
+    _bumpSequence(master);
+    await _put(account, ref, ics, etag);
+    return getEvent(id);
+  }
+
+  @override
+  Future<void> respond(String id, Response response) async =>
+      throw const ProviderException(
+        405,
+        'iCloud invitations are answered in Apple Calendar or Mail',
+      );
+
+  @override
+  Future<void> cancelEvent(String id) async {
+    final ref = _Ref.parse(id);
+    if (ref.recurrenceId case final rid?) {
+      return cancelOccurrence(_Ref(ref.calendarPath, ref.resource).id, rid);
+    }
+    final account = await _discover();
+    final (_, etag) = await _get(account, ref);
+    await _send(
+      'DELETE',
+      account.home.resolve(ref.path),
+      headers: {'if-match': ?etag},
+    );
+  }
+
+  @override
+  Future<void> cancelOccurrence(
+    String seriesId,
+    DateTime occurrenceStartUtc,
+  ) async {
+    final ref = _Ref.parse(seriesId);
+    final account = await _discover();
+    final (data, etag) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final master = _master(ics);
+    ics.components.removeWhere((c) {
+      final rid = c.property('RECURRENCE-ID');
+      return c.name == 'VEVENT' &&
+          rid != null &&
+          icalInstant(rid, ics) == occurrenceStartUtc;
+    });
+    final start = master.property('DTSTART')!;
+    final zone = start.params['TZID'];
+    if (isIcalDate(start)) {
+      master.properties.add(
+        IcalProperty('EXDATE', const {
+          'VALUE': 'DATE',
+        }, icalUtc(occurrenceStartUtc).substring(0, 8)),
+      );
+    } else if (zone != null && _isIanaZone(zone)) {
+      final local = localTime(occurrenceStartUtc, zone);
+      String two(int n) => n.toString().padLeft(2, '0');
+      master.properties.add(
+        IcalProperty(
+          'EXDATE',
+          {'TZID': zone},
+          '${local.year}${two(local.month)}${two(local.day)}'
+              'T${two(local.hour)}${two(local.minute)}00',
+        ),
+      );
+    } else {
+      master.properties.add(
+        IcalProperty('EXDATE', const {}, icalUtc(occurrenceStartUtc)),
+      );
+    }
+    _bumpSequence(master);
+    await _put(account, ref, ics, etag);
+  }
+
+  void _writeContent(IcalComponent vevent, EventContent content) {
+    vevent
+      ..set('DTSTART', icalUtc(content.startUtc))
+      ..set('DTEND', icalUtc(content.endUtc))
+      ..setText('SUMMARY', content.title);
+    if (content.location case final location?) {
+      vevent.setText('LOCATION', location);
+    } else {
+      vevent.removeAll('LOCATION');
+    }
+    final parts = [?content.description, ?content.onlineMeetingUrl];
+    if (parts.isEmpty) {
+      vevent.removeAll('DESCRIPTION');
+    } else {
+      vevent.setText('DESCRIPTION', parts.join('\n\n'));
+    }
+  }
+
+  /// Keeps the attendees still wanted, with their answers, adds the new
+  /// ones, and makes the user the organizer of a meeting; with no
+  /// attendees left the event is a plain one.
+  void _writeAttendees(
+    IcalComponent vevent,
+    _Account account,
+    List<String> emails,
+  ) {
+    final wanted = [for (final e in emails) e.toLowerCase()];
+    final existing = vevent.all('ATTENDEE').toList();
+    vevent.removeAll('ATTENDEE');
+    if (wanted.isEmpty) {
+      vevent.removeAll('ORGANIZER');
+      return;
+    }
+    if (vevent.property('ORGANIZER') == null) {
+      vevent.set('ORGANIZER', 'mailto:$accountId');
+    }
+    final self = existing.where(account.isUser).firstOrNull;
+    vevent.properties.add(
+      self ??
+          IcalProperty('ATTENDEE', const {
+            'PARTSTAT': 'ACCEPTED',
+            'ROLE': 'CHAIR',
+          }, 'mailto:$accountId'),
+    );
+    for (final email in wanted) {
+      vevent.properties.add(
+        existing
+                .where((a) => !account.isUser(a) && _address(a) == email)
+                .firstOrNull ??
+            IcalProperty('ATTENDEE', const {
+              'CUTYPE': 'INDIVIDUAL',
+              'PARTSTAT': 'NEEDS-ACTION',
+              'ROLE': 'REQ-PARTICIPANT',
+              'RSVP': 'TRUE',
+            }, 'mailto:$email'),
+      );
+    }
+  }
+
+  void _bumpSequence(IcalComponent vevent) {
+    final sequence =
+        int.tryParse(vevent.property('SEQUENCE')?.value ?? '') ?? 0;
+    vevent
+      ..set('SEQUENCE', '${sequence + 1}')
+      ..set('DTSTAMP', icalUtc(_now()));
+  }
+
+  List<CalendarEvent> _events(
+    _Account account,
+    _DavCalendar calendar,
+    String resource,
+    String data,
+  ) {
+    final ics = IcalComponent.parse(data);
+    return [
+      for (final vevent in ics.components)
+        if (vevent.name == 'VEVENT' &&
+            vevent.property('STATUS')?.value.toUpperCase() != 'CANCELLED')
+          _event(
+            account,
+            calendar,
+            resource,
+            vevent,
+            ics,
+            recurrenceId: switch (vevent.property('RECURRENCE-ID')) {
+              final rid? => icalInstant(rid, ics),
+              null => null,
+            },
+          ),
+    ];
+  }
+
+  CalendarEvent _event(
+    _Account account,
+    _DavCalendar calendar,
+    String resource,
+    IcalComponent vevent,
+    IcalComponent ics, {
+    DateTime? recurrenceId,
+    DateTime? startUtc,
+    DateTime? endUtc,
+  }) {
+    final (start, end) = _times(vevent, ics);
+    final organizer = vevent.property('ORGANIZER');
+    final userIsOrganizer =
+        calendar.writable && (organizer == null || account.isUser(organizer));
+    final organizerAddress = organizer == null ? null : _address(organizer);
+    final attendees = [
+      for (final a in vevent.all('ATTENDEE'))
+        if (!const {'ROOM', 'RESOURCE'}.contains(a.params['CUTYPE']) &&
+            _address(a) != organizerAddress &&
+            !(userIsOrganizer && account.isUser(a)))
+          a,
+    ];
+    final own = attendees.where(account.isUser).firstOrNull;
+    final base = _Ref(calendar.path, resource);
+    return CalendarEvent(
+      providerId: recurrenceId == null
+          ? base.id
+          : _Ref(calendar.path, resource, recurrenceId).id,
+      accountId: accountId,
+      calendarId: calendar.path,
+      seriesId: recurrenceId == null ? null : base.id,
+      title: vevent.text('SUMMARY') ?? '',
+      startUtc: startUtc ?? start,
+      endUtc: endUtc ?? end,
+      allDay: isIcalDate(vevent.property('DTSTART')!),
+      organizerEmail: organizerAddress,
+      userIsOrganizer: userIsOrganizer,
+      userIsInvited: calendar.writable && !userIsOrganizer && own != null,
+      userResponse: switch (own?.params['PARTSTAT']?.toUpperCase()) {
+        'ACCEPTED' => Response.accepted,
+        'TENTATIVE' => Response.tentative,
+        'DECLINED' => Response.declined,
+        _ => null,
+      },
+      canRespond: false,
+      attendees: [
+        for (final a in attendees)
+          Attendee(
+            email: _address(a),
+            name: switch (a.params['CN']) {
+              final String cn when cn.toLowerCase() != _address(a) => cn,
+              _ => null,
+            },
+            status: switch (a.params['PARTSTAT']?.toUpperCase()) {
+              'ACCEPTED' => AttendeeStatus.accepted,
+              'TENTATIVE' => AttendeeStatus.tentative,
+              'DECLINED' => AttendeeStatus.declined,
+              _ => AttendeeStatus.needsAction,
+            },
+          ),
+      ],
+      location: vevent.text('LOCATION'),
+      onlineMeetingUrl: vevent.property('URL')?.value,
+    );
+  }
+
+  Future<_Account> _discover() => _account ??=
+      () async {
+        final root = await _send(
+          'PROPFIND',
+          _server,
+          depth: '0',
+          body: _propfind('<d:current-user-principal/>'),
+        );
+        final principalHref = _multistatus(root.body)
+            .map((r) => _prop(r, 'current-user-principal', _davNs))
+            .nonNulls
+            .expand((p) => p.findAllElements('href', namespaceUri: _davNs))
+            .first
+            .innerText
+            .trim();
+        final principal = _server.resolve(principalHref);
+        final props = _multistatus(
+          (await _send(
+            'PROPFIND',
+            principal,
+            depth: '0',
+            body: _propfind(
+              '<c:calendar-home-set/><c:calendar-user-address-set/>',
+            ),
+          )).body,
+        ).first;
+        final home = principal.resolve(
+          _prop(props, 'calendar-home-set', _caldavNs)!
+              .findAllElements('href', namespaceUri: _davNs)
+              .first
+              .innerText
+              .trim(),
+        );
+        final addresses = {
+          for (final href
+              in _prop(
+                    props,
+                    'calendar-user-address-set',
+                    _caldavNs,
+                  )?.findAllElements('href', namespaceUri: _davNs) ??
+                  const <XmlElement>[])
+            _normal(href.innerText.trim()),
+          accountId.toLowerCase(),
+        };
+        return _Account(home, addresses);
+      }().catchError((Object e) {
+        _account = null;
+        throw e;
+      });
+
+  Future<List<_DavCalendar>> _calendars() async {
+    final account = await _discover();
+    final response = await _send(
+      'PROPFIND',
+      account.home,
+      depth: '1',
+      body: _propfind(
+        '<d:displayname/><d:resourcetype/><c:supported-calendar-component-set/>'
+        '<d:current-user-privilege-set/>',
+      ),
+    );
+    return [
+      for (final item in _multistatus(response.body))
+        if (_prop(
+              item,
+              'resourcetype',
+              _davNs,
+            )?.findElements('calendar', namespaceUri: _caldavNs).isNotEmpty ??
+            false)
+          if (_holdsEvents(item))
+            _DavCalendar(
+              Uri.parse(item.href).path,
+              _prop(item, 'displayname', _davNs)?.innerText.trim() ??
+                  _lastSegment(item.href),
+              _prop(item, 'current-user-privilege-set', _davNs)
+                      ?.findAllElements('privilege', namespaceUri: _davNs)
+                      .expand((p) => p.childElements)
+                      .any(
+                        (e) => const {
+                          'write',
+                          'write-content',
+                          'all',
+                        }.contains(e.localName),
+                      ) ??
+                  true,
+            ),
+    ];
+  }
+
+  Future<_DavCalendar> _calendar(String path) async =>
+      (await _calendars()).firstWhere(
+        (c) => c.path == path,
+        orElse: () => _DavCalendar(path, path, true),
+      );
+
+  Future<(String, String?)> _get(_Account account, _Ref ref) async {
+    final response = await _send('GET', account.home.resolve(ref.path));
+    return (utf8.decode(response.bodyBytes), response.headers['etag']);
+  }
+
+  Future<void> _put(
+    _Account account,
+    _Ref ref,
+    IcalComponent ics,
+    String? etag,
+  ) => _send(
+    'PUT',
+    account.home.resolve(ref.path),
+    body: ics.encode(),
+    contentType: 'text/calendar; charset=utf-8',
+    headers: {'if-match': ?etag},
+  );
+
+  Future<http.Response> _send(
+    String method,
+    Uri url, {
+    String? body,
+    String? depth,
+    String contentType = 'application/xml; charset=utf-8',
+    Map<String, String> headers = const {},
+  }) async {
+    final request = http.Request(method, url)
+      ..headers['authorization'] = _authorization
+      ..headers.addAll(headers);
+    if (depth != null) request.headers['depth'] = depth;
+    if (body != null) {
+      request
+        ..headers['content-type'] = contentType
+        ..body = body;
+    }
+    final response = await http.Response.fromStream(await _http.send(request));
+    if (response.statusCode >= 300) {
+      throw ProviderException(
+        response.statusCode,
+        response.statusCode == 401
+            ? 'iCloud refused the Apple ID or app-specific password'
+            : response.reasonPhrase ?? '',
+      );
+    }
+    return response;
+  }
+}
+
+final class _Account {
+  _Account(this.home, this.addresses);
+
+  /// The calendar home, on the account's partition host.
+  final Uri home;
+
+  /// The user's calendar addresses and principal paths, lower case.
+  final Set<String> addresses;
+
+  bool isUser(IcalProperty p) =>
+      addresses.contains(_normal(p.value)) ||
+      addresses.contains(p.params['EMAIL']?.toLowerCase());
+}
+
+final class _DavCalendar {
+  const _DavCalendar(this.path, this.name, this.writable);
+
+  final String path, name;
+  final bool writable;
+}
+
+final class _Ref {
+  _Ref(this.calendarPath, this.resource, [this.recurrenceId]);
+
+  factory _Ref.parse(String id) {
+    final slash = id.indexOf('/');
+    final rest = id.substring(slash + 1);
+    final at = rest.indexOf('@');
+    return _Ref(
+      Uri.decodeComponent(id.substring(0, slash)),
+      Uri.decodeComponent(at < 0 ? rest : rest.substring(0, at)),
+      at < 0
+          ? null
+          : icalInstant(
+              IcalProperty('RECURRENCE-ID', const {}, rest.substring(at + 1)),
+              IcalComponent('VCALENDAR'),
+            ),
+    );
+  }
+
+  final String calendarPath, resource;
+  final DateTime? recurrenceId;
+
+  String get path => '$calendarPath${Uri.encodeComponent(resource)}';
+
+  String get id =>
+      '${Uri.encodeComponent(calendarPath)}/${Uri.encodeComponent(resource)}'
+      '${recurrenceId == null ? '' : '@${icalUtc(recurrenceId!)}'}';
+}
+
+final class _DavResponse {
+  _DavResponse(this.href, this.props);
+
+  final String href;
+  final List<XmlElement> props;
+}
+
+List<_DavResponse> _multistatus(String body) => [
+  for (final response in XmlDocument.parse(
+    body,
+  ).findAllElements('response', namespaceUri: _davNs))
+    _DavResponse(
+      response
+          .findElements('href', namespaceUri: _davNs)
+          .first
+          .innerText
+          .trim(),
+      [
+        for (final propstat in response.findElements(
+          'propstat',
+          namespaceUri: _davNs,
+        ))
+          if (propstat
+                  .findElements('status', namespaceUri: _davNs)
+                  .firstOrNull
+                  ?.innerText
+                  .contains(' 200 ') ??
+              true)
+            ...propstat
+                .findElements('prop', namespaceUri: _davNs)
+                .expand((p) => p.childElements),
+      ],
+    ),
+];
+
+XmlElement? _prop(_DavResponse response, String name, String namespace) =>
+    response.props
+        .where((e) => e.localName == name && e.namespaceUri == namespace)
+        .firstOrNull;
+
+bool _holdsEvents(_DavResponse item) {
+  final set = _prop(item, 'supported-calendar-component-set', _caldavNs);
+  if (set == null) return true;
+  return set.childElements.any((c) => c.getAttribute('name') == 'VEVENT');
+}
+
+String _propfind(String props) =>
+    '<?xml version="1.0" encoding="UTF-8"?>'
+    '<d:propfind xmlns:d="DAV:" xmlns:c="$_caldavNs"><d:prop>$props</d:prop>'
+    '</d:propfind>';
+
+String _lastSegment(String href) => Uri.decodeComponent(
+  Uri.parse(href).pathSegments.lastWhere((s) => s.isNotEmpty),
+);
+
+/// A mailto address without its scheme, or a principal path, lower case.
+String _normal(String value) {
+  final v = value.trim();
+  return (v.toLowerCase().startsWith('mailto:') ? v.substring(7) : v)
+      .toLowerCase();
+}
+
+String _address(IcalProperty p) =>
+    (p.params['EMAIL'] ?? _normal(p.value)).toLowerCase();
+
+IcalComponent _master(IcalComponent ics) => ics.components.firstWhere(
+  (c) => c.name == 'VEVENT' && c.property('RECURRENCE-ID') == null,
+);
+
+(DateTime, DateTime) _times(IcalComponent vevent, IcalComponent ics) {
+  final startProperty = vevent.property('DTSTART')!;
+  final start = icalInstant(startProperty, ics);
+  if (vevent.property('DTEND') case final end?) {
+    return (start, icalInstant(end, ics));
+  }
+  if (vevent.property('DURATION') case final duration?) {
+    return (start, start.add(_duration(duration.value)));
+  }
+  return (
+    start,
+    isIcalDate(startProperty) ? start.add(const Duration(days: 1)) : start,
+  );
+}
+
+/// `PT1H30M`, `P1D`, `P2W`
+Duration _duration(String value) {
+  final m = RegExp(
+    r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$',
+  ).firstMatch(value);
+  if (m == null) return Duration.zero;
+  int n(int g) => int.tryParse(m.group(g) ?? '') ?? 0;
+  final d = Duration(
+    days: n(2) * 7 + n(3),
+    hours: n(4),
+    minutes: n(5),
+    seconds: n(6),
+  );
+  return m.group(1) == '-' ? -d : d;
+}
+
+bool _isIanaZone(String zone) {
+  try {
+    localTime(DateTime.utc(2026), zone);
+    return true;
+  } on ArgumentError {
+    return false;
+  }
+}
+
+String _randomUid() {
+  final random = Random.secure();
+  String hex(int bytes) => [
+    for (var i = 0; i < bytes; i++)
+      random.nextInt(256).toRadixString(16).padLeft(2, '0'),
+  ].join().toUpperCase();
+  return '${hex(4)}-${hex(2)}-${hex(2)}-${hex(2)}-${hex(6)}';
+}

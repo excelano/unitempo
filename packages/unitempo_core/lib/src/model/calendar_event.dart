@@ -27,6 +27,7 @@ final class CalendarEvent {
     required this.userIsOrganizer,
     this.userIsInvited = false,
     this.userResponse,
+    this.canRespond = true,
     List<Attendee> attendees = const [],
     this.location,
     this.onlineMeetingUrl,
@@ -57,6 +58,10 @@ final class CalendarEvent {
 
   /// The user's answer to an invitation they received.
   final Response? userResponse;
+
+  /// False when the provider cannot send an answer to this invitation's
+  /// organizer, so the user answers it in another app.
+  final bool canRespond;
   final List<Attendee> attendees;
   final String? location, onlineMeetingUrl;
 
@@ -86,6 +91,7 @@ final class CalendarEvent {
     userIsOrganizer: userIsOrganizer,
     userIsInvited: userIsInvited,
     userResponse: userResponse ?? this.userResponse,
+    canRespond: canRespond,
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,
     onlineMeetingUrl: onlineMeetingUrl ?? this.onlineMeetingUrl,
