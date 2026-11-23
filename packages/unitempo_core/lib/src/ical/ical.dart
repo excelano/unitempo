@@ -130,6 +130,22 @@ String icalAddress(IcalProperty property) {
       .toLowerCase();
 }
 
+/// `PT1H30M`, `P1D`, `P2W`
+Duration icalDuration(String value) {
+  final m = RegExp(
+    r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$',
+  ).firstMatch(value);
+  if (m == null) return Duration.zero;
+  int n(int g) => int.tryParse(m.group(g) ?? '') ?? 0;
+  final d = Duration(
+    days: n(2) * 7 + n(3),
+    hours: n(4),
+    minutes: n(5),
+    seconds: n(6),
+  );
+  return m.group(1) == '-' ? -d : d;
+}
+
 bool isIcalDate(IcalProperty property) =>
     property.params['VALUE'] == 'DATE' || property.value.length == 8;
 

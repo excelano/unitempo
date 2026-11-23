@@ -11,6 +11,7 @@ export 'src/model/calendar.dart';
 export 'src/model/calendar_event.dart';
 export 'src/model/calendar_provider.dart';
 export 'src/auth/oauth.dart';
+export 'src/ical/expand.dart';
 export 'src/ical/ical.dart';
 export 'src/ical/invitation.dart';
 export 'src/mail/imap.dart';

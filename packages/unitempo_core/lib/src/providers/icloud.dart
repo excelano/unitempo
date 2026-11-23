@@ -964,28 +964,12 @@ IcalComponent _master(IcalComponent ics) => ics.components.firstWhere(
     return (start, icalInstant(end, ics));
   }
   if (vevent.property('DURATION') case final duration?) {
-    return (start, start.add(_duration(duration.value)));
+    return (start, start.add(icalDuration(duration.value)));
   }
   return (
     start,
     isIcalDate(startProperty) ? start.add(const Duration(days: 1)) : start,
   );
-}
-
-/// `PT1H30M`, `P1D`, `P2W`
-Duration _duration(String value) {
-  final m = RegExp(
-    r'^([+-])?P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$',
-  ).firstMatch(value);
-  if (m == null) return Duration.zero;
-  int n(int g) => int.tryParse(m.group(g) ?? '') ?? 0;
-  final d = Duration(
-    days: n(2) * 7 + n(3),
-    hours: n(4),
-    minutes: n(5),
-    seconds: n(6),
-  );
-  return m.group(1) == '-' ? -d : d;
 }
 
 bool _isIanaZone(String zone) {
