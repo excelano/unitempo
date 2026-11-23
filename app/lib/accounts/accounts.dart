@@ -31,6 +31,14 @@ class ConnectedAccount {
   final String? password;
 }
 
+/// An address Unitempo can send mail from, with its password.
+class MailSender {
+  MailSender(this.account, this.password);
+
+  final MailAccount account;
+  final String password;
+}
+
 typedef OpenBrowser = Future<void> Function(Uri url);
 
 /// The connected accounts. Every account and its tokens are kept under one
@@ -144,6 +152,28 @@ class Accounts extends ChangeNotifier {
     ),
     password: password,
   );
+
+  /// The addresses answers can be sent from: each connected iCloud
+  /// account's iCloud Mail addresses. An account iCloud cannot reach just
+  /// now offers none.
+  Future<List<MailSender>> mailSenders() async {
+    final perAccount = await Future.wait([
+      for (final a in _accounts)
+        if (a.provider case final ICloudCalendarProvider icloud)
+          icloud.mailAddresses().then(
+            (addresses) => [
+              for (final address in addresses)
+                if (isICloudMailAddress(address))
+                  MailSender(
+                    MailAccount(address: address, server: iCloudMailServer),
+                    a.password!,
+                  ),
+            ],
+            onError: (Object _) => <MailSender>[],
+          ),
+    ]);
+    return [for (final senders in perAccount) ...senders];
+  }
 
   Future<void> disconnect(ConnectedAccount account) async {
     _accounts = [

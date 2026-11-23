@@ -280,6 +280,115 @@ void main() {
     expect(find.text('Your answer'), findsNothing);
   });
 
+  group('an invitation added by Apple\'s apps', () {
+    final invitation = CalendarEvent(
+      providerId: 'home/k65.ics',
+      accountId: 'me@example.com',
+      calendarId: 'home',
+      title: 'Roadmap',
+      startUtc: DateTime.utc(2026, 3, 11, 15),
+      endUtc: DateTime.utc(2026, 3, 11, 16),
+      organizerEmail: 'troop@gmail.example',
+      userIsOrganizer: false,
+      userIsInvited: true,
+      answerByMail: true,
+      attendees: const [
+        Attendee(email: 'me@example.com', status: AttendeeStatus.needsAction),
+      ],
+    );
+    final icloudMail = MailSender(
+      MailAccount(address: 'me@icloud.example', server: iCloudMailServer),
+      'app-password',
+    );
+
+    Future<(_MailEvent, List<(MailMessage, MailAccount, String)>)> open(
+      WidgetTester tester, {
+      required String invited,
+      required List<MailSender> senders,
+    }) async {
+      final provider = _MailEvent(invitation, invited);
+      final sent = <(MailMessage, MailAccount, String)>[];
+      await _pump(
+        tester,
+        accounts: _Senders(senders),
+        store: CalendarStore(
+          [provider],
+          sendMail: (message, account, password) async =>
+              sent.add((message, account, password)),
+        ),
+      );
+      await tester.tap(find.text('Roadmap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      return (provider, sent);
+    }
+
+    testWidgets('is answered by mail from the invited address', (tester) async {
+      final (provider, sent) = await open(
+        tester,
+        invited: 'me@icloud.example',
+        senders: [icloudMail],
+      );
+      expect(find.text('Send your answer'), findsOneWidget);
+      expect(find.text('To: troop@gmail.example'), findsOneWidget);
+      expect(find.text('me@icloud.example'), findsOneWidget);
+      expect(
+        find.text(
+          'me@icloud.example has accepted: Roadmap\n'
+          'Wednesday, March 11 · 15:00 UTC',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('was not invited'), findsNothing);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      final (message, account, password) = sent.single;
+      expect(message.to, 'troop@gmail.example');
+      expect(message.from, 'me@icloud.example');
+      expect(message.calendarMethod, 'REPLY');
+      expect(account.server.host, 'smtp.mail.me.com');
+      expect(password, 'app-password');
+      expect(provider.saved, [Response.accepted]);
+      expect(find.text('Send your answer'), findsNothing);
+    });
+
+    testWidgets('from another address, says the organizer sees a new one', (
+      tester,
+    ) async {
+      await open(tester, invited: 'me@work.example', senders: [icloudMail]);
+      expect(
+        find.text(
+          'me@icloud.example was not invited. Microsoft calendars add it as a '
+          'new attendee, Google calendars ignore the answer, and '
+          'me@work.example stays unanswered.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('with no address to send from, nothing can be sent', (
+      tester,
+    ) async {
+      final (provider, sent) = await open(
+        tester,
+        invited: 'me@example.com',
+        senders: const [],
+      );
+      expect(
+        find.text(
+          'None of your accounts has an address Unitempo can send the answer '
+          'from. Connect iCloud to answer from your iCloud Mail address.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Send'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      expect(provider.saved, isEmpty);
+    });
+  });
+
   testWidgets('an iCloud meeting warns that some answers go by mail', (
     tester,
   ) async {
@@ -311,6 +420,43 @@ void main() {
       findsOneWidget,
     );
   });
+}
+
+/// Accounts whose mail senders are given.
+class _Senders extends Accounts {
+  _Senders(this.senders)
+    : super(
+        secrets: MemorySecretStore(),
+        clients: const {},
+        openBrowser: (_) async {},
+      );
+
+  final List<MailSender> senders;
+
+  @override
+  Future<List<MailSender>> mailSenders() async => senders;
+}
+
+/// One invitation answered by mail, recording the answers saved.
+class _MailEvent extends _OneEvent implements AnswersByMail {
+  _MailEvent(super.event, this.invitedAddress);
+
+  final String invitedAddress;
+  final saved = <Response>[];
+
+  @override
+  Future<MailInvitation> mailInvitation(String id) async => MailInvitation(
+    uid: 'k65@google.com',
+    sequence: 0,
+    organizer: event.organizerEmail!,
+    title: event.title,
+    startUtc: event.startUtc,
+    invitedAddress: invitedAddress,
+  );
+
+  @override
+  Future<void> saveAnswer(String id, Response response) async =>
+      saved.add(response);
 }
 
 /// A provider with one event, on one calendar.

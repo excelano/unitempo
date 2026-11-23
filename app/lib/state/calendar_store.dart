@@ -6,8 +6,18 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 /// The events of every connected account for the range on screen, held in
 /// memory only.
+/// Sends one message from [account].
+typedef SendMail = Future<void> Function(
+  MailMessage message,
+  MailAccount account,
+  String password,
+);
+
 class CalendarStore extends ChangeNotifier {
-  CalendarStore(this._providers);
+  CalendarStore(this._providers, {SendMail? sendMail})
+    : _sendMail = sendMail ?? SmtpSender().send;
+
+  final SendMail _sendMail;
 
   List<CalendarProvider> _providers;
   List<Calendar> _calendars = const [];
@@ -67,6 +77,29 @@ class CalendarStore extends ChangeNotifier {
 
   Future<void> respond(CalendarEvent event, Response response) async {
     await _provider(event).respond(event.providerId, response);
+    await _reload();
+  }
+
+  /// What answering [invitation] by mail needs to know.
+  Future<MailInvitation> mailInvitation(CalendarEvent invitation) =>
+      (_provider(invitation) as AnswersByMail).mailInvitation(
+        invitation.providerId,
+      );
+
+  /// Sends [message] from [account], then keeps the answer on the
+  /// invitation's copy.
+  Future<void> answerByMail(
+    CalendarEvent invitation,
+    Response response,
+    MailMessage message,
+    MailAccount account,
+    String password,
+  ) async {
+    await _sendMail(message, account, password);
+    await (_provider(invitation) as AnswersByMail).saveAnswer(
+      invitation.providerId,
+      response,
+    );
     await _reload();
   }
 

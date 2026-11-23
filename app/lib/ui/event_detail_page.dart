@@ -10,6 +10,7 @@ import 'editor/send_preview.dart';
 import 'attempt.dart';
 import 'calendar_label.dart';
 import 'event_style.dart';
+import 'mail_answer.dart';
 
 class EventDetailPage extends StatefulWidget {
   const EventDetailPage({super.key, required this.event});
@@ -44,6 +45,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Future<void> _respond(Response response) async {
     final store = AppScope.of(context).store;
     if (await attempt(context, () => store.respond(_event, response)) &&
+        mounted) {
+      await _refresh();
+    }
+  }
+
+  Future<void> _answerByMail(Response response) async {
+    if (await showMailAnswer(context, invitation: _event, response: response) &&
         mounted) {
       await _refresh();
     }
@@ -166,7 +174,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                 selected: {?e.userResponse},
                 onSelectionChanged: e.canRespond
                     ? (s) {
-                        if (s.isNotEmpty) _respond(s.single);
+                        if (s.isEmpty) return;
+                        e.answerByMail
+                            ? _answerByMail(s.single)
+                            : _respond(s.single);
                       }
                     : null,
               ),

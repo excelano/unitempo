@@ -114,6 +114,10 @@ void main() {
           '$multistatus<response><href>/1/principal/</href><propstat><prop>'
           '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav">'
           '<href xmlns="DAV:">/1/calendars/</href></calendar-home-set>'
+          '<calendar-user-address-set xmlns="urn:ietf:params:xml:ns:caldav">'
+          '<href xmlns="DAV:">mailto:me@example.com</href>'
+          '<href xmlns="DAV:">mailto:someone@icloud.com</href>'
+          '</calendar-user-address-set>'
           '</prop></propstat></response></multistatus>',
           207,
         ),
@@ -158,6 +162,16 @@ void main() {
           'password': 'abcd-efgh-ijkl-mnop',
         },
       ]);
+    });
+
+    test('its iCloud Mail address sends answers, with its password', () async {
+      final accounts = icloudAccounts(MemorySecretStore());
+      await accounts.connectICloud('me@icloud.example', 'abcd-efgh-ijkl-mnop');
+      final sender = (await accounts.mailSenders()).single;
+      expect(sender.account.address, 'someone@icloud.com');
+      expect(sender.account.username, 'someone@icloud.com');
+      expect(sender.account.server, iCloudMailServer);
+      expect(sender.password, 'abcd-efgh-ijkl-mnop');
     });
 
     test('a refused password is not kept', () async {

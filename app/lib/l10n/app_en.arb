@@ -307,5 +307,35 @@
   },
   "yourAnswer": "Your answer",
   "yourTime": "Your time",
-  "zoneNotKept": "Shown here only, never saved"
+  "zoneNotKept": "Shown here only, never saved",
+  "sendYourAnswer": "Send your answer",
+  "answerTo": "To: {organizer}",
+  "@answerTo": {
+    "placeholders": {
+      "organizer": {
+        "type": "String"
+      }
+    }
+  },
+  "answerFrom": "From",
+  "answerFromUninvited": "{from} was not invited. Microsoft calendars add it as a new attendee, Google calendars ignore the answer, and {invited} stays unanswered.",
+  "@answerFromUninvited": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      },
+      "invited": {
+        "type": "String"
+      }
+    }
+  },
+  "noAddressToAnswerFrom": "None of your accounts has an address Unitempo can send the answer from. Connect iCloud to answer from your iCloud Mail address.",
+  "mailRefused": "The mail server did not accept the password for {address}.",
+  "@mailRefused": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  }
 }
