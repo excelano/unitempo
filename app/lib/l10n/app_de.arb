@@ -133,7 +133,7 @@
   "sendYourAnswer": "Antwort senden",
   "answerTo": "An: {organizer}",
   "answerFrom": "Von",
-  "answerFromUninvited": "{from} wurde nicht eingeladen. Microsoft-Kalender fügen die Adresse als neuen Teilnehmer hinzu, Google-Kalender ignorieren die Antwort, und {invited} bleibt unbeantwortet.",
+  "answerFromUninvited": "{from} wurde nicht eingeladen. Google-Kalender vermerken die Antwort für {invited}; Microsoft-Kalender fügen {from} als neuen Teilnehmer hinzu und lassen {invited} unbeantwortet.",
   "noAddressToAnswerFrom": "Keines Ihrer Konten hat eine Adresse, von der Unitempo die Antwort senden kann. Verbinden Sie iCloud, um von Ihrer iCloud-Mail-Adresse zu antworten.",
   "mailRefused": "Der Mailserver hat das Passwort für {address} nicht angenommen."
 }

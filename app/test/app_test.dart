@@ -353,15 +353,23 @@ void main() {
       expect(find.text('Send your answer'), findsNothing);
     });
 
-    testWidgets('from another address, says the organizer sees a new one', (
+    testWidgets('from another address, says what each organizer sees', (
       tester,
     ) async {
       await open(tester, invited: 'me@work.example', senders: [icloudMail]);
       expect(
         find.text(
-          'me@icloud.example was not invited. Microsoft calendars add it as a '
-          'new attendee, Google calendars ignore the answer, and '
-          'me@work.example stays unanswered.',
+          'me@work.example has accepted: Roadmap\n'
+          'Wednesday, March 11 · 15:00 UTC',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text(
+          'me@icloud.example was not invited. Google calendars record the '
+          'answer for me@work.example; Microsoft calendars add '
+          'me@icloud.example as a new attendee and leave me@work.example '
+          'unanswered.',
         ),
         findsOneWidget,
       );

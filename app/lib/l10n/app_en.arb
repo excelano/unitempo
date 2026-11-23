@@ -318,7 +318,7 @@
     }
   },
   "answerFrom": "From",
-  "answerFromUninvited": "{from} was not invited. Microsoft calendars add it as a new attendee, Google calendars ignore the answer, and {invited} stays unanswered.",
+  "answerFromUninvited": "{from} was not invited. Google calendars record the answer for {invited}; Microsoft calendars add {from} as a new attendee and leave {invited} unanswered.",
   "@answerFromUninvited": {
     "placeholders": {
       "from": {

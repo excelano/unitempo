@@ -36,8 +36,11 @@ final class MailInvitation {
   final String invitedAddress;
 }
 
-/// The iTIP REPLY (RFC 6047) that answers [invitation] as [from], with a
-/// line of text in [locale] for anyone reading it as mail.
+/// The iTIP REPLY (RFC 6047) that answers [invitation] for its invited
+/// address, sent from [from], with a line of text in [locale] for anyone
+/// reading it as mail. Google matches the answer by the attendee it names;
+/// Microsoft matches by the sender, and adds a sender it did not invite as
+/// a new attendee.
 MailMessage imipReply(
   MailInvitation invitation,
   Response response, {
@@ -59,7 +62,7 @@ MailMessage imipReply(
     ..set('ORGANIZER', 'mailto:${invitation.organizer}')
     ..set(
       'ATTENDEE',
-      'mailto:$from',
+      'mailto:${invitation.invitedAddress}',
       params: {'PARTSTAT': _partstat(response)},
     );
   final calendar = IcalComponent('VCALENDAR')
@@ -73,7 +76,7 @@ MailMessage imipReply(
     to: invitation.organizer,
     subject: '$subject: ${invitation.title}',
     text:
-        '$from $verb: ${invitation.title}\n'
+        '${invitation.invitedAddress} $verb: ${invitation.title}\n'
         '${formatLong(invitation.startUtc, locale: locale)}',
     calendar: calendar.encode(),
     calendarMethod: 'REPLY',

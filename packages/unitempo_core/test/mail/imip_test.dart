@@ -55,15 +55,17 @@ void main() {
     expect(_calendarPart(message.encode()), message.calendar);
   });
 
-  test('a reply from another address answers as that address', () {
+  test('a reply from another address still answers for the invited one', () {
     final message = imipReply(
       invitation,
       Response.declined,
       from: 'me@work.example',
       now: now,
     );
+    expect(message.from, 'me@work.example');
+    expect(message.text, startsWith('me@icloud.example has declined'));
     final event = IcalComponent.parse(message.calendar!).components.single;
-    expect(event.property('ATTENDEE')!.value, 'mailto:me@work.example');
+    expect(event.property('ATTENDEE')!.value, 'mailto:me@icloud.example');
     expect(event.property('ATTENDEE')!.params['PARTSTAT'], 'DECLINED');
     expect(message.subject, 'Declined: Roadmap');
   });
