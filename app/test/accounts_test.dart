@@ -9,20 +9,28 @@ import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
-  final client = GoogleCalendarProvider.oauthClient(
-    clientId: 'id',
-    clientSecret: 's',
-  );
+  final clients = {
+    AccountKind.google: GoogleCalendarProvider.oauthClient(
+      clientId: 'id',
+      clientSecret: 's',
+    ),
+    AccountKind.microsoft: MicrosoftCalendarProvider.oauthClient(
+      clientId: 'id',
+    ),
+  };
   final tokens = OAuthTokens(
     accessToken: 'a',
     refreshToken: 'r',
     expiresAt: DateTime.utc(2030),
   );
 
-  Future<Accounts> loaded(SecretStore secrets, {OAuthClient? google}) async {
+  Future<Accounts> loaded(
+    SecretStore secrets, {
+    Map<AccountKind, OAuthClient> clients = const {},
+  }) async {
     final accounts = Accounts(
       secrets: secrets,
-      googleClient: google,
+      clients: clients,
       openBrowser: (_) async {},
     );
     await accounts.load();
@@ -32,30 +40,54 @@ void main() {
   MemorySecretStore stored() => MemorySecretStore()
     ..values['accounts'] = jsonEncode([
       {'kind': 'google', 'email': 'me@example.com', 'tokens': tokens.toJson()},
+      {
+        'kind': 'microsoft',
+        'email': 'me@contoso.com',
+        'tokens': tokens.toJson(),
+      },
     ]);
 
-  test('stored accounts come back as providers', () async {
-    final accounts = await loaded(stored(), google: client);
-    expect(accounts.accounts.single.email, 'me@example.com');
-    expect(accounts.providers.single.accountId, 'me@example.com');
+  test('stored accounts come back as providers of their kind', () async {
+    final accounts = await loaded(stored(), clients: clients);
+    expect(
+      [for (final a in accounts.accounts) a.email],
+      ['me@example.com', 'me@contoso.com'],
+    );
+    expect(accounts.providers, [
+      isA<GoogleCalendarProvider>(),
+      isA<MicrosoftCalendarProvider>(),
+    ]);
   });
 
   test('everything is kept under the one key', () async {
     final secrets = stored();
-    await loaded(secrets, google: client);
+    await loaded(secrets, clients: clients);
     expect(secrets.values.keys, ['accounts']);
   });
 
-  test('without a Google client, stored Google accounts are skipped', () async {
-    expect((await loaded(stored())).accounts, isEmpty);
+  test('an account whose kind this build cannot connect is skipped', () async {
+    final accounts = await loaded(
+      stored(),
+      clients: {AccountKind.microsoft: clients[AccountKind.microsoft]!},
+    );
+    expect(
+      [for (final a in accounts.accounts) a.kind],
+      [AccountKind.microsoft],
+    );
   });
 
   test('disconnecting forgets the account and its tokens', () async {
     final secrets = stored();
-    final accounts = await loaded(secrets, google: client);
-    await accounts.disconnect(accounts.accounts.single);
-    expect(jsonDecode(secrets.values['accounts']!), isEmpty);
-    expect((await loaded(secrets, google: client)).accounts, isEmpty);
+    final accounts = await loaded(secrets, clients: clients);
+    await accounts.disconnect(accounts.accounts.first);
+    expect(jsonDecode(secrets.values['accounts']!), hasLength(1));
+    expect(
+      [
+        for (final a in (await loaded(secrets, clients: clients)).accounts)
+          a.email,
+      ],
+      ['me@contoso.com'],
+    );
   });
 
   test(
@@ -63,10 +95,9 @@ void main() {
     () async {
       final secrets = LastKeyOnlyStore()
         ..values['accounts'] = stored().values['accounts']!;
-      final accounts = await loaded(secrets, google: client);
-      await accounts.disconnect(accounts.accounts.single);
-      await secrets.write('accounts', stored().values['accounts']!);
-      expect((await loaded(secrets, google: client)).accounts, hasLength(1));
+      final accounts = await loaded(secrets, clients: clients);
+      await accounts.disconnect(accounts.accounts.first);
+      expect((await loaded(secrets, clients: clients)).accounts, hasLength(1));
     },
   );
 }

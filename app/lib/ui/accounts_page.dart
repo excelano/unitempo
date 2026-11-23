@@ -18,23 +18,30 @@ class AccountsPage extends StatefulWidget {
 
 class _AccountsPageState extends State<AccountsPage> {
   Completer<void>? _cancel;
+  AccountKind? _connecting;
 
-  bool get _connecting => _cancel != null;
-
-  Future<void> _connectGoogle() async {
+  Future<void> _connect(AccountKind kind) async {
     final accounts = AppScope.of(context).accounts;
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     final cancel = Completer<void>();
-    setState(() => _cancel = cancel);
+    setState(() {
+      _cancel = cancel;
+      _connecting = kind;
+    });
     try {
-      await accounts.connectGoogle(cancel: cancel.future);
+      await accounts.connect(kind, cancel: cancel.future);
     } on Object catch (e) {
       if (e is! OAuthException || e.code != 'cancelled') {
         messenger.showSnackBar(SnackBar(content: Text(l.signInFailed('$e'))));
       }
     } finally {
-      if (mounted) setState(() => _cancel = null);
+      if (mounted) {
+        setState(() {
+          _cancel = null;
+          _connecting = null;
+        });
+      }
     }
   }
 
@@ -86,6 +93,7 @@ class _AccountsPageState extends State<AccountsPage> {
                 title: Text(a.email),
                 subtitle: Text(switch (a.kind) {
                   AccountKind.google => 'Google',
+                  AccountKind.microsoft => 'Microsoft',
                 }),
                 trailing: TextButton(
                   onPressed: () => _disconnect(a),
@@ -93,20 +101,29 @@ class _AccountsPageState extends State<AccountsPage> {
                 ),
               ),
             const SizedBox(height: 16),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: FilledButton.icon(
-                onPressed: accounts.googleClient == null || _connecting
-                    ? null
-                    : _connectGoogle,
-                icon: _connecting
-                    ? const SizedBox.square(
-                        dimension: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.add),
-                label: Text(l.connectGoogle),
-              ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (kind, label) in [
+                  (AccountKind.google, l.connectGoogle),
+                  (AccountKind.microsoft, l.connectMicrosoft),
+                ])
+                  FilledButton.icon(
+                    onPressed:
+                        !accounts.clients.containsKey(kind) ||
+                            _connecting != null
+                        ? null
+                        : () => _connect(kind),
+                    icon: _connecting == kind
+                        ? const SizedBox.square(
+                            dimension: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.add),
+                    label: Text(label),
+                  ),
+              ],
             ),
             if (_cancel case final cancel?)
               Padding(
@@ -126,7 +143,7 @@ class _AccountsPageState extends State<AccountsPage> {
                   ],
                 ),
               ),
-            if (accounts.googleClient == null)
+            if (!accounts.clients.containsKey(AccountKind.google))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(

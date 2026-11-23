@@ -97,6 +97,39 @@ void main() {
     expect(tokens.expiresAt, now.add(const Duration(hours: 1)));
   });
 
+  test('a client may ask for the redirect on localhost', () async {
+    final local = OAuthClient(
+      authorizationEndpoint: client.authorizationEndpoint,
+      tokenEndpoint: client.tokenEndpoint,
+      clientId: 'client-1',
+      scopes: ['scope.a'],
+      loopbackHost: 'localhost',
+    );
+    late Uri redirect;
+    await signInWithLoopback(
+      local,
+      now: () => now,
+      openBrowser: (url) async {
+        final q = url.queryParameters;
+        redirect = Uri.parse(q['redirect_uri']!);
+        final response = await HttpClient()
+            .getUrl(
+              redirect.replace(
+                queryParameters: {'code': 'code-1', 'state': q['state']!},
+              ),
+            )
+            .then((r) => r.close());
+        await response.drain<void>();
+      },
+      httpClient: tokenEndpoint((form) {
+        expect(form.containsKey('client_secret'), isFalse);
+        expect(form['redirect_uri'], redirect.toString());
+      }),
+    );
+    expect(redirect.host, 'localhost');
+    expect(redirect.port, isNot(0));
+  });
+
   test('a callback with the wrong state is refused', () async {
     await expectLater(
       signInWithLoopback(

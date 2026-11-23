@@ -1,0 +1,27 @@
+# The Microsoft Entra app registration Unitempo signs in through: one
+# public client in Excelano's tenant, open to any work or school account and
+# to personal Microsoft accounts.
+#
+# Author: David M. Anderson
+# Built with AI assistance (Claude, Anthropic)
+
+[application]
+name = "Unitempo"
+account_types = "Accounts in any organizational directory (Any Microsoft Entra ID tenant - Multitenant) and personal Microsoft accounts (e.g. Skype, Xbox)"
+client_id = "87d275b0-c7ea-49db-81ad-119f0c7937d2"
+home_tenant = "0eb09813-9a2b-4c9a-985d-79d7b7fee18c"
+
+[redirect]
+platform = "Public client/native (mobile & desktop)"
+# The loopback listener; Entra ignores the port for http://localhost.
+uri = "http://localhost"
+
+[permissions]
+# Delegated Microsoft Graph permissions. The account's address comes from
+# the owner of /me/calendar, so User.Read is not needed.
+delegated = ["Calendars.ReadWrite", "offline_access"]
+remove = ["User.Read"]
+
+[branding]
+home_page = "https://excelano.com/unitempo"
+publisher_domain = "excelano.com"

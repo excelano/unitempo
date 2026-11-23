@@ -22,7 +22,7 @@ Future<AppScope> _pump(WidgetTester tester, {Locale? locale}) async {
     settings: Settings()..appLocale = locale,
     accounts: Accounts(
       secrets: MemorySecretStore(),
-      googleClient: null,
+      clients: const {},
       openBrowser: (_) async {},
     ),
     store: CalendarStore([SampleProvider(now: _now)]),

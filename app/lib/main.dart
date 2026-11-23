@@ -16,17 +16,24 @@ import 'state/settings.dart';
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 const _googleClientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
 
+/// The Entra app registration in `packaging/entra-app.toml`.
+const _microsoftClientId = '87d275b0-c7ea-49db-81ad-119f0c7937d2';
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final zone = await _deviceZone();
   final accounts = Accounts(
     secrets: const PlatformSecretStore(),
-    googleClient: _googleClientId.isEmpty
-        ? null
-        : GoogleCalendarProvider.oauthClient(
-            clientId: _googleClientId,
-            clientSecret: _googleClientSecret,
-          ),
+    clients: {
+      if (_googleClientId.isNotEmpty)
+        AccountKind.google: GoogleCalendarProvider.oauthClient(
+          clientId: _googleClientId,
+          clientSecret: _googleClientSecret,
+        ),
+      AccountKind.microsoft: MicrosoftCalendarProvider.oauthClient(
+        clientId: _microsoftClientId,
+      ),
+    },
     openBrowser: (url) async {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     },

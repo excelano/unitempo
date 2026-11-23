@@ -8,7 +8,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import 'secret_store.dart';
 
-enum AccountKind { google }
+enum AccountKind { google, microsoft }
 
 class ConnectedAccount {
   ConnectedAccount(this.kind, this.email, this.provider, this.tokens);
@@ -29,14 +29,14 @@ typedef OpenBrowser = Future<void> Function(Uri url);
 class Accounts extends ChangeNotifier {
   Accounts({
     required this.secrets,
-    required this.googleClient,
+    required this.clients,
     required this.openBrowser,
   });
 
   final SecretStore secrets;
 
-  /// Null when the build carries no Google client.
-  final OAuthClient? googleClient;
+  /// The OAuth client for each kind of account this build can connect.
+  final Map<AccountKind, OAuthClient> clients;
   final OpenBrowser openBrowser;
 
   var _accounts = <ConnectedAccount>[];
@@ -53,9 +53,10 @@ class Accounts extends ChangeNotifier {
         : (jsonDecode(stored) as List).cast<Map<String, Object?>>();
     _accounts = [
       for (final entry in entries)
-        if (googleClient != null)
+        if (AccountKind.values.asNameMap()[entry['kind']] case final kind?
+            when clients.containsKey(kind))
           _account(
-            AccountKind.values.byName(entry['kind']! as String),
+            kind,
             entry['email']! as String,
             OAuthTokens.fromJson(entry['tokens']! as Map<String, Object?>),
           ),
@@ -63,21 +64,27 @@ class Accounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> connectGoogle({Future<void>? cancel}) async {
+  Future<void> connect(AccountKind kind, {Future<void>? cancel}) async {
     final tokens = await signInWithLoopback(
-      googleClient!,
+      clients[kind]!,
       openBrowser: openBrowser,
       cancel: cancel,
     );
-    final probe = GoogleCalendarProvider(
-      accountId: '',
-      accessToken: () async => tokens.accessToken,
-    );
-    final email = await probe.primaryCalendarId();
+    Future<String> token() async => tokens.accessToken;
+    final email = await switch (kind) {
+      AccountKind.google => GoogleCalendarProvider(
+        accountId: '',
+        accessToken: token,
+      ).primaryCalendarId(),
+      AccountKind.microsoft => MicrosoftCalendarProvider(
+        accountId: '',
+        accessToken: token,
+      ).accountAddress(),
+    };
     _accounts = [
       for (final a in _accounts)
-        if (!(a.kind == AccountKind.google && a.email == email)) a,
-      _account(AccountKind.google, email, tokens),
+        if (!(a.kind == kind && a.email == email)) a,
+      _account(kind, email, tokens),
     ];
     await _save();
     notifyListeners();
@@ -99,22 +106,23 @@ class Accounts extends ChangeNotifier {
   ) {
     late final ConnectedAccount account;
     final session = OAuthSession(
-      googleClient!,
+      clients[kind]!,
       tokens,
       onRefresh: (fresh) {
         account.tokens = fresh;
         return _save();
       },
     );
-    return account = ConnectedAccount(
-      kind,
-      email,
-      GoogleCalendarProvider(
+    return account = ConnectedAccount(kind, email, switch (kind) {
+      AccountKind.google => GoogleCalendarProvider(
         accountId: email,
         accessToken: session.accessToken,
       ),
-      tokens,
-    );
+      AccountKind.microsoft => MicrosoftCalendarProvider(
+        accountId: email,
+        accessToken: session.accessToken,
+      ),
+    }, tokens);
   }
 
   Future<void> _save() => secrets.write(

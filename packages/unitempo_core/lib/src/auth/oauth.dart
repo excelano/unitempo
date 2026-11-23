@@ -18,6 +18,7 @@ final class OAuthClient {
     this.clientSecret,
     required this.scopes,
     this.extraAuthorizationParameters = const {},
+    this.loopbackHost = '127.0.0.1',
   });
 
   final Uri authorizationEndpoint, tokenEndpoint;
@@ -28,6 +29,10 @@ final class OAuthClient {
   final String? clientSecret;
   final List<String> scopes;
   final Map<String, String> extraAuthorizationParameters;
+
+  /// The host the desktop redirect names. The listener is on 127.0.0.1
+  /// either way; Entra accepts any port only on `localhost`.
+  final String loopbackHost;
 }
 
 final class OAuthTokens {
@@ -68,8 +73,8 @@ final class OAuthException implements Exception {
       'OAuthException: $code${description == null ? '' : ' ($description)'}';
 }
 
-/// Signs in through the system browser with a loopback redirect to
-/// 127.0.0.1 on a free port, and PKCE. [openBrowser] shows the provider's
+/// Signs in through the system browser with a loopback redirect to a free
+/// port, and PKCE. [openBrowser] shows the provider's
 /// page; the provider then redirects the browser back here. Completing
 /// [cancel] stops waiting for it.
 Future<OAuthTokens> signInWithLoopback(
@@ -83,7 +88,9 @@ Future<OAuthTokens> signInWithLoopback(
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   try {
-    final redirectUri = Uri.parse('http://127.0.0.1:${server.port}/');
+    final redirectUri = Uri.parse(
+      'http://${client.loopbackHost}:${server.port}/',
+    );
     final verifier = generatePkceVerifier();
     final state = randomUrlSafe(24);
     final url = client.authorizationEndpoint.replace(
