@@ -3,12 +3,16 @@
 
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unitempo/accounts/accounts.dart';
 import 'package:unitempo/accounts/secret_store.dart';
+import 'package:unitempo/l10n/app_localizations.dart';
+import 'package:unitempo/ui/accounts_page.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
+  group('sign-in page', donePageTests);
   final clients = {
     AccountKind.google: GoogleCalendarProvider.oauthClient(
       clientId: 'id',
@@ -109,4 +113,21 @@ class LastKeyOnlyStore extends MemorySecretStore {
   Future<void> write(String key, String value) async => values
     ..clear()
     ..[key] = value;
+}
+
+void donePageTests() {
+  final l = lookupAppLocalizations(const Locale('de'));
+
+  test('the sign-in page says the user can close it', () {
+    final page = signInDonePage(l, returnLink: false);
+    expect(page, contains(l.signedInClose));
+    expect(page, isNot(contains('com.excelano.unitempo://')));
+  });
+
+  test('on a phone it links back to the app', () {
+    final page = signInDonePage(l, returnLink: true);
+    expect(page, contains('href="com.excelano.unitempo://signed-in"'));
+    expect(page, contains(l.returnToApp));
+    expect(page, contains('charset="utf-8"'));
+  });
 }

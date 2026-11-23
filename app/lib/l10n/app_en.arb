@@ -241,6 +241,8 @@
   "seriesInvalid": "Enter an interval and an end of at least 1.",
   "seriesNotEditable": "A series can't be edited. Cancel it and create it again.",
   "settings": "Settings",
+  "returnToApp": "Return to Unitempo",
+  "signedInClose": "Signed in to Unitempo. You can close this tab.",
   "signInFailed": "Sign-in did not finish: {reason}",
   "@signInFailed": {
     "placeholders": {

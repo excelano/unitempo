@@ -2,12 +2,31 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import '../app.dart';
+import '../l10n/app_localizations.dart';
+
+const _returnLink = 'com.excelano.unitempo://signed-in';
+
+/// The page the browser shows once sign-in returns to Unitempo. On a phone
+/// the browser stays in front, so the page links back to the app.
+String signInDonePage(AppLocalizations l, {required bool returnLink}) {
+  final escape = const HtmlEscape().convert;
+  return '<!doctype html><meta charset="utf-8">'
+      '<meta name="viewport" content="width=device-width, initial-scale=1">'
+      '<title>Unitempo</title>'
+      '<body style="font-family: sans-serif; padding: 24px; line-height: 1.5">'
+      '<p>${escape(l.signedInClose)}</p>'
+      '${returnLink ? '<p><a href="$_returnLink" style="font-size: 1.2em">'
+                '${escape(l.returnToApp)}</a></p>'
+                '<script>location.href = "$_returnLink";</script>' : ''}';
+}
 
 class AccountsPage extends StatefulWidget {
   const AccountsPage({super.key});
@@ -30,7 +49,11 @@ class _AccountsPageState extends State<AccountsPage> {
       _connecting = kind;
     });
     try {
-      await accounts.connect(kind, cancel: cancel.future);
+      await accounts.connect(
+        kind,
+        cancel: cancel.future,
+        doneHtml: signInDonePage(l, returnLink: Platform.isAndroid),
+      );
     } on Object catch (e) {
       if (e is! OAuthException || e.code != 'cancelled') {
         messenger.showSnackBar(SnackBar(content: Text(l.signInFailed('$e'))));

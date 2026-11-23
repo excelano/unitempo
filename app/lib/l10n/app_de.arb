@@ -97,6 +97,8 @@
   "seriesInvalid": "Intervall und Ende müssen mindestens 1 sein.",
   "seriesNotEditable": "Eine Serie lässt sich nicht bearbeiten. Sagen Sie sie ab und legen Sie sie neu an.",
   "settings": "Einstellungen",
+  "returnToApp": "Zurück zu Unitempo",
+  "signedInClose": "Bei Unitempo angemeldet. Sie können diesen Tab schließen.",
   "signInFailed": "Die Anmeldung wurde nicht abgeschlossen: {reason}",
   "startHelp": "UTC-Zeit eingeben oder eine Zeit mit Versatz einfügen, etwa 2026-03-13T10:00-05:00",
   "startUtc": "Beginn (UTC)",

@@ -64,11 +64,18 @@ class Accounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> connect(AccountKind kind, {Future<void>? cancel}) async {
+  /// Signs in through the browser; [doneHtml] is the page the browser
+  /// shows once it hands the sign-in back.
+  Future<void> connect(
+    AccountKind kind, {
+    Future<void>? cancel,
+    String? doneHtml,
+  }) async {
     final tokens = await signInWithLoopback(
       clients[kind]!,
       openBrowser: openBrowser,
       cancel: cancel,
+      doneHtml: doneHtml,
     );
     Future<String> token() async => tokens.accessToken;
     final email = await switch (kind) {
