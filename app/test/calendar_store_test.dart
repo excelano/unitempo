@@ -50,7 +50,40 @@ class GatedProvider implements CalendarProvider {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// An account whose calendar list arrives when the test releases it.
+class LateCalendars extends GatedProvider {
+  LateCalendars(super.accountId);
+
+  final release = Completer<void>();
+
+  @override
+  Future<List<Calendar>> listCalendars() async {
+    await release.future;
+    return super.listCalendars();
+  }
+
+  @override
+  Future<List<CalendarEvent>> listEvents(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) async => const [];
+}
+
 void main() {
+  test('calendars keep the order of the accounts', () async {
+    final first = LateCalendars('first'), second = LateCalendars('second');
+    final store = CalendarStore([first, second]);
+    final shown = store.show(
+      DateTime.utc(2026, 11, 23),
+      DateTime.utc(2026, 11, 24),
+    );
+    second.release.complete();
+    await pumpEventQueue();
+    first.release.complete();
+    await shown;
+    expect([for (final c in store.calendars) c.accountId], ['first', 'second']);
+  });
+
   test(
     'the range shown last wins, whatever order the answers come in',
     () async {

@@ -8,6 +8,7 @@ import '../app.dart';
 import 'editor/event_editor_page.dart';
 import 'editor/send_preview.dart';
 import 'attempt.dart';
+import 'calendar_label.dart';
 import 'event_style.dart';
 
 class EventDetailPage extends StatefulWidget {
@@ -121,7 +122,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
               ),
             const SizedBox(height: 16),
             if (calendar != null)
-              _Fact(icon: Icons.calendar_today_outlined, text: calendar.name),
+              _Fact(
+                icon: Icons.calendar_today_outlined,
+                text: calendarLabel(
+                  calendar,
+                  manyAccounts: scope.store.manyAccounts,
+                ),
+              ),
             if (e.seriesId != null)
               _Fact(icon: Icons.repeat, text: l.partOfSeries),
             if (e.organizerEmail != null && !e.userIsOrganizer)

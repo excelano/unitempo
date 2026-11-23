@@ -9,6 +9,8 @@ import '../../app.dart';
 import '../../state/calendar_store.dart';
 import '../days.dart';
 import '../attempt.dart';
+import '../calendar_label.dart';
+import 'conflicts.dart';
 import 'send_preview.dart';
 
 enum _SeriesEnd { never, count, until }
@@ -220,16 +222,12 @@ class _EventEditorPageState extends State<EventEditorPage> {
     final events = await store.fetch(starts.first, starts.last.add(length));
     if (!mounted || check != _conflictCheck) return;
     setState(() {
-      _conflicts = [
-        for (final e in events)
-          if (e.providerId != widget.editing?.providerId &&
-              e.userResponse != Response.declined &&
-              starts.any(
-                (s) =>
-                    e.startUtc.isBefore(s.add(length)) && e.endUtc.isAfter(s),
-              ))
-            e,
-      ];
+      _conflicts = conflictsWith(
+        events,
+        starts,
+        length,
+        editingId: widget.editing?.providerId,
+      );
     });
   }
 
@@ -490,7 +488,13 @@ class _EventEditorPageState extends State<EventEditorPage> {
         ),
         items: [
           for (final c in store.writableCalendars)
-            DropdownMenuItem(value: c.id, child: Text(c.name)),
+            DropdownMenuItem(
+              value: c.id,
+              child: Text(
+                calendarLabel(c, manyAccounts: store.manyAccounts),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
         ],
         onChanged: _editing ? null : (id) => setState(() => _calendarId = id),
       ),

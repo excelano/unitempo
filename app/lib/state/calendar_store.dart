@@ -25,6 +25,9 @@ class CalendarStore extends ChangeNotifier {
   ];
   List<CalendarEvent> get events => _events;
 
+  /// True when the calendars come from more than one account.
+  bool get manyAccounts => {for (final c in _calendars) c.accountId}.length > 1;
+
   /// The last read failure of each account that failed, by account id.
   Map<String, Object> get errors => _errors;
 
@@ -91,24 +94,25 @@ class CalendarStore extends ChangeNotifier {
     final providers = _providers;
     final (from, to) = (_fromUtc, _toUtc);
     final errors = <String, Object>{};
-    final calendars = <Calendar>[];
-    final events = <CalendarEvent>[];
-    await Future.wait([
+    final results = await Future.wait([
       for (final p in providers)
         () async {
           try {
-            calendars.addAll(await p.listCalendars());
-            if (from != null && to != null) {
-              events.addAll(await p.listEvents(from, to));
-            }
+            return (
+              await p.listCalendars(),
+              from != null && to != null
+                  ? await p.listEvents(from, to)
+                  : const <CalendarEvent>[],
+            );
           } on Object catch (e) {
             errors[p.accountId] = e;
+            return (const <Calendar>[], const <CalendarEvent>[]);
           }
         }(),
     ]);
     if (generation != _generation) return;
-    _calendars = calendars;
-    _events = _sorted(events);
+    _calendars = [for (final (calendars, _) in results) ...calendars];
+    _events = _sorted([for (final (_, events) in results) ...events]);
     _errors = errors;
     notifyListeners();
   }
