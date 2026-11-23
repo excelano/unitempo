@@ -33,7 +33,33 @@ class CalendarStore extends ChangeNotifier {
     for (final c in _calendars)
       if (c.writable) c,
   ];
-  List<CalendarEvent> get events => _events;
+  List<CalendarEvent> _pending = const [];
+
+  /// The events in the range on screen, with the pending invitations.
+  List<CalendarEvent> get events => switch ((_fromUtc, _toUtc)) {
+    (final from?, final to?) when _pending.isNotEmpty => _sorted([
+      ..._events,
+      for (final p in _pending)
+        if (p.endUtc.isAfter(from) && p.startUtc.isBefore(to)) p,
+    ]),
+    _ => _events,
+  };
+
+  /// Writable calendars that can keep the copy of an invitation received
+  /// by mail.
+  List<Calendar> get copyCalendars => [
+    for (final c in writableCalendars)
+      if (_providers.any(
+        (p) => p.accountId == c.accountId && p is KeepsInvitationCopies,
+      ))
+        c,
+  ];
+
+  /// Shows [pending] invitations among the events.
+  void showPending(List<CalendarEvent> pending) {
+    _pending = pending;
+    notifyListeners();
+  }
 
   /// True when the calendars come from more than one account.
   bool get manyAccounts => {for (final c in _calendars) c.accountId}.length > 1;
@@ -79,6 +105,38 @@ class CalendarStore extends ChangeNotifier {
     await _provider(event).respond(event.providerId, response);
     await _reload();
   }
+
+  Future<void> sendMail(
+    MailMessage message,
+    MailAccount account,
+    String password,
+  ) => _sendMail(message, account, password);
+
+  /// The copy of the event with [uid] in any calendar, and its keeper.
+  Future<(KeepsInvitationCopies, CopyRef)?> findCopy(String uid) async {
+    for (final p in _providers.whereType<KeepsInvitationCopies>()) {
+      if (await p.findCopy(uid) case final copy?) return (p, copy);
+    }
+    return null;
+  }
+
+  Future<void> saveCopy(
+    String calendarId,
+    ReceivedInvitation invitation,
+    Response response,
+    String attendee,
+  ) async {
+    await (_providerOfCalendar(calendarId) as KeepsInvitationCopies).saveCopy(
+      calendarId,
+      invitation,
+      response,
+      attendee,
+    );
+    await _reload();
+  }
+
+  /// Reads every account again.
+  Future<void> reload() => _reload();
 
   /// What answering [invitation] by mail needs to know.
   Future<MailInvitation> mailInvitation(CalendarEvent invitation) =>

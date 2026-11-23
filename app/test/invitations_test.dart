@@ -1,0 +1,229 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unitempo/accounts/accounts.dart';
+import 'package:unitempo/state/calendar_store.dart';
+import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+/// A calendar account that keeps copies in memory, by UID.
+class CopyKeeper implements CalendarProvider, KeepsInvitationCopies {
+  final copies = <String, (ReceivedInvitation, Response?)>{};
+  final log = <String>[];
+
+  @override
+  String get accountId => 'me@icloud.example';
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    Calendar(id: 'home', accountId: accountId, name: 'Home', writable: true),
+    Calendar(id: 'work', accountId: accountId, name: 'Work', writable: true),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async =>
+      const [];
+
+  @override
+  Future<CopyRef?> findCopy(String uid) async => switch (copies[uid]) {
+    (final inv, _)? => (id: 'copy/$uid', sequence: inv.sequence),
+    null => null,
+  };
+
+  @override
+  Future<void> saveCopy(
+    String calendarId,
+    ReceivedInvitation invitation,
+    Response response,
+    String attendee,
+  ) async {
+    log.add('save $calendarId ${invitation.uid} ${response.name} $attendee');
+    copies[invitation.uid] = (invitation, response);
+  }
+
+  @override
+  Future<void> updateCopy(String id, ReceivedInvitation update) async {
+    log.add('update $id ${update.sequence}');
+    copies[update.uid] = (update, copies[update.uid]!.$2);
+  }
+
+  @override
+  Future<void> cancelCopy(String id, ReceivedInvitation cancellation) async =>
+      log.add('cancel $id');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+String invitation({
+  String method = 'REQUEST',
+  int sequence = 0,
+  String uid = 'k65@google.com',
+}) => [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'METHOD:$method',
+  'BEGIN:VEVENT',
+  'UID:$uid',
+  'SEQUENCE:$sequence',
+  'SUMMARY:Roadmap',
+  'DTSTART:20261204T150000Z',
+  'DTEND:20261204T153000Z',
+  'ORGANIZER:mailto:troop@gmail.example',
+  'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.org',
+  'END:VEVENT',
+  'END:VCALENDAR',
+  '',
+].join('\r\n');
+
+void main() {
+  late CopyKeeper icloud;
+  late CalendarStore store;
+  late MemoryPendingStore kept;
+  late Invitations invitations;
+  final sent = <(MailMessage, MailAccount, String)>[];
+  final sender = MailSender(
+    MailAccount(
+      address: 'me@example.org',
+      server: const MailServer(
+        host: 'mail.example.org',
+        port: 465,
+        security: MailSecurity.tls,
+      ),
+    ),
+    'secret',
+  );
+
+  setUp(() async {
+    sent.clear();
+    icloud = CopyKeeper();
+    store = CalendarStore([
+      icloud,
+    ], sendMail: (m, a, p) async => sent.add((m, a, p)));
+    await store.show(DateTime.utc(2026, 11, 30), DateTime.utc(2026, 12, 7));
+    kept = MemoryPendingStore();
+    invitations = Invitations(store: store, kept: kept);
+    await invitations.load();
+  });
+
+  test('a new invitation is held, kept on the device and shown', () async {
+    final outcome = await invitations.receive(invitation());
+    expect(outcome.kind, Received.pending);
+    expect(invitations.pending.single.uid, 'k65@google.com');
+    expect(kept.files, [invitation()]);
+    final shown = store.events.single;
+    expect(shown.pending, isTrue);
+    expect(shown.title, 'Roadmap');
+    expect(shown.isInvitation, isTrue);
+    expect(icloud.log, isEmpty);
+    final again = Invitations(store: store, kept: kept);
+    await again.load();
+    expect(again.pending.single.uid, 'k65@google.com');
+  });
+
+  test(
+    'an update replaces the held invitation; an older one does not',
+    () async {
+      await invitations.receive(invitation());
+      final updated = await invitations.receive(invitation(sequence: 2));
+      expect(updated.kind, Received.updatedPending);
+      expect(invitations.pending.single.sequence, 2);
+      await invitations.receive(invitation(sequence: 1));
+      expect(invitations.pending.single.sequence, 2);
+    },
+  );
+
+  test('a cancellation drops the held invitation', () async {
+    await invitations.receive(invitation());
+    final outcome = await invitations.receive(
+      invitation(method: 'CANCEL', sequence: 1),
+    );
+    expect(outcome.kind, Received.droppedPending);
+    expect(invitations.pending, isEmpty);
+    expect(kept.files, isEmpty);
+    expect(store.events, isEmpty);
+  });
+
+  test('accepting sends the answer, then saves the copy', () async {
+    await invitations.receive(invitation());
+    final held = invitations.pending.single;
+    await invitations.answer(
+      held,
+      Response.accepted,
+      sender: sender,
+      attendee: 'me@example.org',
+      calendarId: 'work',
+      locale: TimeLocale.en,
+    );
+    final (message, account, password) = sent.single;
+    expect(message.to, 'troop@gmail.example');
+    expect(message.from, 'me@example.org');
+    expect(account.server.host, 'mail.example.org');
+    expect(password, 'secret');
+    expect(icloud.log, ['save work k65@google.com accepted me@example.org']);
+    expect(invitations.pending, isEmpty);
+    expect(kept.files, isEmpty);
+  });
+
+  test('declining sends the answer and saves nothing', () async {
+    await invitations.receive(invitation());
+    await invitations.answer(
+      invitations.pending.single,
+      Response.declined,
+      sender: sender,
+      attendee: 'me@example.org',
+      calendarId: 'work',
+      locale: TimeLocale.en,
+    );
+    expect(sent, hasLength(1));
+    expect(icloud.log, isEmpty);
+    expect(invitations.pending, isEmpty);
+  });
+
+  test('dismissing drops it without an answer', () async {
+    await invitations.receive(invitation());
+    await invitations.dismiss(invitations.pending.single);
+    expect(sent, isEmpty);
+    expect(invitations.pending, isEmpty);
+  });
+
+  test(
+    'once in the calendar, updates and cancellations reach the copy',
+    () async {
+      await invitations.receive(invitation());
+      await invitations.answer(
+        invitations.pending.single,
+        Response.accepted,
+        sender: sender,
+        attendee: 'me@example.org',
+        calendarId: 'home',
+        locale: TimeLocale.en,
+      );
+      final same = await invitations.receive(invitation());
+      expect(same.kind, Received.alreadyInCalendar);
+      expect(same.copyId, 'copy/k65@google.com');
+      final updated = await invitations.receive(invitation(sequence: 1));
+      expect(updated.kind, Received.updatedCopy);
+      final cancelled = await invitations.receive(
+        invitation(method: 'CANCEL', sequence: 2),
+      );
+      expect(cancelled.kind, Received.cancelledCopy);
+      expect(icloud.log.skip(1), [
+        'update copy/k65@google.com 1',
+        'cancel copy/k65@google.com',
+      ]);
+      expect(invitations.pending, isEmpty);
+    },
+  );
+
+  test('a cancellation of something unknown changes nothing', () async {
+    final outcome = await invitations.receive(invitation(method: 'CANCEL'));
+    expect(outcome.kind, Received.nothingToCancel);
+    expect(icloud.log, isEmpty);
+  });
+
+  test('only calendars that keep copies are offered', () {
+    expect([for (final c in store.copyCalendars) c.id], ['home', 'work']);
+  });
+}

@@ -30,6 +30,7 @@ final class CalendarEvent {
     this.canRespond = true,
     this.answerByMail = false,
     this.cancelled = false,
+    this.pending = false,
     this.answersByMailMayBeMissing = false,
     List<Attendee> attendees = const [],
     this.location,
@@ -74,6 +75,10 @@ final class CalendarEvent {
   /// stays until the user removes it.
   final bool cancelled;
 
+  /// True on an invitation held in Unitempo, in no calendar until the user
+  /// answers it.
+  final bool pending;
+
   /// True on the user's meeting when some attendees' answers go by mail to
   /// the organizer's address and never reach the provider, so their status
   /// can stay unanswered here.
@@ -110,6 +115,7 @@ final class CalendarEvent {
     canRespond: canRespond,
     answerByMail: answerByMail,
     cancelled: cancelled,
+    pending: pending,
     answersByMailMayBeMissing: answersByMailMayBeMissing,
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,

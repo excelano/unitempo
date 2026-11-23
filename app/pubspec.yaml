@@ -9,6 +9,7 @@ environment:
 
 dependencies:
   cupertino_ui: ^1.1.7
+  file_selector: ^1.1.0
   flutter:
     sdk: flutter
   flutter_localizations:
@@ -18,6 +19,7 @@ dependencies:
   http: ^1.6.0
   intl: any
   material_ui: ^1.1.0
+  path_provider: ^2.1.6
   unitempo_core:
     path: ../packages/unitempo_core
   url_launcher: ^6.3.3
