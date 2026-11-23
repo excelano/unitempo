@@ -12,6 +12,7 @@ import 'app.dart';
 import 'sample/sample_provider.dart';
 import 'state/calendar_store.dart';
 import 'state/invitations.dart';
+import 'ui/open_invitation.dart';
 import 'state/settings.dart';
 
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
@@ -61,6 +62,9 @@ Future<void> main() async {
       clock: DateTime.now,
       child: const UnitempoApp(),
     ),
+  );
+  WidgetsBinding.instance.addPostFrameCallback(
+    (_) => listenForInvitationFiles(),
   );
 }
 

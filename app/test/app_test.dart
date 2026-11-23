@@ -406,6 +406,36 @@ void main() {
       expect(find.text('Invitation'), findsNothing);
     });
 
+    testWidgets('sent to an address not mine, it goes to the default '
+        'reply address\'s calendar', (tester) async {
+      final accounts = Accounts(
+        secrets: MemorySecretStore(),
+        clients: const {},
+        openBrowser: (_) async {},
+        verifyMail: (_, _) async {},
+      );
+      await accounts.addMailAccount(
+        ServerMailAccount(
+          address: 'me@work.example',
+          outgoing: work.account.server,
+          incoming: work.account.server,
+          password: 'secret',
+          calendarId: 'work',
+        ),
+      );
+      await accounts.setDefaultReplyAddress('me@work.example');
+      await _pump(
+        tester,
+        accounts: accounts,
+        store: CalendarStore([_Keeper()]),
+      );
+      await openInvitationFile(
+        file.replaceFirst('me@work.example', 'list@example.com'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Work'), findsOneWidget);
+    });
+
     testWidgets('a file that is no invitation says so', (tester) async {
       await _pump(tester);
       await openInvitationFile('hello');
@@ -737,6 +767,7 @@ class _Keeper implements CalendarProvider, KeepsInvitationCopies {
   @override
   Future<List<Calendar>> listCalendars() async => [
     Calendar(id: 'home', accountId: accountId, name: 'Home', writable: true),
+    Calendar(id: 'work', accountId: accountId, name: 'Work', writable: true),
   ];
 
   @override

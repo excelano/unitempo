@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Unitempo
+Comment=Your calendar in UTC
+Exec=unitempo %F
+Icon=com.excelano.unitempo
+Terminal=false
+Categories=Office;Calendar;
+MimeType=text/calendar;application/ics;
+StartupWMClass=com.excelano.unitempo

@@ -36,10 +36,12 @@ class _InvitationPageState extends State<InvitationPage> {
         for (final s in senders) s.account.address,
         for (final a in scope.accounts.accounts) a.email,
       ]);
-      final preferred = scope.accounts.mailAccounts
-          .where((m) => m.address == invited)
+      String? calendarOf(String? address) => scope.accounts.mailAccounts
+          .where((m) => m.address == address)
           .firstOrNull
           ?.calendarId;
+      final preferred =
+          calendarOf(invited) ?? calendarOf(scope.accounts.defaultReplyAddress);
       final calendars = scope.store.copyCalendars;
       if (mounted) {
         setState(

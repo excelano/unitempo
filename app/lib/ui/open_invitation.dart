@@ -2,8 +2,10 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
@@ -72,4 +74,41 @@ Future<void> pickInvitationFile() async {
     ],
   );
   if (file != null) await openInvitationFile(await file.readAsString());
+}
+
+const _files = MethodChannel('com.excelano.unitempo/files');
+
+/// Opens the invitation files other apps opened with Unitempo: those
+/// waiting from before it started, then each one as it arrives. Each is
+/// `{"path": ...}`, or `{"content": ...}` where the platform hands over the
+/// file's text rather than a path.
+Future<void> listenForInvitationFiles() async {
+  _files.setMethodCallHandler((call) async {
+    if (call.method == 'open') await _openAll(call.arguments as List);
+  });
+  try {
+    await _openAll(await _files.invokeListMethod<Object?>('take') ?? const []);
+  } on MissingPluginException {
+    // This platform hands over no files.
+  }
+}
+
+Future<void> _openAll(List<Object?> items) async {
+  for (final item in items.cast<Map<Object?, Object?>>()) {
+    final String contents;
+    try {
+      contents =
+          item['content'] as String? ??
+          await File(item['path']! as String).readAsString();
+    } on Object catch (e) {
+      final context = navigatorKey.currentContext;
+      if (context != null && context.mounted) {
+        messengerKey.currentState?.showSnackBar(
+          SnackBar(content: Text(context.l10n.actionFailed('$e'))),
+        );
+      }
+      continue;
+    }
+    await openInvitationFile(contents);
+  }
 }
