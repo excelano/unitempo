@@ -21,9 +21,12 @@ const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
 ///
 /// iCloud schedules the events Unitempo writes: it sends invitations,
 /// updates and cancellations to attendees, and records the answers that
-/// reach it. It does not answer invitations from outside organizers;
-/// Apple's apps send those answers by mail, so such invitations are shown
-/// with [CalendarEvent.canRespond] false.
+/// reach it. Some attendees' services, Microsoft's among them, send their
+/// answers by mail to the organizer's Apple ID email instead, where iCloud
+/// never sees them, so the user's meetings carry
+/// [CalendarEvent.answersByMailMayBeMissing]. It does not answer invitations
+/// from outside organizers; Apple's apps send those answers by mail, so
+/// such invitations are shown with [CalendarEvent.canRespond] false.
 ///
 /// Event ids are `<calendar path, URI-encoded>/<resource name, URI-encoded>`,
 /// and an occurrence of a series adds `@<its RECURRENCE-ID in UTC>`.
@@ -393,6 +396,7 @@ class ICloudCalendarProvider implements CalendarProvider {
         _ => null,
       },
       canRespond: false,
+      answersByMailMayBeMissing: userIsOrganizer && attendees.isNotEmpty,
       attendees: [
         for (final a in attendees)
           Attendee(

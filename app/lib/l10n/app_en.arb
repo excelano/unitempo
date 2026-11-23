@@ -244,6 +244,7 @@
   "returnToApp": "Return to Unitempo",
   "signedInClose": "Signed in to Unitempo. You can close this tab.",
   "answerInAppleApps": "Answer this invitation in Apple Calendar or Mail. iCloud does not send answers from other apps to the organizer.",
+  "answersByMailMayBeMissing": "Some calendars, Microsoft 365 and Outlook.com among them, send their answers by email to the organizer instead of to iCloud, so an answer may not show here.",
   "appleId": "Apple Account email",
   "appSpecificPassword": "App-specific password",
   "connect": "Connect",

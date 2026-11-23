@@ -28,6 +28,7 @@ final class CalendarEvent {
     this.userIsInvited = false,
     this.userResponse,
     this.canRespond = true,
+    this.answersByMailMayBeMissing = false,
     List<Attendee> attendees = const [],
     this.location,
     this.onlineMeetingUrl,
@@ -62,6 +63,11 @@ final class CalendarEvent {
   /// False when the provider cannot send an answer to this invitation's
   /// organizer, so the user answers it in another app.
   final bool canRespond;
+
+  /// True on the user's meeting when some attendees' answers go by mail to
+  /// the organizer's address and never reach the provider, so their status
+  /// can stay unanswered here.
+  final bool answersByMailMayBeMissing;
   final List<Attendee> attendees;
   final String? location, onlineMeetingUrl;
 
@@ -92,6 +98,7 @@ final class CalendarEvent {
     userIsInvited: userIsInvited,
     userResponse: userResponse ?? this.userResponse,
     canRespond: canRespond,
+    answersByMailMayBeMissing: answersByMailMayBeMissing,
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,
     onlineMeetingUrl: onlineMeetingUrl ?? this.onlineMeetingUrl,

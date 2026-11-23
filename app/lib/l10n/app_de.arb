@@ -100,6 +100,7 @@
   "returnToApp": "Zurück zu Unitempo",
   "signedInClose": "Bei Unitempo angemeldet. Sie können diesen Tab schließen.",
   "answerInAppleApps": "Beantworten Sie diese Einladung in Apple Kalender oder Mail. iCloud sendet Antworten aus anderen Apps nicht an den Organisator.",
+  "answersByMailMayBeMissing": "Manche Kalender, darunter Microsoft 365 und Outlook.com, senden ihre Antworten per E-Mail an den Organisator statt an iCloud; eine Antwort erscheint hier deshalb möglicherweise nicht.",
   "appleId": "E-Mail-Adresse des Apple Accounts",
   "appSpecificPassword": "App-spezifisches Passwort",
   "connect": "Verbinden",

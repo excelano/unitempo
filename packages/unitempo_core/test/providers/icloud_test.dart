@@ -306,6 +306,9 @@ void main() {
         expect(first.seriesId, '$_homeId/weekly.ics');
         expect(first.userIsOrganizer, isTrue);
         expect(first.organizerEmail, _me);
+        expect(first.answersByMailMayBeMissing, isTrue);
+        expect(byTitle('Focus').answersByMailMayBeMissing, isFalse);
+        expect(byTitle('Roadmap').answersByMailMayBeMissing, isFalse);
         expect(first.location, 'Room 4');
         expect(first.onlineMeetingUrl, 'https://meet.example.com/sync');
         expect(

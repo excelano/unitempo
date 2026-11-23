@@ -279,6 +279,38 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Your answer'), findsNothing);
   });
+
+  testWidgets('an iCloud meeting warns that some answers go by mail', (
+    tester,
+  ) async {
+    final meeting = CalendarEvent(
+      providerId: 'home/sync.ics',
+      accountId: 'me@icloud.example',
+      calendarId: 'home',
+      title: 'Sync',
+      startUtc: DateTime.utc(2026, 3, 11, 15),
+      endUtc: DateTime.utc(2026, 3, 11, 16),
+      userIsOrganizer: true,
+      answersByMailMayBeMissing: true,
+      attendees: const [
+        Attendee(
+          email: 'test@contoso.example',
+          status: AttendeeStatus.needsAction,
+        ),
+      ],
+    );
+    await _pump(tester, store: CalendarStore([_OneEvent(meeting)]));
+    await tester.tap(find.text('Sync'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Some calendars, Microsoft 365 and Outlook.com among them, send their '
+        'answers by email to the organizer instead of to iCloud, so an answer '
+        'may not show here.',
+      ),
+      findsOneWidget,
+    );
+  });
 }
 
 /// A provider with one event, on one calendar.

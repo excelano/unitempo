@@ -189,6 +189,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   ),
                 ],
               ),
+              if (e.answersByMailMayBeMissing)
+                Text(
+                  l.answersByMailMayBeMissing,
+                  style: theme.textTheme.bodySmall,
+                ),
               for (final a in e.attendees)
                 ListTile(
                   dense: true,
