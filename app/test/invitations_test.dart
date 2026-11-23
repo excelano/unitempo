@@ -141,6 +141,13 @@ void main() {
     },
   );
 
+  test('the same invitation opened again is no update', () async {
+    await invitations.receive(invitation());
+    final again = await invitations.receive(invitation());
+    expect(again.kind, Received.pending);
+    expect(invitations.pending, hasLength(1));
+  });
+
   test('a cancellation drops the held invitation', () async {
     await invitations.receive(invitation());
     final outcome = await invitations.receive(

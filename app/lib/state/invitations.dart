@@ -119,7 +119,7 @@ class Invitations extends ChangeNotifier {
           await store.reload();
           return outcome(Received.updatedCopy);
         }
-        if (held != null && invitation.sequence < held.sequence) {
+        if (held != null && invitation.sequence <= held.sequence) {
           return outcome(Received.pending);
         }
         await _hold([
