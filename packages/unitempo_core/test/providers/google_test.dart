@@ -10,6 +10,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 const _me = 'me@example.com';
 const _team = 'team@group.calendar.google.com';
+const _feed = 'feed@import.calendar.google.com';
 
 final _calendarList = [
   {
@@ -37,6 +38,26 @@ final _calendarList = [
         'summaryOverride': 'Team (shared)',
         'accessRole': 'reader',
         'selected': true,
+      },
+      {
+        'id': _feed,
+        'summary': 'School',
+        'accessRole': 'reader',
+        'selected': true,
+      },
+    ],
+  },
+];
+
+final _feedEvents = [
+  {
+    'items': [
+      {
+        'id': 'feed1',
+        'summary': 'Open House',
+        'start': {'dateTime': '2026-03-13T23:30:00Z'},
+        'end': {'dateTime': '2026-03-14T01:30:00Z'},
+        'organizer': {'email': _feed, 'self': true},
       },
     ],
   },
@@ -135,6 +156,8 @@ void main() {
           ? _primaryEvents
           : path.endsWith('/calendars/${Uri.encodeComponent(_team)}/events')
           ? _teamEvents
+          : path.endsWith('/calendars/${Uri.encodeComponent(_feed)}/events')
+          ? _feedEvents
           : null;
       if (pages == null) return http.Response('{}', 404);
       final index = page == null ? 0 : int.parse(page.substring(1)) - 1;
@@ -159,6 +182,7 @@ void main() {
         (_me, _me, true),
         ('hidden@group.calendar.google.com', 'Hidden', true),
         (_team, 'Team (shared)', false),
+        (_feed, 'School', false),
       ],
     );
   });
@@ -187,7 +211,7 @@ void main() {
         eventRequests
             .map((r) => Uri.decodeComponent(r.url.pathSegments[3]))
             .toSet(),
-        {_me, _team},
+        {_me, _team, _feed},
       );
       final q = eventRequests.first.url.queryParameters;
       expect(q['singleEvents'], 'true');
@@ -195,7 +219,13 @@ void main() {
       expect(q['timeMax'], '2026-12-01T00:00:00Z');
       expect(
         events.map((e) => e.title),
-        unorderedEquals(['Focus', 'Roadmap', 'Thanksgiving', 'Release']),
+        unorderedEquals([
+          'Focus',
+          'Roadmap',
+          'Thanksgiving',
+          'Release',
+          'Open House',
+        ]),
       );
     });
 
@@ -245,10 +275,25 @@ void main() {
       expect(release.awaitingAnswer, isFalse);
     });
 
+    test('an event on a subscribed calendar is not the user\'s own', () {
+      final openHouse = byTitle('Open House');
+      expect(openHouse.userIsOrganizer, isFalse);
+      expect(openHouse.isPlain, isFalse);
+      expect(openHouse.isInvitation, isFalse);
+    });
+
     test('getEvent finds an event by its provider id', () async {
       final roadmap = byTitle('Roadmap');
       requests.clear();
       final client = MockClient((request) async {
+        if (request.url.path ==
+            '/calendar/v3/users/me/calendarList/${Uri.encodeComponent(_me)}') {
+          return http.Response(
+            jsonEncode((_calendarList[0]['items']! as List).first),
+            200,
+            headers: {'content-type': 'application/json'},
+          );
+        }
         expect(
           request.url.path,
           '/calendar/v3/calendars/${Uri.encodeComponent(_me)}/events/invite1_20260313T150000Z',

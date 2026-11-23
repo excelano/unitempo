@@ -64,7 +64,7 @@ class GoogleCalendarProvider implements CalendarProvider {
         id: c['id']! as String,
         accountId: accountId,
         name: (c['summaryOverride'] ?? c['summary'] ?? c['id'])! as String,
-        writable: c['accessRole'] == 'owner' || c['accessRole'] == 'writer',
+        writable: _writable(c),
       ),
   ];
 
@@ -75,10 +75,10 @@ class GoogleCalendarProvider implements CalendarProvider {
   ) async {
     final selected = [
       for (final c in await _calendarEntries())
-        if (c['selected'] == true) c['id']! as String,
+        if (c['selected'] == true) (c['id']! as String, _writable(c)),
     ];
     final perCalendar = await Future.wait([
-      for (final calendarId in selected)
+      for (final (calendarId, writable) in selected)
         _pages('$_api/calendars/${Uri.encodeComponent(calendarId)}/events', {
           'singleEvents': 'true',
           'timeMin': _rfc3339(fromUtc),
@@ -87,7 +87,8 @@ class GoogleCalendarProvider implements CalendarProvider {
         }).then(
           (items) => [
             for (final item in items)
-              if (item['status'] != 'cancelled') _event(calendarId, item),
+              if (item['status'] != 'cancelled')
+                _event(calendarId, item, writable: writable),
           ],
         ),
     ]);
@@ -97,12 +98,17 @@ class GoogleCalendarProvider implements CalendarProvider {
   @override
   Future<CalendarEvent> getEvent(String id) async {
     final (calendarId, eventId) = _split(id);
-    final item = await _send(
-      'GET',
-      _events(calendarId, eventId),
-      notify: false,
-    );
-    return _event(calendarId, item);
+    final [entry, item] = await Future.wait([
+      _send(
+        'GET',
+        Uri.parse(
+          '$_api/users/me/calendarList/${Uri.encodeComponent(calendarId)}',
+        ),
+        notify: false,
+      ),
+      _send('GET', _events(calendarId, eventId), notify: false),
+    ]);
+    return _event(calendarId, item, writable: _writable(entry));
   }
 
   @override
@@ -231,7 +237,14 @@ class GoogleCalendarProvider implements CalendarProvider {
   Future<List<Map<String, Object?>>> _calendarEntries() =>
       _pages('$_api/users/me/calendarList', const {});
 
-  CalendarEvent _event(String calendarId, Map<String, Object?> item) {
+  /// [writable] tells the user's own events from those on a calendar the
+  /// user only reads, such as a subscribed feed, whose organizer Google also
+  /// marks as `self`.
+  CalendarEvent _event(
+    String calendarId,
+    Map<String, Object?> item, {
+    bool writable = true,
+  }) {
     final start = item['start']! as Map<String, Object?>;
     final end = item['end']! as Map<String, Object?>;
     final organizer = item['organizer'] as Map<String, Object?>? ?? const {};
@@ -242,7 +255,7 @@ class GoogleCalendarProvider implements CalendarProvider {
         if (a['resource'] != true) a,
     ];
     final self = attendees.where((a) => a['self'] == true).firstOrNull;
-    final userIsOrganizer = organizer['self'] == true;
+    final userIsOrganizer = writable && organizer['self'] == true;
     final eventId = item['id']! as String;
     return CalendarEvent(
       providerId: '${Uri.encodeComponent(calendarId)}/$eventId',
@@ -364,6 +377,10 @@ String? _videoEntryPoint(Map<String, Object?> item) {
           .firstOrNull?['uri']
       as String?;
 }
+
+bool _writable(Map<String, Object?> calendarEntry) =>
+    calendarEntry['accessRole'] == 'owner' ||
+    calendarEntry['accessRole'] == 'writer';
 
 (String, String) _split(String id) {
   final slash = id.indexOf('/');

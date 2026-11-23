@@ -209,6 +209,14 @@ void main() {
         'GET $_v/calendars/$_sharedId/calendarView': (_) => {
           'value': [
             {
+              'id': 'feed1',
+              'subject': 'Open House',
+              'start': _time('2026-03-13T23:30:00'),
+              'end': _time('2026-03-14T01:30:00'),
+              'isOrganizer': true,
+              'organizer': _person(_me),
+            },
+            {
               'id': 'boss1',
               'subject': 'Board',
               'start': _time('2026-03-13T09:00:00'),
@@ -234,9 +242,12 @@ void main() {
 
       expect(
         [for (final e in events) e.title],
-        ['Focus', 'Planning', 'Holiday', 'Board'],
+        ['Focus', 'Planning', 'Holiday', 'Open House', 'Board'],
       );
-      final [plain, invite, holiday, board] = events;
+      final [plain, invite, holiday, feed, board] = events;
+
+      expect(feed.userIsOrganizer, isFalse);
+      expect(feed.isPlain, isFalse);
 
       expect(plain.providerId, '$_mainId/plain1');
       expect(plain.startUtc, DateTime.utc(2026, 3, 13));
@@ -287,6 +298,7 @@ void main() {
           ('notResponded', null),
         ]) {
           final graph = FakeGraph({
+            'GET $_v/calendars/$_mainId': (_) => {'id': _main, 'canEdit': true},
             'GET $_v/events/e1': (_) => answered(response),
           });
           final event = await graph.provider().getEvent('$_mainId/e1');

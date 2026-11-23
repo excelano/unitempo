@@ -89,7 +89,12 @@ class MicrosoftCalendarProvider implements CalendarProvider {
         ).then(
           (items) => [
             for (final item in items)
-              if (item['isCancelled'] != true) _event(c['id']! as String, item),
+              if (item['isCancelled'] != true)
+                _event(
+                  c['id']! as String,
+                  item,
+                  writable: c['canEdit'] == true,
+                ),
           ],
         ),
     ]);
@@ -99,7 +104,14 @@ class MicrosoftCalendarProvider implements CalendarProvider {
   @override
   Future<CalendarEvent> getEvent(String id) async {
     final (calendarId, eventId) = _split(id);
-    return _event(calendarId, await _send('GET', _eventUrl(eventId)));
+    final [calendar, item] = await Future.wait([
+      _send(
+        'GET',
+        Uri.parse('$_api/calendars/${Uri.encodeComponent(calendarId)}'),
+      ),
+      _send('GET', _eventUrl(eventId)),
+    ]);
+    return _event(calendarId, item, writable: calendar['canEdit'] == true);
   }
 
   @override
@@ -208,7 +220,13 @@ class MicrosoftCalendarProvider implements CalendarProvider {
   Uri _eventUrl(String eventId) =>
       Uri.parse('$_api/events/${Uri.encodeComponent(eventId)}');
 
-  CalendarEvent _event(String calendarId, Map<String, Object?> item) {
+  /// [writable] tells the user's own events from those on a calendar the
+  /// user only reads, such as a subscribed feed.
+  CalendarEvent _event(
+    String calendarId,
+    Map<String, Object?> item, {
+    bool writable = true,
+  }) {
     final organizer = item['organizer'] as Map<String, Object?>?;
     final organizerAddress = organizer == null
         ? null
@@ -222,7 +240,7 @@ class MicrosoftCalendarProvider implements CalendarProvider {
             _address(a).toLowerCase() != organizerAddress)
           a,
     ];
-    final userIsOrganizer = item['isOrganizer'] == true;
+    final userIsOrganizer = writable && item['isOrganizer'] == true;
     final ownResponse =
         (item['responseStatus'] as Map<String, Object?>?)?['response'];
     final listed = attendees.any(
