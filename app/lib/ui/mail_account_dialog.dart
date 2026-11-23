@@ -193,7 +193,12 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
                 helper: _old == null ? null : l.keepPassword,
               ),
               gap,
-              text(_outgoing, l.outgoingServer, keyboard: TextInputType.url),
+              text(
+                _outgoing,
+                l.outgoingServer,
+                helper: l.outgoingServerHelp,
+                keyboard: TextInputType.url,
+              ),
               gap,
               Row(
                 children: [
