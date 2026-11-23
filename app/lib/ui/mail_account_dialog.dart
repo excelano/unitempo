@@ -50,6 +50,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
     text: '${_old?.incoming.port ?? 993}',
   );
   String? _calendarId;
+  late var _watch = _old?.watchInbox ?? true;
   var _busy = false;
   String? _error;
 
@@ -121,6 +122,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
           username: username.isEmpty ? address : username,
           password: _password.text.isEmpty ? _old!.password : _password.text,
           calendarId: _calendarId,
+          watchInbox: _watch,
         ),
       );
       if (_old != null && _old.address != address) {
@@ -277,6 +279,15 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
                       : (id) => setState(() => _calendarId = id),
                 ),
               ],
+              CheckboxListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _watch,
+                title: Text(l.watchInbox),
+                subtitle: Text(l.watchInboxHelp),
+                onChanged: _busy
+                    ? null
+                    : (on) => setState(() => _watch = on ?? false),
+              ),
               if (_error case final error?) ...[
                 gap,
                 Text(

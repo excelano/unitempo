@@ -293,7 +293,15 @@ class _MailAccountsState extends State<_MailAccounts> {
                 title: Text(m.address),
                 subtitle: Text(m.outgoing.host),
                 trailing: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
+                    Tooltip(
+                      message: l.watchInbox,
+                      child: Switch(
+                        value: m.watchInbox,
+                        onChanged: (on) => accounts.watchInbox(m.address, on),
+                      ),
+                    ),
                     TextButton(
                       onPressed: () =>
                           showMailAccountDialog(context, editing: m),
@@ -313,6 +321,16 @@ class _MailAccountsState extends State<_MailAccounts> {
                   leading: const Icon(Icons.mail_outline),
                   title: Text(s.account.address),
                   subtitle: Text(l.throughICloud),
+                  trailing: Tooltip(
+                    message: l.watchInbox,
+                    child: Switch(
+                      value: accounts.watchedICloudInboxes.contains(
+                        s.account.address,
+                      ),
+                      onChanged: (on) =>
+                          accounts.watchInbox(s.account.address, on),
+                    ),
+                  ),
                 ),
             if (addresses.isNotEmpty) ...[
               const SizedBox(height: 12),

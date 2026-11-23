@@ -36,17 +36,19 @@ typedef OpenInbox = Future<InboxSession> Function(WatchedInbox inbox);
 /// user (SPEC §7.6).
 const answeredKeyword = r'$UnitempoAnswered';
 
-/// The inboxes to watch: each mail account on its own server, and each
-/// iCloud Mail address, but none whose address is a Google or Microsoft
-/// account, which receives its own invitations.
+/// The inboxes to watch: each mail account on its own server and each
+/// iCloud Mail address the user switched on, but none whose address is a
+/// Google or Microsoft account, which receives its own invitations.
 List<WatchedInbox> watchedInboxes({
   required List<ServerMailAccount> mailAccounts,
   required List<MailSender> senders,
+  required Set<String> watchedICloud,
   required List<String> providerAddresses,
 }) {
   final skip = {for (final a in providerAddresses) a.toLowerCase()};
   final inboxes = <String, WatchedInbox>{};
   for (final m in mailAccounts) {
+    if (!m.watchInbox) continue;
     inboxes[m.address.toLowerCase()] = (
       address: m.address,
       server: m.incoming,
@@ -56,7 +58,10 @@ List<WatchedInbox> watchedInboxes({
   }
   for (final s in senders) {
     final address = s.account.address;
-    if (s.account.server != iCloudMailServer) continue;
+    if (s.account.server != iCloudMailServer ||
+        !watchedICloud.contains(address)) {
+      continue;
+    }
     inboxes.putIfAbsent(
       address.toLowerCase(),
       () => (
@@ -116,6 +121,7 @@ class InboxWatcher {
     watching = watchedInboxes(
       mailAccounts: accounts.mailAccounts,
       senders: await accounts.mailSenders(),
+      watchedICloud: accounts.watchedICloudInboxes,
       providerAddresses: [
         for (final a in accounts.accounts)
           if (a.kind != AccountKind.icloud) a.email,

@@ -296,6 +296,21 @@ void main() {
       expect(again.defaultReplyAddress, 'me@example.org');
     });
 
+    test('its inbox is watched only when asked, and that is kept', () async {
+      final secrets = MemorySecretStore();
+      final accounts = withMail(secrets);
+      await accounts.addMailAccount(anderix);
+      expect(accounts.mailAccounts.single.watchInbox, isFalse);
+      await accounts.watchInbox('me@example.org', true);
+      await accounts.watchInbox('me@icloud.com', true);
+      final again = withMail(secrets);
+      await again.load();
+      expect(again.mailAccounts.single.watchInbox, isTrue);
+      expect(again.watchedICloudInboxes, {'me@icloud.com'});
+      await again.watchInbox('me@icloud.com', false);
+      expect(again.watchedICloudInboxes, isEmpty);
+    });
+
     test('removing forgets it and its default', () async {
       final secrets = MemorySecretStore();
       final accounts = withMail(secrets);

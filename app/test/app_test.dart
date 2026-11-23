@@ -303,6 +303,7 @@ void main() {
       expect(sending.server.security, MailSecurity.tls);
       expect(password, 'secret');
       final kept = accounts.mailAccounts.single;
+      expect(kept.watchInbox, isTrue);
       expect(kept.incoming.host, 'mail.example.org');
       expect(kept.incoming.port, 993);
       expect(kept.calendarId, 'work');

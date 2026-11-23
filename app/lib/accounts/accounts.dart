@@ -49,6 +49,7 @@ class ServerMailAccount {
     String? username,
     required this.password,
     this.calendarId,
+    this.watchInbox = false,
   }) : username = username ?? address;
 
   factory ServerMailAccount.fromJson(Map<String, Object?> json) =>
@@ -59,6 +60,7 @@ class ServerMailAccount {
         username: json['username']! as String,
         password: json['password']! as String,
         calendarId: json['calendar'] as String?,
+        watchInbox: json['watch'] == true,
       );
 
   final String address;
@@ -67,6 +69,19 @@ class ServerMailAccount {
 
   /// Where invitations to [address] are added.
   final String? calendarId;
+
+  /// Whether Unitempo looks for invitations in this account's inbox.
+  final bool watchInbox;
+
+  ServerMailAccount watching(bool on) => ServerMailAccount(
+    address: address,
+    outgoing: outgoing,
+    incoming: incoming,
+    username: username,
+    password: password,
+    calendarId: calendarId,
+    watchInbox: on,
+  );
 
   MailAccount get sending =>
       MailAccount(address: address, server: outgoing, username: username);
@@ -78,6 +93,7 @@ class ServerMailAccount {
     'username': username,
     'password': password,
     'calendar': ?calendarId,
+    'watch': watchInbox,
   };
 }
 
@@ -129,6 +145,10 @@ class Accounts extends ChangeNotifier {
   var _accounts = <ConnectedAccount>[];
   var _mail = <ServerMailAccount>[];
   String? _defaultReplyAddress;
+  var _watchedICloud = <String>{};
+
+  /// The iCloud Mail addresses whose inboxes Unitempo looks in.
+  Set<String> get watchedICloudInboxes => _watchedICloud;
 
   List<ServerMailAccount> get mailAccounts => _mail;
 
@@ -163,6 +183,10 @@ class Accounts extends ChangeNotifier {
     };
     _mail = [for (final m in mail) ServerMailAccount.fromJson(m)];
     _defaultReplyAddress = defaultReply;
+    _watchedICloud = switch (decoded) {
+      {'watchICloud': final List watched} => {...watched.cast<String>()},
+      _ => {},
+    };
     _accounts = [
       for (final entry in entries)
         switch (AccountKind.values.asNameMap()[entry['kind']]) {
@@ -268,6 +292,26 @@ class Accounts extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Switches looking for invitations in [address]'s inbox on or off: a
+  /// mail account's, or an iCloud Mail address's.
+  Future<void> watchInbox(String address, bool on) async {
+    final account = _mail
+        .where((m) => m.address.toLowerCase() == address.toLowerCase())
+        .firstOrNull;
+    if (account != null) {
+      _mail = [for (final m in _mail) m == account ? m.watching(on) : m];
+    } else if (on) {
+      _watchedICloud = {..._watchedICloud, address};
+    } else {
+      _watchedICloud = {
+        for (final a in _watchedICloud)
+          if (a != address) a,
+      };
+    }
+    await _save();
+    notifyListeners();
+  }
+
   Future<void> setDefaultReplyAddress(String? address) async {
     _defaultReplyAddress = address;
     await _save();
@@ -349,6 +393,7 @@ class Accounts extends ChangeNotifier {
       ],
       'mail': [for (final m in _mail) m.toJson()],
       'defaultReply': ?_defaultReplyAddress,
+      'watchICloud': [..._watchedICloud],
     }),
   );
 }

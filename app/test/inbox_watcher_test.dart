@@ -148,28 +148,41 @@ void main() {
     expect(inbox.marked, isEmpty);
   });
 
-  test('watches own servers and iCloud Mail, not Google or Microsoft', () {
+  test('watches the inboxes switched on, never Google or Microsoft', () {
     final mine = ServerMailAccount(
       address: 'me@example.org',
       outgoing: watched.server,
       incoming: watched.server,
       password: 'secret',
+      watchInbox: true,
     );
     final gmail = ServerMailAccount(
       address: 'me@gmail.example',
       outgoing: watched.server,
       incoming: watched.server,
       password: 'secret',
+      watchInbox: true,
+    );
+    final work = ServerMailAccount(
+      address: 'me@work.example',
+      outgoing: watched.server,
+      incoming: watched.server,
+      password: 'secret',
     );
     final inboxes = watchedInboxes(
-      mailAccounts: [mine, gmail],
+      mailAccounts: [mine, gmail, work],
       senders: [
         MailSender(
           MailAccount(address: 'me@icloud.com', server: iCloudMailServer),
           'app-password',
         ),
+        MailSender(
+          MailAccount(address: 'other@icloud.com', server: iCloudMailServer),
+          'app-password',
+        ),
         MailSender(mine.sending, 'secret'),
       ],
+      watchedICloud: {'me@icloud.com'},
       providerAddresses: ['me@gmail.example'],
     );
     expect(
