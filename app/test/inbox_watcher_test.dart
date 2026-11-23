@@ -17,6 +17,9 @@ class FakeInbox implements InboxSession {
 
   final Map<int, String> messages;
   final marked = <int>[];
+
+  /// Arrives in the inbox while the first part is being read.
+  MapEntry<int, String>? late;
   final searches = <String>[];
   var opened = 0;
   var closed = 0;
@@ -44,6 +47,10 @@ class FakeInbox implements InboxSession {
   @override
   Future<String> fetchPart(int uid, CalendarPart part) async {
     await Future<void>.delayed(const Duration(milliseconds: 5));
+    if (late case final arriving?) {
+      messages[arriving.key] = arriving.value;
+      late = null;
+    }
     return messages[uid]!;
   }
 
@@ -135,6 +142,16 @@ void main() {
     await Future.wait([watcher.scan(watched), watcher.scan(watched)]);
     expect(invitations.pending, isEmpty);
     expect(inbox.marked, unorderedEquals([40, 42]));
+  });
+
+  test('mail that arrives during a pass is read before waiting', () async {
+    await setUpWith({40: invitation()});
+    inbox.late = MapEntry(41, invitation(uid: 'later@google.com'));
+    await watcher.scan(watched);
+    expect([for (final p in invitations.pending) p.uid], [
+      'k65@google.com',
+      'later@google.com',
+    ]);
   });
 
   test('a message is read once, not on every pass', () async {

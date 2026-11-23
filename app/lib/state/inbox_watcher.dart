@@ -186,48 +186,59 @@ class InboxWatcher {
     return pass;
   }
 
+  /// Reads [inbox] until it holds no message the pass has not seen: mail
+  /// that arrives during a pass is read before the watch waits again.
   Future<void> _pass(InboxSession session, WatchedInbox inbox) async {
     final account = inbox.address;
     _scanning.add(account);
     try {
-      final box = await session.selectInbox();
-      final (validity, read) = switch (_read[account]) {
-        (final v, final r) when v == box.uidValidity => (v, r),
-        _ => (box.uidValidity, <int>{}),
-      };
-      _read[account] = (validity, read);
-      final unhandled = (await session.searchUids(
-        '$_unanswered SINCE ${_imapDate(_now().toUtc().subtract(window))}',
-      )).toSet();
-      invitations.keepOnly(account, validity, unhandled);
-      final fresh = [
-        for (final uid in unhandled)
-          if (!read.contains(uid)) uid,
-      ]..sort();
-      final parts = await session.calendarParts(fresh);
-      for (final uid in fresh) {
-        read.add(uid);
-        final part = parts[uid];
-        if (part == null) continue;
-        final text = await session.fetchPart(uid, part);
-        final ReceivedInvitation invitation;
-        try {
-          invitation = ReceivedInvitation.parse(text);
-        } on FormatException {
-          continue;
-        }
-        if (!invitation.repeats && invitation.endUtc.isBefore(_now())) {
-          continue;
-        }
-        await invitations.receive(
-          text,
-          from: (account: account, uidValidity: validity, uid: uid),
-        );
+      var box = await session.selectInbox();
+      while (true) {
+        await _readOnce(session, account, box);
+        final now = await session.selectInbox();
+        if (now == box) break;
+        box = now;
       }
-      await _markQueued(session, account, validity);
     } finally {
       _scanning.remove(account);
     }
+  }
+
+  Future<void> _readOnce(InboxSession session, String account, Inbox box) async {
+    final (validity, read) = switch (_read[account]) {
+      (final v, final r) when v == box.uidValidity => (v, r),
+      _ => (box.uidValidity, <int>{}),
+    };
+    _read[account] = (validity, read);
+    final unhandled = (await session.searchUids(
+      '$_unanswered SINCE ${_imapDate(_now().toUtc().subtract(window))}',
+    )).toSet();
+    invitations.keepOnly(account, validity, unhandled);
+    final fresh = [
+      for (final uid in unhandled)
+        if (!read.contains(uid)) uid,
+    ]..sort();
+    final parts = await session.calendarParts(fresh);
+    for (final uid in fresh) {
+      read.add(uid);
+      final part = parts[uid];
+      if (part == null) continue;
+      final text = await session.fetchPart(uid, part);
+      final ReceivedInvitation invitation;
+      try {
+        invitation = ReceivedInvitation.parse(text);
+      } on FormatException {
+        continue;
+      }
+      if (!invitation.repeats && invitation.endUtc.isBefore(_now())) {
+        continue;
+      }
+      await invitations.receive(
+        text,
+        from: (account: account, uidValidity: validity, uid: uid),
+      );
+    }
+    await _markQueued(session, account, validity);
   }
 
   void _mark(List<InboxMessage> messages) {
