@@ -92,7 +92,13 @@ class _EventDetailPageState extends State<EventDetailPage> {
       ),
     );
     if (confirmed != true || !mounted) return;
-    if (await attempt(context, () => store.cancel(_event))) navigator.pop();
+    final event = _event;
+    final removed = await attempt(context, () async {
+      final wholeSeries =
+          event.seriesId != null && (await store.series(event)).cancelled;
+      await (wholeSeries ? store.cancelSeries(event) : store.cancel(event));
+    });
+    if (removed) navigator.pop();
   }
 
   Future<void> _edit() async {

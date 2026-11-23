@@ -161,6 +161,10 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
+  /// The series [occurrence] belongs to.
+  Future<CalendarEvent> series(CalendarEvent occurrence) =>
+      _provider(occurrence).getEvent(occurrence.seriesId!);
+
   Future<CalendarEvent> refresh(CalendarEvent event) =>
       _provider(event).getEvent(event.providerId);
 

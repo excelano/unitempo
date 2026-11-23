@@ -496,6 +496,35 @@ void main() {
     expect(provider.cancelled, ['home/k65.ics']);
   });
 
+  testWidgets('removing an occurrence of a cancelled series removes the '
+      'series', (tester) async {
+    final occurrence = CalendarEvent(
+      providerId: 'home/s.ics@20260311T150000Z',
+      seriesId: 'home/s.ics',
+      accountId: 'me@example.com',
+      calendarId: 'home',
+      title: 'Weekly',
+      startUtc: DateTime.utc(2026, 3, 11, 15),
+      endUtc: DateTime.utc(2026, 3, 11, 16),
+      organizerEmail: 'troop@gmail.example',
+      userIsOrganizer: false,
+      userIsInvited: true,
+      userResponse: Response.accepted,
+      answerByMail: true,
+      canRespond: false,
+      cancelled: true,
+    );
+    final provider = _OneEvent(occurrence);
+    await _pump(tester, store: CalendarStore([provider]));
+    await tester.tap(find.text('Weekly'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+    expect(provider.cancelled, ['home/s.ics']);
+  });
+
   testWidgets('an iCloud invitation is answered in Apple\'s apps', (
     tester,
   ) async {
