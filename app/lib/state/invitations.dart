@@ -69,15 +69,22 @@ enum Received {
 
   /// A cancellation of an event Unitempo does not know.
   nothingToCancel,
+
+  /// Already in a Google or Microsoft calendar, which applied it.
+  inCalendar,
+
+  /// A cancellation a Google or Microsoft calendar applied by removing the
+  /// event.
+  removedByCalendar,
 }
 
 typedef ReceiveOutcome = ({
   Received kind,
   ReceivedInvitation invitation,
-  String? copyId,
 
-  /// The account keeping the copy, which reads it with [copyId].
-  KeepsInvitationCopies? keeper,
+  /// What to open: the copy or the calendar's event, or the occurrence the
+  /// file names.
+  CalendarEvent? event,
 });
 
 /// The invitations that reached the user by mail and are held until
@@ -101,48 +108,52 @@ class Invitations extends ChangeNotifier {
   /// Throws a [FormatException] when [file] is no invitation.
   Future<ReceiveOutcome> receive(String file) async {
     final invitation = ReceivedInvitation.parse(file);
-    final copy = await store.findCopy(invitation.uid);
+    final rid = invitation.recurrenceId;
+    ReceiveOutcome outcome(Received kind, [CalendarEvent? event]) =>
+        (kind: kind, invitation: invitation, event: event);
+    final cancel = invitation.method == InvitationMethod.cancel;
+    if (await store.findCopy(invitation.uid) case (final keeper, final ref)?) {
+      Future<CalendarEvent> copy() => keeper.copyEvent(ref.id, occurrence: rid);
+      if (cancel) {
+        await keeper.cancelCopy(ref.id, invitation);
+        await store.reload();
+        return outcome(Received.cancelledCopy, await copy());
+      }
+      if (invitation.sequence <= ref.sequence) {
+        return outcome(Received.alreadyInCalendar, await copy());
+      }
+      await keeper.updateCopy(ref.id, invitation);
+      await store.reload();
+      return outcome(Received.updatedCopy, await copy());
+    }
+    if (await store.findInvitation(invitation.uid, occurrence: rid)
+        case final event?) {
+      return outcome(Received.inCalendar, event);
+    }
     final held = _pending.where((p) => p.uid == invitation.uid).firstOrNull;
-    ReceiveOutcome outcome(Received kind) => (
-      kind: kind,
-      invitation: invitation,
-      copyId: copy?.$2.id,
-      keeper: copy?.$1,
-    );
-    switch (invitation.method) {
-      case InvitationMethod.request:
-        if (copy case (final keeper, final ref)?) {
-          if (invitation.sequence <= ref.sequence) {
-            return outcome(Received.alreadyInCalendar);
-          }
-          await keeper.updateCopy(ref.id, invitation);
-          await store.reload();
-          return outcome(Received.updatedCopy);
-        }
-        if (held != null && invitation.sequence <= held.sequence) {
-          return outcome(Received.pending);
-        }
-        await _hold([
-          for (final p in _pending)
-            if (p != held) p,
-          invitation,
-        ]);
-        return outcome(
-          held == null ? Received.pending : Received.updatedPending,
-        );
-      case InvitationMethod.cancel:
-        if (copy case (final keeper, final ref)?) {
-          await keeper.cancelCopy(ref.id, invitation);
-          await store.reload();
-          return outcome(Received.cancelledCopy);
-        }
-        if (held == null) return outcome(Received.nothingToCancel);
+    if (cancel) {
+      if (held != null) {
         await _hold([
           for (final p in _pending)
             if (p != held) p,
         ]);
         return outcome(Received.droppedPending);
+      }
+      return outcome(
+        invitation.invitedAddress(store.invitationAddresses) == null
+            ? Received.nothingToCancel
+            : Received.removedByCalendar,
+      );
     }
+    if (held != null && invitation.sequence <= held.sequence) {
+      return outcome(Received.pending);
+    }
+    await _hold([
+      for (final p in _pending)
+        if (p != held) p,
+      invitation,
+    ]);
+    return outcome(held == null ? Received.pending : Received.updatedPending);
   }
 
   /// Sends [message], the answer, from [sender], then for Accept or Maybe

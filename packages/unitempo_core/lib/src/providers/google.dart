@@ -14,7 +14,7 @@ const _api = 'https://www.googleapis.com/calendar/v3';
 
 /// Google Calendar API v3 for one signed-in account. Event ids carry their
 /// calendar, as `<calendar id, URI-encoded>/<event id>`.
-class GoogleCalendarProvider implements CalendarProvider {
+class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
   GoogleCalendarProvider({
     required this.accountId,
     required this.accessToken,
@@ -93,6 +93,34 @@ class GoogleCalendarProvider implements CalendarProvider {
         ),
     ]);
     return [for (final events in perCalendar) ...events];
+  }
+
+  @override
+  Future<CalendarEvent?> findInvitation(
+    String uid, {
+    DateTime? occurrence,
+  }) async {
+    for (final c in await _calendarEntries()) {
+      if (c['selected'] != true) continue;
+      final calendarId = c['id']! as String;
+      final items = await _pages(
+        '$_api/calendars/${Uri.encodeComponent(calendarId)}/events',
+        {'iCalUID': uid, if (occurrence != null) 'singleEvents': 'true'},
+      );
+      for (final item in items) {
+        if (item['status'] == 'cancelled') continue;
+        if (occurrence != null &&
+            switch (item['originalStartTime']) {
+              final Map<String, Object?> original =>
+                _instant(original) != occurrence,
+              _ => true,
+            }) {
+          continue;
+        }
+        return _event(calendarId, item, writable: _writable(c));
+      }
+    }
+    return null;
   }
 
   @override

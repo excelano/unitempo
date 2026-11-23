@@ -412,5 +412,6 @@
   "invitationUpdated": "The organizer updated this invitation.",
   "copyUpdated": "The organizer's update is now in your calendar.",
   "invitationCancelled": "The organizer cancelled this invitation, so it was dropped.",
-  "unknownCancellation": "The organizer cancelled an event that is not in your calendar."
+  "unknownCancellation": "The organizer cancelled an event that is not in your calendar.",
+  "removedByCalendar": "The organizer cancelled this event, and your calendar has already removed it."
 }

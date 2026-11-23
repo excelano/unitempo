@@ -7,6 +7,33 @@ import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/invitations.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
+/// A Google or Microsoft account, which receives invitations to its own
+/// address and holds [held].
+class Finder implements CalendarProvider, FindsInvitations {
+  Finder(this.held);
+
+  final Map<String, CalendarEvent> held;
+
+  @override
+  String get accountId => 'me@gmail.example';
+
+  @override
+  Future<List<Calendar>> listCalendars() async => const [];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async =>
+      const [];
+
+  @override
+  Future<CalendarEvent?> findInvitation(
+    String uid, {
+    DateTime? occurrence,
+  }) async => held[uid];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// A calendar account that keeps copies in memory, by UID.
 class CopyKeeper implements CalendarProvider, KeepsInvitationCopies {
   final copies = <String, (ReceivedInvitation, Response?)>{};
@@ -51,6 +78,18 @@ class CopyKeeper implements CalendarProvider, KeepsInvitationCopies {
   @override
   Future<void> cancelCopy(String id, ReceivedInvitation cancellation) async =>
       log.add('cancel $id');
+
+  @override
+  Future<CalendarEvent> copyEvent(String id, {DateTime? occurrence}) async =>
+      CalendarEvent(
+        providerId: id,
+        accountId: accountId,
+        calendarId: 'home',
+        title: copies[id.substring('copy/'.length)]!.$1.title,
+        startUtc: DateTime.utc(2026, 12, 4, 15),
+        endUtc: DateTime.utc(2026, 12, 4, 15, 30),
+        userIsOrganizer: false,
+      );
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
@@ -216,7 +255,7 @@ void main() {
       );
       final same = await invitations.receive(invitation());
       expect(same.kind, Received.alreadyInCalendar);
-      expect(same.copyId, 'copy/k65@google.com');
+      expect(same.event?.providerId, 'copy/k65@google.com');
       final updated = await invitations.receive(invitation(sequence: 1));
       expect(updated.kind, Received.updatedCopy);
       final cancelled = await invitations.receive(
@@ -239,5 +278,52 @@ void main() {
 
   test('only calendars that keep copies are offered', () {
     expect([for (final c in store.copyCalendars) c.id], ['home', 'work']);
+  });
+
+  group('sent to a Google or Microsoft account', () {
+    final inGoogle = CalendarEvent(
+      providerId: 'primary/k65',
+      accountId: 'me@gmail.example',
+      calendarId: 'primary',
+      title: 'Roadmap',
+      startUtc: DateTime.utc(2026, 12, 4, 15),
+      endUtc: DateTime.utc(2026, 12, 4, 15, 30),
+      userIsOrganizer: false,
+      userIsInvited: true,
+    );
+    String toGmail(String file) =>
+        file.replaceFirst('mailto:me@example.org', 'mailto:me@gmail.example');
+
+    Future<Invitations> withFinder(Map<String, CalendarEvent> held) async {
+      final store = CalendarStore([icloud, Finder(held)]);
+      final found = Invitations(store: store, kept: MemoryPendingStore());
+      await found.load();
+      return found;
+    }
+
+    test('an invitation already there opens there, not held', () async {
+      final found = await withFinder({'k65@google.com': inGoogle});
+      final outcome = await found.receive(toGmail(invitation()));
+      expect(outcome.kind, Received.inCalendar);
+      expect(outcome.event?.providerId, 'primary/k65');
+      expect(found.pending, isEmpty);
+      expect(icloud.log, isEmpty);
+    });
+
+    test('a cancellation the account already applied opens it', () async {
+      final found = await withFinder({'k65@google.com': inGoogle});
+      final outcome = await found.receive(
+        toGmail(invitation(method: 'CANCEL', sequence: 1)),
+      );
+      expect(outcome.kind, Received.inCalendar);
+    });
+
+    test('a cancellation the account already removed says so', () async {
+      final found = await withFinder({});
+      final outcome = await found.receive(
+        toGmail(invitation(method: 'CANCEL', sequence: 1)),
+      );
+      expect(outcome.kind, Received.removedByCalendar);
+    });
   });
 }

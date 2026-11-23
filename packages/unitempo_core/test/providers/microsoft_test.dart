@@ -569,4 +569,111 @@ void main() {
       );
     });
   });
+
+  group('invitations Exchange received', () {
+    final calendarList = {
+      'GET $_v/calendars': (_) => {
+        'value': [
+          {'id': _main, 'name': 'Calendar', 'canEdit': true},
+          {'id': _shared, 'name': 'Team', 'canEdit': false},
+        ],
+      },
+    };
+    Map<String, Object?> meeting(
+      String id,
+      String start, {
+      bool cancelled = false,
+      String? master,
+    }) => {
+      'id': id,
+      'subject': cancelled ? 'Canceled: Weekly' : 'Weekly',
+      'isCancelled': cancelled,
+      'start': _time(start),
+      'end': _time(start.replaceFirst('T16:00', 'T16:30')),
+      'isOrganizer': false,
+      'organizer': _person('troop@gmail.example'),
+      'responseStatus': {'response': 'accepted'},
+      'attendees': [
+        {
+          ..._person(_me),
+          'type': 'required',
+          'status': {'response': 'accepted'},
+        },
+      ],
+      'type': master == null ? 'seriesMaster' : 'occurrence',
+      'seriesMasterId': ?master,
+    };
+
+    test('a cancelled invitation stays, marked cancelled', () async {
+      final graph = FakeGraph({
+        ...calendarList,
+        'GET $_v/calendars/$_mainId/calendarView': (_) => {
+          'value': [
+            meeting(
+              'o2',
+              '2026-12-18T16:00:00',
+              cancelled: true,
+              master: 'w1',
+            ),
+            {
+              'id': 'gone',
+              'isCancelled': true,
+              'subject': 'Gone',
+              'isOrganizer': true,
+              'organizer': _person(_me),
+              'start': _time('2026-12-18T17:00:00'),
+              'end': _time('2026-12-18T18:00:00'),
+            },
+          ],
+        },
+        'GET $_v/calendars/$_sharedId/calendarView': (_) => {'value': []},
+      });
+      final events = await graph.provider().listEvents(
+        DateTime.utc(2026, 12, 14),
+        DateTime.utc(2026, 12, 21),
+      );
+      final called = events.single;
+      expect(called.cancelled, isTrue);
+      expect(called.canRespond, isFalse);
+      expect(called.isInvitation, isTrue);
+    });
+
+    test('found by its UID, and by the occurrence a message names', () async {
+      final graph = FakeGraph({
+        ...calendarList,
+        'GET $_v/calendars/$_mainId/events': (r) => {
+          'value': [
+            if (r.url.queryParameters[r'$filter'] ==
+                "iCalUId eq '040000008200E00074C5'")
+              meeting('w1', '2026-12-11T16:00:00'),
+          ],
+        },
+        'GET $_v/calendars/$_sharedId/events': (_) => {'value': []},
+        'GET $_v/events/w1/instances': (r) => {
+          'value': [
+            if (r.url.queryParameters['startDateTime'] ==
+                '2026-12-18T16:00:00Z')
+              meeting(
+                'o2',
+                '2026-12-18T16:00:00',
+                cancelled: true,
+                master: 'w1',
+              ),
+          ],
+        },
+      });
+      final microsoft = graph.provider();
+      final series = await microsoft.findInvitation('040000008200E00074C5');
+      expect(series?.providerId, '$_mainId/w1');
+      expect(series?.isInvitation, isTrue);
+      final one = await microsoft.findInvitation(
+        '040000008200E00074C5',
+        occurrence: DateTime.utc(2026, 12, 18, 16),
+      );
+      expect(one?.providerId, '$_mainId/o2');
+      expect(one?.seriesId, '$_mainId/w1');
+      expect(one?.cancelled, isTrue);
+      expect(await microsoft.findInvitation('unknown'), isNull);
+    });
+  });
 }

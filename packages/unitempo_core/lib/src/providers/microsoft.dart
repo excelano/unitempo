@@ -19,7 +19,7 @@ const _viewFields =
 
 /// Microsoft Graph for one signed-in account, work, school or personal.
 /// Event ids carry their calendar, as `<calendar id, URI-encoded>/<event id>`.
-class MicrosoftCalendarProvider implements CalendarProvider {
+class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
   MicrosoftCalendarProvider({
     required this.accountId,
     required this.accessToken,
@@ -89,16 +89,55 @@ class MicrosoftCalendarProvider implements CalendarProvider {
         ).then(
           (items) => [
             for (final item in items)
-              if (item['isCancelled'] != true)
-                _event(
-                  c['id']! as String,
-                  item,
-                  writable: c['canEdit'] == true,
-                ),
-          ],
+              _event(c['id']! as String, item, writable: c['canEdit'] == true),
+          ].where((e) => !e.cancelled || e.isInvitation).toList(),
         ),
     ]);
     return [for (final events in perCalendar) ...events];
+  }
+
+  /// Exchange keeps a cancelled invitation, marked cancelled, until the
+  /// user removes it.
+  @override
+  Future<CalendarEvent?> findInvitation(
+    String uid, {
+    DateTime? occurrence,
+  }) async {
+    for (final c in await _pages(Uri.parse('$_api/calendars'))) {
+      final calendarId = c['id']! as String;
+      final writable = c['canEdit'] == true;
+      final items = await _pages(
+        _calendar(calendarId, 'events').replace(
+          queryParameters: {
+            r'$filter': "iCalUId eq '${uid.replaceAll("'", "''")}'",
+            r'$select': _viewFields,
+          },
+        ),
+      );
+      for (final item in items) {
+        if (occurrence == null) {
+          return _event(calendarId, item, writable: writable);
+        }
+        final instances = await _pages(
+          Uri.parse('${_eventUrl(item['id']! as String)}/instances').replace(
+            queryParameters: {
+              'startDateTime': _rfc3339(occurrence),
+              'endDateTime': _rfc3339(
+                occurrence.add(const Duration(minutes: 1)),
+              ),
+              r'$select': _viewFields,
+            },
+          ),
+        );
+        for (final instance in instances) {
+          if (_instant(instance['start']! as Map<String, Object?>) ==
+              occurrence) {
+            return _event(calendarId, instance, writable: writable);
+          }
+        }
+      }
+    }
+    return null;
   }
 
   @override
@@ -272,6 +311,8 @@ class MicrosoftCalendarProvider implements CalendarProvider {
         'declined' => Response.declined,
         _ => null,
       },
+      canRespond: item['isCancelled'] != true,
+      cancelled: item['isCancelled'] == true,
       attendees: [
         for (final a in attendees)
           Attendee(

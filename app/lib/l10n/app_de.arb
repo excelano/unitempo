@@ -182,5 +182,6 @@
   "invitationUpdated": "Der Organisator hat diese Einladung geändert.",
   "copyUpdated": "Die Änderung des Organisators steht jetzt in Ihrem Kalender.",
   "invitationCancelled": "Der Organisator hat diese Einladung abgesagt; sie wurde verworfen.",
-  "unknownCancellation": "Der Organisator hat einen Termin abgesagt, der nicht in Ihrem Kalender steht."
+  "unknownCancellation": "Der Organisator hat einen Termin abgesagt, der nicht in Ihrem Kalender steht.",
+  "removedByCalendar": "Der Organisator hat diesen Termin abgesagt, und Ihr Kalender hat ihn bereits entfernt."
 }

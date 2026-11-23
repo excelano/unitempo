@@ -337,4 +337,120 @@ void main() {
       ),
     );
   });
+
+  group('finding an invitation sent to the account', () {
+    final requests = <http.Request>[];
+    GoogleCalendarProvider google() {
+      requests.clear();
+      final client = MockClient((request) async {
+        requests.add(request);
+        final path = request.url.path;
+        final query = request.url.queryParameters;
+        Object body;
+        if (path.endsWith('/calendarList')) {
+          body = {
+            'items': [
+              {
+                'id': _me,
+                'accessRole': 'owner',
+                'primary': true,
+                'selected': true,
+              },
+              {'id': _team, 'accessRole': 'reader', 'selected': true},
+            ],
+          };
+        } else if (path.contains(Uri.encodeComponent(_me)) &&
+            query['iCalUID'] == 'weekly@contoso.com') {
+          body = {
+            'items': query['singleEvents'] == 'true'
+                ? [
+                    for (final day in ['11', '18'])
+                      {
+                        'id': 'w1_202612${day}T160000Z',
+                        'recurringEventId': 'w1',
+                        'status': day == '18' ? 'cancelled' : 'confirmed',
+                        'summary': 'Weekly',
+                        'start': {'dateTime': '2026-12-${day}T16:00:00Z'},
+                        'end': {'dateTime': '2026-12-${day}T16:30:00Z'},
+                        'originalStartTime': {
+                          'dateTime': '2026-12-${day}T16:00:00Z',
+                        },
+                        'organizer': {'email': 'test@contoso.example'},
+                        'attendees': [
+                          {
+                            'email': _me,
+                            'self': true,
+                            'responseStatus': 'accepted',
+                          },
+                        ],
+                      },
+                  ]
+                : [
+                    {
+                      'id': 'w1',
+                      'summary': 'Weekly',
+                      'start': {'dateTime': '2026-12-11T16:00:00Z'},
+                      'end': {'dateTime': '2026-12-11T16:30:00Z'},
+                      'recurrence': ['RRULE:FREQ=WEEKLY;COUNT=3'],
+                      'organizer': {'email': 'test@contoso.example'},
+                      'attendees': [
+                        {
+                          'email': _me,
+                          'self': true,
+                          'responseStatus': 'accepted',
+                        },
+                      ],
+                    },
+                  ],
+          };
+        } else {
+          body = {'items': []};
+        }
+        return http.Response(
+          jsonEncode(body),
+          200,
+          headers: {'content-type': 'application/json'},
+        );
+      });
+      return GoogleCalendarProvider(
+        accountId: _me,
+        accessToken: () async => 'token',
+        httpClient: client,
+      );
+    }
+
+    test('the event with the UID, in the calendar that holds it', () async {
+      final found = await google().findInvitation('weekly@contoso.com');
+      expect(found?.title, 'Weekly');
+      expect(found?.providerId, '${Uri.encodeComponent(_me)}/w1');
+      expect(found?.isInvitation, isTrue);
+      expect(
+        requests
+            .where((r) => r.url.queryParameters['iCalUID'] != null)
+            .map((r) => r.url.queryParameters['iCalUID'])
+            .toSet(),
+        {'weekly@contoso.com'},
+      );
+    });
+
+    test('the occurrence a message names', () async {
+      final found = await google().findInvitation(
+        'weekly@contoso.com',
+        occurrence: DateTime.utc(2026, 12, 11, 16),
+      );
+      expect(found?.startUtc, DateTime.utc(2026, 12, 11, 16));
+      expect(found?.seriesId, '${Uri.encodeComponent(_me)}/w1');
+    });
+
+    test('none for an unknown UID or an occurrence Google removed', () async {
+      expect(await google().findInvitation('other@contoso.com'), isNull);
+      expect(
+        await google().findInvitation(
+          'weekly@contoso.com',
+          occurrence: DateTime.utc(2026, 12, 18, 16),
+        ),
+        isNull,
+      );
+    });
+  });
 }

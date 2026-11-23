@@ -55,6 +55,15 @@ abstract interface class AnswersByMail {
   Future<void> saveAnswer(String id, Response response);
 }
 
+/// A provider that receives invitations sent to its own account and
+/// applies their updates and cancellations itself, so an invitation file
+/// sent there is found rather than held (SPEC §7.5).
+abstract interface class FindsInvitations {
+  /// The event with [uid], or its [occurrence] when one is named; null when
+  /// the account holds none.
+  Future<CalendarEvent?> findInvitation(String uid, {DateTime? occurrence});
+}
+
 /// The user's copy of an invitation received by mail.
 typedef CopyRef = ({String id, int sequence});
 

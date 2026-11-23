@@ -47,17 +47,18 @@ Future<void> openInvitationFile(String contents) async {
       );
     case Received.updatedCopy ||
         Received.alreadyInCalendar ||
-        Received.cancelledCopy:
+        Received.cancelledCopy ||
+        Received.inCalendar:
       if (outcome.kind == Received.updatedCopy) say(l.copyUpdated);
-      final copy = await outcome.keeper!.copyEvent(
-        outcome.copyId!,
-        occurrence: outcome.invitation.recurrenceId,
-      );
       unawaited(
         navigator.push(
-          MaterialPageRoute(builder: (_) => EventDetailPage(event: copy)),
+          MaterialPageRoute(
+            builder: (_) => EventDetailPage(event: outcome.event!),
+          ),
         ),
       );
+    case Received.removedByCalendar:
+      say(l.removedByCalendar);
     case Received.droppedPending:
       say(l.invitationCancelled);
     case Received.nothingToCancel:
