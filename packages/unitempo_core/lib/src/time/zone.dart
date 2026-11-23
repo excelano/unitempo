@@ -102,6 +102,22 @@ List<String> zonesMatching(String query) {
 }
 
 /// Every IANA zone name, sorted.
+/// The UTC instant at which the wall clock in [zone] reads [wallClock]'s
+/// date and time; [wallClock]'s own zone is ignored.
+DateTime utcFromWallClock(DateTime wallClock, String zone) =>
+    DateTime.fromMillisecondsSinceEpoch(
+      tz.TZDateTime(
+        _location(zone),
+        wallClock.year,
+        wallClock.month,
+        wallClock.day,
+        wallClock.hour,
+        wallClock.minute,
+        wallClock.second,
+      ).millisecondsSinceEpoch,
+      isUtc: true,
+    );
+
 List<String> ianaZones() {
   _loadDatabase();
   return tz.timeZoneDatabase.locations.keys.toList()..sort();

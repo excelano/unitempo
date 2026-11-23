@@ -6,6 +6,43 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
   group('zone names', zoneNames);
+  group('wall clock to UTC', () {
+    test('a Houston morning in December is 15:00 UTC', () {
+      expect(
+        utcFromWallClock(DateTime(2026, 12, 6, 9), 'America/Chicago'),
+        DateTime.utc(2026, 12, 6, 15),
+      );
+      expect(
+        utcFromWallClock(
+          DateTime(2026, 12, 6, 9),
+          'America/Chicago',
+        ).runtimeType,
+        DateTime.utc(2026).runtimeType,
+      );
+    });
+    test('the same wall clock in July is an hour earlier in UTC', () {
+      expect(
+        utcFromWallClock(DateTime(2026, 7, 6, 9), 'America/Chicago'),
+        DateTime.utc(2026, 7, 6, 14),
+      );
+    });
+    test('Berlin and Kolkata', () {
+      expect(
+        utcFromWallClock(DateTime(2026, 3, 13, 16), 'Europe/Berlin'),
+        DateTime.utc(2026, 3, 13, 15),
+      );
+      expect(
+        utcFromWallClock(DateTime(2026, 3, 13, 20, 30), 'Asia/Kolkata'),
+        DateTime.utc(2026, 3, 13, 15),
+      );
+    });
+    test('an unknown zone is refused', () {
+      expect(
+        () => utcFromWallClock(DateTime(2026), 'Pacific Standard Time'),
+        throwsArgumentError,
+      );
+    });
+  });
   group('spec 4.5 day offset', () {
     final vectors = [
       (
