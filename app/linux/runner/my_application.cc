@@ -51,6 +51,52 @@ static void files_call_cb(FlMethodChannel* channel,
   fl_method_call_respond(method_call, response, nullptr);
 }
 
+// The desktop's colour scheme, read through the XDG settings portal: GTK 3
+// draws the window's title bar dark only when asked for its dark variant.
+static void apply_color_scheme(GVariant* value) {
+  if (value == nullptr || !g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
+    return;
+  }
+  g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
+               g_variant_get_uint32(value) == 1, nullptr);
+}
+
+static void color_scheme_changed_cb(GDBusConnection* connection,
+                                    const gchar* sender,
+                                    const gchar* path,
+                                    const gchar* interface,
+                                    const gchar* signal,
+                                    GVariant* parameters,
+                                    gpointer user_data) {
+  const gchar* name_space = nullptr;
+  const gchar* key = nullptr;
+  g_autoptr(GVariant) value = nullptr;
+  g_variant_get(parameters, "(&s&sv)", &name_space, &key, &value);
+  if (g_strcmp0(name_space, "org.freedesktop.appearance") == 0 &&
+      g_strcmp0(key, "color-scheme") == 0) {
+    apply_color_scheme(value);
+  }
+}
+
+static void follow_color_scheme() {
+  GDBusConnection* bus = g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+  if (bus == nullptr) return;
+  g_autoptr(GVariant) reply = g_dbus_connection_call_sync(
+      bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+      "org.freedesktop.portal.Settings", "ReadOne",
+      g_variant_new("(ss)", "org.freedesktop.appearance", "color-scheme"),
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 1000, nullptr, nullptr);
+  if (reply != nullptr) {
+    g_autoptr(GVariant) value = nullptr;
+    g_variant_get(reply, "(v)", &value);
+    apply_color_scheme(value);
+  }
+  g_dbus_connection_signal_subscribe(
+      bus, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Settings",
+      "SettingChanged", "/org/freedesktop/portal/desktop", nullptr,
+      G_DBUS_SIGNAL_FLAGS_NONE, color_scheme_changed_cb, nullptr, nullptr);
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
@@ -65,6 +111,7 @@ static void my_application_activate(GApplication* application) {
     return;
   }
 
+  follow_color_scheme();
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
   self->window = window;
