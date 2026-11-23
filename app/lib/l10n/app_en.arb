@@ -136,6 +136,7 @@
   },
   "newEvent": "New event",
   "next": "Next",
+  "more": "More",
   "noAccounts": "No account is connected. Until one is, Unitempo shows sample events.",
   "noConflicts": "None in your calendars",
   "nowLine": "Now {utc} UTC · {local}",

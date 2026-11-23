@@ -83,7 +83,10 @@ class _TimeGridState extends State<TimeGrid> {
                     onTap: () => widget.onDay(day),
                     child: Center(
                       child: Text(
-                        '${locale.shortWeekday(day.weekday)} ${day.day}',
+                        '${locale.shortWeekday(day.weekday)}'
+                        '${widget.days.length > 1 && context.isPhone ? '\n' : ' '}'
+                        '${day.day}',
+                        textAlign: TextAlign.center,
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: day == today
                               ? theme.colorScheme.primary

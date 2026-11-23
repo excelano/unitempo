@@ -111,6 +111,9 @@ class _HomePageState extends State<HomePage> {
     final l = context.l10n;
     final now = scope.nowUtc();
     final theme = Theme.of(context);
+    final phone = context.isPhone;
+    void openPage(Widget page) =>
+        Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 
     return Scaffold(
       appBar: AppBar(
@@ -130,29 +133,45 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: l.previous,
-            icon: const Icon(Icons.chevron_left),
-            onPressed: () => _step(-1),
-          ),
+          if (!phone)
+            IconButton(
+              tooltip: l.previous,
+              icon: const Icon(Icons.chevron_left),
+              onPressed: () => _step(-1),
+            ),
           TextButton(onPressed: () => _go(utcDay(now)), child: Text(l.today)),
-          IconButton(
-            tooltip: l.next,
-            icon: const Icon(Icons.chevron_right),
-            onPressed: () => _step(1),
-          ),
-          IconButton(
-            tooltip: l.accounts,
-            icon: const Icon(Icons.account_circle_outlined),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const AccountsPage())),
-          ),
-          IconButton(
-            tooltip: l.settings,
-            icon: const Icon(Icons.settings_outlined),
-            onPressed: () => Navigator.of(context)
-                .push(MaterialPageRoute(builder: (_) => const SettingsPage())),
-          ),
+          if (phone)
+            PopupMenuButton<Widget>(
+              tooltip: l.more,
+              onSelected: openPage,
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  value: const AccountsPage(),
+                  child: Text(l.accounts),
+                ),
+                PopupMenuItem(
+                  value: const SettingsPage(),
+                  child: Text(l.settings),
+                ),
+              ],
+            )
+          else ...[
+            IconButton(
+              tooltip: l.next,
+              icon: const Icon(Icons.chevron_right),
+              onPressed: () => _step(1),
+            ),
+            IconButton(
+              tooltip: l.accounts,
+              icon: const Icon(Icons.account_circle_outlined),
+              onPressed: () => openPage(const AccountsPage()),
+            ),
+            IconButton(
+              tooltip: l.settings,
+              icon: const Icon(Icons.settings_outlined),
+              onPressed: () => openPage(const SettingsPage()),
+            ),
+          ],
           const SizedBox(width: 8),
         ],
         bottom: PreferredSize(
@@ -200,7 +219,15 @@ class _HomePageState extends State<HomePage> {
                   style: TextStyle(color: theme.colorScheme.onErrorContainer),
                 ),
               ),
-            Expanded(child: _body(scope.store.events)),
+            Expanded(
+              child: GestureDetector(
+                onHorizontalDragEnd: (details) {
+                  final velocity = details.primaryVelocity ?? 0;
+                  if (velocity.abs() > 300) _step(velocity < 0 ? 1 : -1);
+                },
+                child: _body(scope.store.events),
+              ),
+            ),
           ],
         ),
       ),

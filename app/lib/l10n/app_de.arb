@@ -57,6 +57,7 @@
   "moreEvents": "+{count} weitere",
   "newEvent": "Neuer Termin",
   "next": "Weiter",
+  "more": "Mehr",
   "noAccounts": "Kein Konto verbunden. Bis dahin zeigt Unitempo Beispieltermine.",
   "noConflicts": "Keine in Ihren Kalendern",
   "nowLine": "Jetzt {utc} UTC · {local}",

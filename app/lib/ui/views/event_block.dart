@@ -47,13 +47,18 @@ class EventBlock extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-            child: LayoutBuilder(
-              builder: (context, size) {
-                final timed = !event.allDay && size.maxHeight >= 30;
-                final roomy = size.maxHeight >= 46;
-                return Column(
+          child: LayoutBuilder(
+            builder: (context, size) {
+              if (size.maxWidth < 32) return const SizedBox.expand();
+              final narrow = size.maxWidth < 56;
+              final timed = !event.allDay && size.maxHeight >= 36;
+              final roomy = size.maxHeight >= 52;
+              return Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: narrow ? 3 : 6,
+                  vertical: 3,
+                ),
+                child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
@@ -68,7 +73,7 @@ class EventBlock extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        if (!event.isPlain)
+                        if (!event.isPlain && !narrow)
                           ResponseBadges(event, color: text, size: 10),
                       ],
                     ),
@@ -90,9 +95,9 @@ class EventBlock extends StatelessWidget {
                         overflow: TextOverflow.clip,
                       ),
                   ],
-                );
-              },
-            ),
+                ),
+              );
+            },
           ),
         ),
       ),

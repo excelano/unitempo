@@ -94,4 +94,7 @@ extension AppContext on BuildContext {
   /// The language of what is sent to attendees.
   TimeLocale get invitationLocale =>
       AppScope.of(this).settings.invitationLocale ?? timeLocale;
+
+  /// A window narrower than 600 logical pixels, laid out for a phone.
+  bool get isPhone => MediaQuery.sizeOf(this).width < 600;
 }

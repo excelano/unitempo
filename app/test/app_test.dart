@@ -6,16 +6,22 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo/accounts/accounts.dart';
 import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/app.dart';
+import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/settings.dart';
 import 'package:unitempo/ui/editor/event_editor_page.dart';
+import 'package:unitempo/ui/views/event_block.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 final _now = DateTime.utc(2026, 3, 11, 12);
 
-Future<AppScope> _pump(WidgetTester tester, {Locale? locale}) async {
-  tester.view.physicalSize = const Size(1280, 900);
+Future<AppScope> _pump(
+  WidgetTester tester, {
+  Locale? locale,
+  Size size = const Size(1280, 900),
+}) async {
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final scope = AppScope(
@@ -58,6 +64,35 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Zum Ansagen'), findsOneWidget);
   });
+
+  for (final locale in const [Locale('en'), Locale('de')]) {
+    testWidgets('every screen fits a phone, in $locale', (tester) async {
+      final l = lookupAppLocalizations(locale);
+      await _pump(tester, locale: locale, size: const Size(411, 915));
+      Future<void> back() async {
+        Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
+        await tester.pumpAndSettle();
+      }
+
+      for (final view in [l.viewDay, l.viewMonth, l.viewAgenda, l.viewWeek]) {
+        await tester.tap(find.text(view));
+        await tester.pumpAndSettle();
+      }
+      await tester.tap(find.byType(EventBlock).first);
+      await tester.pumpAndSettle();
+      await back();
+      await tester.tap(find.text(l.newEvent));
+      await tester.pumpAndSettle();
+      await back();
+      for (final page in [l.accounts, l.settings]) {
+        await tester.tap(find.byTooltip(l.more));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(page));
+        await tester.pumpAndSettle();
+        await back();
+      }
+    });
+  }
 
   testWidgets('the editor converts a pasted time and flags the local day', (
     tester,
