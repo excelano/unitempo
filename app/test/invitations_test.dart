@@ -348,6 +348,23 @@ void main() {
       expect(outcome.event?.providerId, 'outlook/k65');
     });
 
+    test('one organized by an account of the user\'s is still held for the '
+        'invited address', () async {
+      final own = CalendarEvent(
+        providerId: 'primary/own',
+        accountId: 'me@gmail.example',
+        calendarId: 'primary',
+        title: 'Roadmap',
+        startUtc: DateTime.utc(2026, 12, 4, 15),
+        endUtc: DateTime.utc(2026, 12, 4, 15, 30),
+        userIsOrganizer: true,
+      );
+      final found = await withFinder({'k65@google.com': own});
+      final outcome = await found.receive(invitation());
+      expect(outcome.kind, Received.pending);
+      expect(found.pending, hasLength(1));
+    });
+
     test('a cancellation the account already removed says so', () async {
       final found = await withFinder({});
       final outcome = await found.receive(
