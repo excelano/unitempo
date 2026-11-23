@@ -27,6 +27,9 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- The sign-in page's link back to the app; it only brings the
+                 app to the front, so Flutter must not treat it as a route. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false"/>
             <!-- The sign-in page's link back to the app. -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW"/>

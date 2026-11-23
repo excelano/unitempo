@@ -70,12 +70,14 @@ class Accounts extends ChangeNotifier {
     AccountKind kind, {
     Future<void>? cancel,
     String? doneHtml,
+    Future<void> Function()? beforeExchange,
   }) async {
     final tokens = await signInWithLoopback(
       clients[kind]!,
       openBrowser: openBrowser,
       cancel: cancel,
       doneHtml: doneHtml,
+      beforeExchange: beforeExchange,
     );
     Future<String> token() async => tokens.accessToken;
     final email = await switch (kind) {

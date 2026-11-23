@@ -130,6 +130,37 @@ void main() {
     expect(redirect.port, isNot(0));
   });
 
+  test('the code is exchanged only after beforeExchange completes', () async {
+    final events = <String>[];
+    final ready = Completer<void>();
+    final signIn = signInWithLoopback(
+      client,
+      now: () => now,
+      beforeExchange: () {
+        events.add('waiting');
+        return ready.future;
+      },
+      openBrowser: (url) async {
+        final q = url.queryParameters;
+        final response = await HttpClient()
+            .getUrl(
+              Uri.parse(q['redirect_uri']!).replace(
+                queryParameters: {'code': 'code-1', 'state': q['state']!},
+              ),
+            )
+            .then((r) => r.close());
+        await response.drain<void>();
+        events.add('page shown');
+      },
+      httpClient: tokenEndpoint((_) => events.add('exchange')),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(events, unorderedEquals(['waiting', 'page shown']));
+    ready.complete();
+    await signIn;
+    expect(events.last, 'exchange');
+  });
+
   test('a callback with the wrong state is refused', () async {
     await expectLater(
       signInWithLoopback(

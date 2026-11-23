@@ -14,6 +14,22 @@ import '../l10n/app_localizations.dart';
 
 const _returnLink = 'com.excelano.unitempo://signed-in';
 
+/// Completes once the app is in the foreground again.
+Future<void> _untilResumed() {
+  if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+    return Future.value();
+  }
+  final resumed = Completer<void>();
+  late final AppLifecycleListener listener;
+  listener = AppLifecycleListener(
+    onResume: () {
+      listener.dispose();
+      resumed.complete();
+    },
+  );
+  return resumed.future;
+}
+
 /// The page the browser shows once sign-in returns to Unitempo. On a phone
 /// the browser stays in front, so the page links back to the app.
 String signInDonePage(AppLocalizations l, {required bool returnLink}) {
@@ -53,6 +69,7 @@ class _AccountsPageState extends State<AccountsPage> {
         kind,
         cancel: cancel.future,
         doneHtml: signInDonePage(l, returnLink: Platform.isAndroid),
+        beforeExchange: Platform.isAndroid ? _untilResumed : null,
       );
     } on Object catch (e) {
       if (e is! OAuthException || e.code != 'cancelled') {

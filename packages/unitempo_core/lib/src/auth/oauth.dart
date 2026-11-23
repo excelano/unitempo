@@ -76,7 +76,10 @@ final class OAuthException implements Exception {
 /// Signs in through the system browser with a loopback redirect to a free
 /// port, and PKCE. [openBrowser] shows the provider's
 /// page; the provider then redirects the browser back here. Completing
-/// [cancel] stops waiting for it.
+/// [cancel] stops waiting for it. [beforeExchange], when given, is awaited
+/// between the redirect and the code exchange: Android blocks a background
+/// app's network, and the app is in the background until the browser hands
+/// it back.
 Future<OAuthTokens> signInWithLoopback(
   OAuthClient client, {
   required Future<void> Function(Uri url) openBrowser,
@@ -85,6 +88,7 @@ Future<OAuthTokens> signInWithLoopback(
   Duration timeout = const Duration(minutes: 5),
   Future<void>? cancel,
   String? doneHtml,
+  Future<void> Function()? beforeExchange,
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   try {
@@ -124,6 +128,7 @@ Future<OAuthTokens> signInWithLoopback(
       throw OAuthException(error, params['error_description']);
     }
     final code = params['code'] ?? (throw const OAuthException('no_code'));
+    await beforeExchange?.call();
     return await _tokenRequest(client, httpClient, now, {
       'grant_type': 'authorization_code',
       'code': code,
