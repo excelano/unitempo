@@ -95,6 +95,13 @@ void main() {
     'secret',
   );
 
+  MailMessage reply(ReceivedInvitation held, Response response) => imipReply(
+    held.mailInvitation('me@example.org'),
+    response,
+    from: 'me@example.org',
+    now: DateTime.utc(2026, 11, 23),
+  );
+
   setUp(() async {
     sent.clear();
     icloud = CopyKeeper();
@@ -151,10 +158,10 @@ void main() {
     await invitations.answer(
       held,
       Response.accepted,
+      message: reply(held, Response.accepted),
       sender: sender,
       attendee: 'me@example.org',
       calendarId: 'work',
-      locale: TimeLocale.en,
     );
     final (message, account, password) = sent.single;
     expect(message.to, 'troop@gmail.example');
@@ -171,10 +178,10 @@ void main() {
     await invitations.answer(
       invitations.pending.single,
       Response.declined,
+      message: reply(invitations.pending.single, Response.declined),
       sender: sender,
       attendee: 'me@example.org',
       calendarId: 'work',
-      locale: TimeLocale.en,
     );
     expect(sent, hasLength(1));
     expect(icloud.log, isEmpty);
@@ -195,10 +202,10 @@ void main() {
       await invitations.answer(
         invitations.pending.single,
         Response.accepted,
+        message: reply(invitations.pending.single, Response.accepted),
         sender: sender,
         attendee: 'me@example.org',
         calendarId: 'home',
-        locale: TimeLocale.en,
       );
       final same = await invitations.receive(invitation());
       expect(same.kind, Received.alreadyInCalendar);

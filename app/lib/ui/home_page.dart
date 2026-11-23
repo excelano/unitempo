@@ -7,7 +7,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
+import '../state/invitations.dart';
 import 'accounts_page.dart';
+import 'invitation_page.dart';
+import 'open_invitation.dart';
 import 'days.dart';
 import 'editor/event_editor_page.dart';
 import 'event_detail_page.dart';
@@ -102,8 +105,15 @@ class _HomePageState extends State<HomePage> {
   Future<void> _openEditor(DateTime start) => Navigator.of(context)
       .push(MaterialPageRoute(builder: (_) => EventEditorPage(start: start)));
 
-  Future<void> _openEvent(CalendarEvent event) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => EventDetailPage(event: event)));
+  Future<void> _openEvent(CalendarEvent event) => Navigator.of(context).push(
+    MaterialPageRoute(
+      builder: (_) => event.pending
+          ? InvitationPage(
+              uid: event.providerId.substring(pendingPrefix.length),
+            )
+          : EventDetailPage(event: event),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -140,11 +150,28 @@ class _HomePageState extends State<HomePage> {
               onPressed: () => _step(-1),
             ),
           TextButton(onPressed: () => _go(utcDay(now)), child: Text(l.today)),
+          ListenableBuilder(
+            listenable: scope.invitations,
+            builder: (context, _) {
+              final count = scope.invitations.pending.length;
+              if (count == 0) return const SizedBox.shrink();
+              return IconButton(
+                tooltip: l.pendingInvitations(count),
+                icon: Badge.count(
+                  count: count,
+                  child: const Icon(Icons.mark_email_unread_outlined),
+                ),
+                onPressed: () => openPage(const PendingInvitationsPage()),
+              );
+            },
+          ),
           if (phone)
-            PopupMenuButton<Widget>(
+            PopupMenuButton<Widget?>(
               tooltip: l.more,
-              onSelected: openPage,
+              onSelected: (page) =>
+                  page == null ? pickInvitationFile() : openPage(page),
               itemBuilder: (_) => [
+                PopupMenuItem(value: null, child: Text(l.openInvitation)),
                 PopupMenuItem(
                   value: const AccountsPage(),
                   child: Text(l.accounts),
@@ -160,6 +187,11 @@ class _HomePageState extends State<HomePage> {
               tooltip: l.next,
               icon: const Icon(Icons.chevron_right),
               onPressed: () => _step(1),
+            ),
+            IconButton(
+              tooltip: l.openInvitation,
+              icon: const Icon(Icons.file_open_outlined),
+              onPressed: pickInvitationFile,
             ),
             IconButton(
               tooltip: l.accounts,

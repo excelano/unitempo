@@ -11,12 +11,18 @@ import 'package:unitempo_core/unitempo_core.dart';
 import 'accounts/accounts.dart';
 import 'l10n/app_localizations.dart';
 import 'state/calendar_store.dart';
+import 'state/invitations.dart';
 import 'state/settings.dart';
 import 'ui/home_page.dart';
 
 const appName = 'Unitempo';
 
 typedef Clock = DateTime Function();
+
+/// The app's navigator and messenger, for what arrives from outside a
+/// screen, such as an invitation file another app opens.
+final navigatorKey = GlobalKey<NavigatorState>();
+final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
 /// What every screen reads: preferences, events, the device's zone and the
 /// clock.
@@ -26,6 +32,7 @@ class AppScope extends InheritedWidget {
     required this.settings,
     required this.accounts,
     required this.store,
+    required this.invitations,
     required this.deviceZone,
     required this.clock,
     required super.child,
@@ -34,6 +41,7 @@ class AppScope extends InheritedWidget {
   final Settings settings;
   final Accounts accounts;
   final CalendarStore store;
+  final Invitations invitations;
   final String deviceZone;
   final Clock clock;
 
@@ -47,6 +55,7 @@ class AppScope extends InheritedWidget {
       settings != oldWidget.settings ||
       accounts != oldWidget.accounts ||
       store != oldWidget.store ||
+      invitations != oldWidget.invitations ||
       deviceZone != oldWidget.deviceZone;
 }
 
@@ -60,6 +69,8 @@ class UnitempoApp extends StatelessWidget {
       listenable: settings,
       builder: (context, _) => MaterialApp(
         title: appName,
+        navigatorKey: navigatorKey,
+        scaffoldMessengerKey: messengerKey,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
         locale: settings.appLocale,

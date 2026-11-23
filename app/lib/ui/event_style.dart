@@ -97,3 +97,52 @@ String localLabel(BuildContext context, DateTime instant, String zone) {
   final clock = formatLocal(local, locale: context.timeLocale);
   return [zoneCity(zone), clock, if (flag.isNotEmpty) flag].join(' ');
 }
+
+/// [child] with a dashed rounded outline when [dashed]: an invitation held
+/// in Unitempo, in no calendar yet.
+class DashedOutline extends StatelessWidget {
+  const DashedOutline({
+    super.key,
+    required this.dashed,
+    required this.color,
+    required this.child,
+  });
+
+  final bool dashed;
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => dashed
+      ? CustomPaint(foregroundPainter: _Dashes(color), child: child)
+      : child;
+}
+
+class _Dashes extends CustomPainter {
+  _Dashes(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final outline = Path()
+      ..addRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(0.75),
+          const Radius.circular(6),
+        ),
+      );
+    for (final metric in outline.computeMetrics()) {
+      for (var d = 0.0; d < metric.length; d += 8) {
+        canvas.drawPath(metric.extractPath(d, d + 4), paint);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_Dashes old) => old.color != color;
+}

@@ -75,6 +75,9 @@ typedef ReceiveOutcome = ({
   Received kind,
   ReceivedInvitation invitation,
   String? copyId,
+
+  /// The account keeping the copy, which reads it with [copyId].
+  CalendarProvider? keeper,
 });
 
 /// The invitations that reached the user by mail and are held until
@@ -100,8 +103,12 @@ class Invitations extends ChangeNotifier {
     final invitation = ReceivedInvitation.parse(file);
     final copy = await store.findCopy(invitation.uid);
     final held = _pending.where((p) => p.uid == invitation.uid).firstOrNull;
-    ReceiveOutcome outcome(Received kind) =>
-        (kind: kind, invitation: invitation, copyId: copy?.$2.id);
+    ReceiveOutcome outcome(Received kind) => (
+      kind: kind,
+      invitation: invitation,
+      copyId: copy?.$2.id,
+      keeper: copy?.$1 as CalendarProvider?,
+    );
     switch (invitation.method) {
       case InvitationMethod.request:
         if (copy case (final keeper, final ref)?) {
@@ -138,27 +145,17 @@ class Invitations extends ChangeNotifier {
     }
   }
 
-  /// Sends [response] from [sender], answering as [attendee], then for
-  /// Accept or Maybe saves the copy to [calendarId].
+  /// Sends [message], the answer, from [sender], then for Accept or Maybe
+  /// saves the copy to [calendarId] with the answer on [attendee].
   Future<void> answer(
     ReceivedInvitation invitation,
     Response response, {
+    required MailMessage message,
     required MailSender sender,
     required String attendee,
     required String calendarId,
-    required TimeLocale locale,
   }) async {
-    await store.sendMail(
-      imipReply(
-        invitation.mailInvitation(attendee),
-        response,
-        from: sender.account.address,
-        now: DateTime.now().toUtc(),
-        locale: locale,
-      ),
-      sender.account,
-      sender.password,
-    );
+    await store.sendMail(message, sender.account, sender.password);
     if (response != Response.declined) {
       await store.saveCopy(calendarId, invitation, response, attendee);
     }

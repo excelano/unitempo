@@ -11,6 +11,7 @@ import 'accounts/secret_store.dart';
 import 'app.dart';
 import 'sample/sample_provider.dart';
 import 'state/calendar_store.dart';
+import 'state/invitations.dart';
 import 'state/settings.dart';
 
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
@@ -48,11 +49,14 @@ Future<void> main() async {
       accounts.providers.isEmpty ? [sample] : accounts.providers,
     ),
   );
+  final invitations = Invitations(store: store, kept: FilePendingStore());
+  await invitations.load();
   runApp(
     AppScope(
       settings: Settings(),
       accounts: accounts,
       store: store,
+      invitations: invitations,
       deviceZone: zone,
       clock: DateTime.now,
       child: const UnitempoApp(),

@@ -372,5 +372,45 @@
       }
     }
   },
-  "removeMailAccountBody": "Unitempo forgets this account and its password. Nothing changes on the mail server."
+  "removeMailAccountBody": "Unitempo forgets this account and its password. Nothing changes on the mail server.",
+  "answerAsNewAttendee": "None of your addresses was invited, so the organizer sees {from} as a new attendee.",
+  "@answerAsNewAttendee": {
+    "placeholders": {
+      "from": {
+        "type": "String"
+      }
+    }
+  },
+  "invitation": "Invitation",
+  "calendarForEvent": "Calendar for this event",
+  "dismiss": "Dismiss",
+  "notAnInvitation": "This file is not an invitation Unitempo can open.",
+  "pendingInvitations": "Pending invitations ({count})",
+  "@pendingInvitations": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "pendingInvitationsTitle": "Pending invitations",
+  "noPendingInvitations": "No invitations are waiting for an answer.",
+  "openInvitation": "Open invitation…",
+  "pendingSeries": "Repeats. The calendar shows its first occurrence until you accept.",
+  "noCopyCalendar": "Connect iCloud to keep the invitations you accept in a calendar. Until then you can decline or dismiss them.",
+  "invitationGone": "This invitation was answered or dismissed.",
+  "organizerCancelled": "The organizer cancelled this event.",
+  "removeCopyTitle": "Remove {title}?",
+  "@removeCopyTitle": {
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "removeCopyBody": "It is removed from your calendar. The organizer is not told.",
+  "invitationUpdated": "The organizer updated this invitation.",
+  "copyUpdated": "The organizer's update is now in your calendar.",
+  "invitationCancelled": "The organizer cancelled this invitation, so it was dropped.",
+  "unknownCancellation": "The organizer cancelled an event that is not in your calendar."
 }

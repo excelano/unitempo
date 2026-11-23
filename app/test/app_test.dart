@@ -11,6 +11,8 @@ import 'package:unitempo/app.dart';
 import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 import 'package:unitempo/state/calendar_store.dart';
+import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/ui/open_invitation.dart';
 import 'package:unitempo/state/settings.dart';
 import 'package:unitempo/ui/editor/event_editor_page.dart';
 import 'package:unitempo/ui/views/event_block.dart';
@@ -24,10 +26,17 @@ Future<AppScope> _pump(
   Size size = const Size(1280, 900),
   Accounts? accounts,
   CalendarStore? store,
+  PendingStore? pending,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final calendarStore = store ?? CalendarStore([SampleProvider(now: _now)]);
+  final invitations = Invitations(
+    store: calendarStore,
+    kept: pending ?? MemoryPendingStore(),
+  );
+  await invitations.load();
   final scope = AppScope(
     settings: Settings()..appLocale = locale,
     accounts:
@@ -37,7 +46,8 @@ Future<AppScope> _pump(
           clients: const {},
           openBrowser: (_) async {},
         ),
-    store: store ?? CalendarStore([SampleProvider(now: _now)]),
+    store: calendarStore,
+    invitations: invitations,
     deviceZone: 'America/Chicago',
     clock: () => _now,
     child: const UnitempoApp(),
@@ -312,6 +322,128 @@ void main() {
       );
       expect(accounts.mailAccounts, isEmpty);
     });
+  });
+
+  group('an invitation file', () {
+    const file =
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n'
+        'BEGIN:VEVENT\r\nUID:k65@google.com\r\nSEQUENCE:0\r\n'
+        'SUMMARY:Roadmap\r\nDTSTART:20260312T150000Z\r\n'
+        'DTEND:20260312T153000Z\r\n'
+        'ORGANIZER:mailto:troop@gmail.example\r\n'
+        'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@work.example\r\n'
+        'END:VEVENT\r\nEND:VCALENDAR\r\n';
+    final work = MailSender(
+      MailAccount(
+        address: 'me@work.example',
+        server: const MailServer(
+          host: 'mail.work.example',
+          port: 465,
+          security: MailSecurity.tls,
+        ),
+      ),
+      'secret',
+    );
+
+    Future<(_Keeper, List<MailMessage>, MemoryPendingStore)> open(
+      WidgetTester tester,
+    ) async {
+      final keeper = _Keeper();
+      final sent = <MailMessage>[];
+      final kept = MemoryPendingStore();
+      await _pump(
+        tester,
+        accounts: _Senders([work]),
+        store: CalendarStore([
+          keeper,
+        ], sendMail: (message, _, _) async => sent.add(message)),
+        pending: kept,
+      );
+      await openInvitationFile(file);
+      await tester.pumpAndSettle();
+      return (keeper, sent, kept);
+    }
+
+    testWidgets('opens as a pending invitation, shown on the calendar', (
+      tester,
+    ) async {
+      final (_, _, kept) = await open(tester);
+      expect(find.text('Invitation'), findsOneWidget);
+      expect(find.text('Roadmap'), findsOneWidget);
+      expect(find.text('Organized by troop@gmail.example'), findsOneWidget);
+      expect(find.text('Calendar for this event'), findsOneWidget);
+      expect(kept.files, hasLength(1));
+      await tester.tap(find.byTooltip('Back'));
+      await tester.pumpAndSettle();
+      expect(find.text('15:00 Roadmap'), findsOneWidget);
+      await tester.tap(find.byTooltip('Pending invitations (1)'));
+      await tester.pumpAndSettle();
+      expect(find.text('Roadmap'), findsOneWidget);
+    });
+
+    testWidgets('accepted, it is answered and saved to the calendar', (
+      tester,
+    ) async {
+      final (keeper, sent, kept) = await open(tester);
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send your answer'), findsOneWidget);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single.from, 'me@work.example');
+      expect(keeper.saved, ['home k65@google.com accepted me@work.example']);
+      expect(kept.files, isEmpty);
+      expect(find.text('Invitation'), findsNothing);
+    });
+
+    testWidgets('dismissed, it is dropped without an answer', (tester) async {
+      final (keeper, sent, kept) = await open(tester);
+      await tester.tap(find.text('Dismiss'));
+      await tester.pumpAndSettle();
+      expect(sent, isEmpty);
+      expect(keeper.saved, isEmpty);
+      expect(kept.files, isEmpty);
+      expect(find.text('Invitation'), findsNothing);
+    });
+
+    testWidgets('a file that is no invitation says so', (tester) async {
+      await _pump(tester);
+      await openInvitationFile('hello');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('This file is not an invitation Unitempo can open.'),
+        findsOneWidget,
+      );
+    });
+  });
+
+  testWidgets('a cancelled copy says so and can be removed', (tester) async {
+    final cancelled = CalendarEvent(
+      providerId: 'home/k65.ics',
+      accountId: 'me@example.com',
+      calendarId: 'home',
+      title: 'Roadmap',
+      startUtc: DateTime.utc(2026, 3, 11, 15),
+      endUtc: DateTime.utc(2026, 3, 11, 16),
+      organizerEmail: 'troop@gmail.example',
+      userIsOrganizer: false,
+      userIsInvited: true,
+      userResponse: Response.accepted,
+      answerByMail: true,
+      canRespond: false,
+      cancelled: true,
+    );
+    final provider = _OneEvent(cancelled);
+    await _pump(tester, store: CalendarStore([provider]));
+    await tester.tap(find.text('Roadmap'));
+    await tester.pumpAndSettle();
+    expect(find.text('The organizer cancelled this event.'), findsOneWidget);
+    expect(find.textContaining('Apple Calendar'), findsNothing);
+    await tester.tap(find.text('Remove'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+    await tester.pumpAndSettle();
+    expect(provider.cancelled, ['home/k65.ics']);
   });
 
   testWidgets('an iCloud invitation is answered in Apple\'s apps', (
@@ -595,6 +727,38 @@ class _MailEvent extends _OneEvent implements AnswersByMail {
       saved.add(response);
 }
 
+/// An account that keeps the copies of invitations, recording each.
+class _Keeper implements CalendarProvider, KeepsInvitationCopies {
+  final saved = <String>[];
+
+  @override
+  String get accountId => 'me@icloud.example';
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    Calendar(id: 'home', accountId: accountId, name: 'Home', writable: true),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async =>
+      const [];
+
+  @override
+  Future<CopyRef?> findCopy(String uid) async => null;
+
+  @override
+  Future<void> saveCopy(
+    String calendarId,
+    ReceivedInvitation invitation,
+    Response response,
+    String attendee,
+  ) async =>
+      saved.add('$calendarId ${invitation.uid} ${response.name} $attendee');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// A provider with one event, on one calendar.
 class _OneEvent implements CalendarProvider {
   _OneEvent(this.event);
@@ -620,8 +784,13 @@ class _OneEvent implements CalendarProvider {
     DateTime toUtc,
   ) async => [event];
 
+  final cancelled = <String>[];
+
   @override
   Future<CalendarEvent> getEvent(String id) async => event;
+
+  @override
+  Future<void> cancelEvent(String id) async => cancelled.add(id);
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

@@ -51,10 +51,48 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<void> _answerByMail(Response response) async {
-    if (await showMailAnswer(context, invitation: _event, response: response) &&
+    final store = AppScope.of(context).store;
+    final event = _event;
+    if (await showMailAnswer(
+          context,
+          subject: store.mailInvitation(event).then(copySubject),
+          response: response,
+          send: (message, sender, _) => store.answerByMail(
+            event,
+            response,
+            message,
+            sender.account,
+            sender.password,
+          ),
+        ) &&
         mounted) {
       await _refresh();
     }
+  }
+
+  Future<void> _removeCopy() async {
+    final l = context.l10n;
+    final store = AppScope.of(context).store;
+    final navigator = Navigator.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l.removeCopyTitle(_event.title)),
+        content: Text(l.removeCopyBody),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l.back),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l.remove),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (await attempt(context, () => store.cancel(_event))) navigator.pop();
   }
 
   Future<void> _edit() async {
@@ -181,9 +219,22 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       }
                     : null,
               ),
-              if (!e.canRespond) ...[
+              if (!e.canRespond && !e.answerByMail) ...[
                 const SizedBox(height: 8),
                 Text(l.answerInAppleApps, style: theme.textTheme.bodySmall),
+              ],
+              if (e.cancelled) ...[
+                const SizedBox(height: 12),
+                Text(l.organizerCancelled),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: OutlinedButton.icon(
+                    onPressed: _removeCopy,
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(l.remove),
+                  ),
+                ),
               ],
             ],
             if (e.attendees.isNotEmpty) ...[

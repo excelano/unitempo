@@ -7,31 +7,60 @@ import 'package:unitempo_core/unitempo_core.dart';
 import '../accounts/accounts.dart';
 import '../app.dart';
 
-/// Shows the answer to [invitation] as it will be sent by mail, with the
-/// address to send it from, and sends it on confirmation; true once sent.
+/// What is answered: the address that was invited, when it is one of the
+/// user's, and the invitation as answered by a given attendee address.
+typedef AnswerSubject = ({
+  String? invitedAddress,
+  String organizer,
+  MailInvitation Function(String attendee) invitation,
+});
+
+/// Sends the answer [message] from [sender], answering as [attendee].
+typedef SendAnswer = Future<void> Function(
+  MailMessage message,
+  MailSender sender,
+  String attendee,
+);
+
+/// Shows the answer as it will be sent by mail, with the address to send
+/// it from, and sends it on confirmation; true once sent.
 Future<bool> showMailAnswer(
   BuildContext context, {
-  required CalendarEvent invitation,
+  required Future<AnswerSubject> subject,
   required Response response,
+  required SendAnswer send,
 }) async =>
     await showDialog<bool>(
       context: context,
-      builder: (_) => _MailAnswer(invitation: invitation, response: response),
+      builder: (_) =>
+          _MailAnswer(subject: subject, response: response, send: send),
     ) ??
     false;
 
-class _MailAnswer extends StatefulWidget {
-  const _MailAnswer({required this.invitation, required this.response});
+/// The answer to a copy in a calendar, which names its invited address.
+AnswerSubject copySubject(MailInvitation invitation) => (
+  invitedAddress: invitation.invitedAddress,
+  organizer: invitation.organizer,
+  invitation: (_) => invitation,
+);
 
-  final CalendarEvent invitation;
+class _MailAnswer extends StatefulWidget {
+  const _MailAnswer({
+    required this.subject,
+    required this.response,
+    required this.send,
+  });
+
+  final Future<AnswerSubject> subject;
   final Response response;
+  final SendAnswer send;
 
   @override
   State<_MailAnswer> createState() => _MailAnswerState();
 }
 
 class _MailAnswerState extends State<_MailAnswer> {
-  Future<(MailInvitation, List<MailSender>)>? _loading;
+  Future<(AnswerSubject, List<MailSender>)>? _loading;
   MailSender? _sender;
   var _busy = false;
   String? _error;
@@ -42,8 +71,8 @@ class _MailAnswerState extends State<_MailAnswer> {
     if (_loading != null) return;
     final scope = AppScope.of(context);
     _loading = () async {
-      final (invitation, senders) = await (
-        scope.store.mailInvitation(widget.invitation),
+      final (subject, senders) = await (
+        widget.subject,
         scope.accounts.mailSenders(),
       ).wait;
       MailSender? from(String? address) => senders
@@ -52,38 +81,39 @@ class _MailAnswerState extends State<_MailAnswer> {
           )
           .firstOrNull;
       _sender =
-          from(invitation.invitedAddress) ??
+          from(subject.invitedAddress) ??
           from(scope.accounts.defaultReplyAddress) ??
           senders.firstOrNull;
-      return (invitation, senders);
+      return (subject, senders);
     }();
   }
 
-  MailMessage _message(MailInvitation invitation, MailSender sender) =>
-      imipReply(
-        invitation,
-        widget.response,
-        from: sender.account.address,
-        now: AppScope.of(context).nowUtc(),
-        locale: context.invitationLocale,
-      );
+  /// The address the answer is given for: the invited one, or else the
+  /// sender's own.
+  String _attendee(AnswerSubject subject, MailSender sender) =>
+      subject.invitedAddress ?? sender.account.address;
 
-  Future<void> _send(MailInvitation invitation) async {
+  MailMessage _message(AnswerSubject subject, MailSender sender) => imipReply(
+    subject.invitation(_attendee(subject, sender)),
+    widget.response,
+    from: sender.account.address,
+    now: AppScope.of(context).nowUtc(),
+    locale: context.invitationLocale,
+  );
+
+  Future<void> _send(AnswerSubject subject) async {
     final sender = _sender!;
     final l = context.l10n;
-    final store = AppScope.of(context).store;
     final navigator = Navigator.of(context);
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      await store.answerByMail(
-        widget.invitation,
-        widget.response,
-        _message(invitation, sender),
-        sender.account,
-        sender.password,
+      await widget.send(
+        _message(subject, sender),
+        sender,
+        _attendee(subject, sender),
       );
       navigator.pop(true);
     } on Object catch (e) {
@@ -116,12 +146,12 @@ class _MailAnswerState extends State<_MailAnswer> {
                 heightFactor: 2,
                 child: CircularProgressIndicator(),
               ),
-              ((final invitation, final senders)?, _) => SingleChildScrollView(
+              ((final subject, final senders)?, _) => SingleChildScrollView(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(l.answerTo(invitation.organizer)),
+                    Text(l.answerTo(subject.organizer)),
                     const SizedBox(height: 16),
                     if (sender == null)
                       Text(l.noAddressToAnswerFrom)
@@ -151,16 +181,22 @@ class _MailAnswerState extends State<_MailAnswer> {
                         ),
                         child: Padding(
                           padding: const EdgeInsets.all(12),
-                          child: Text(_message(invitation, sender).text),
+                          child: Text(_message(subject, sender).text),
                         ),
                       ),
-                      if (sender.account.address.toLowerCase() !=
-                          invitation.invitedAddress.toLowerCase()) ...[
+                      if (subject.invitedAddress == null) ...[
+                        const SizedBox(height: 12),
+                        Text(
+                          l.answerAsNewAttendee(sender.account.address),
+                          style: theme.textTheme.bodySmall,
+                        ),
+                      ] else if (sender.account.address.toLowerCase() !=
+                          subject.invitedAddress!.toLowerCase()) ...[
                         const SizedBox(height: 12),
                         Text(
                           l.answerFromUninvited(
                             sender.account.address,
-                            invitation.invitedAddress,
+                            subject.invitedAddress!,
                           ),
                           style: theme.textTheme.bodySmall,
                         ),
