@@ -340,9 +340,7 @@ void main() {
       );
       final store = CalendarStore([
         Finder({'k65@google.com': own}),
-        Finder({
-          'k65@google.com': invited,
-        }, accountId: 'me@outlook.example'),
+        Finder({'k65@google.com': invited}, accountId: 'me@outlook.example'),
       ]);
       final found = Invitations(store: store, kept: MemoryPendingStore());
       await found.load();
@@ -356,6 +354,77 @@ void main() {
         toGmail(invitation(method: 'CANCEL', sequence: 1)),
       );
       expect(outcome.kind, Received.removedByCalendar);
+    });
+  });
+
+  group('from an inbox', () {
+    const first = (account: 'me@example.org', uidValidity: 7, uid: 40);
+    const second = (account: 'me@example.org', uidValidity: 7, uid: 41);
+    late List<InboxMessage> handled;
+    setUp(() {
+      handled = [];
+      invitations.onHandled = handled.addAll;
+    });
+
+    test('is held, but not kept on the device', () async {
+      final outcome = await invitations.receive(invitation(), from: first);
+      expect(outcome.kind, Received.pending);
+      expect(invitations.pending.single.uid, 'k65@google.com');
+      expect(kept.files, isEmpty);
+      expect(handled, isEmpty);
+    });
+
+    test('answering marks the message it came from', () async {
+      await invitations.receive(invitation(), from: first);
+      await invitations.answer(
+        invitations.pending.single,
+        Response.declined,
+        message: reply(invitations.pending.single, Response.declined),
+        sender: sender,
+        attendee: 'me@example.org',
+        calendarId: 'home',
+      );
+      expect(handled, [first]);
+    });
+
+    test('a cancellation drops it and marks both messages', () async {
+      await invitations.receive(invitation(), from: first);
+      final outcome = await invitations.receive(
+        invitation(method: 'CANCEL', sequence: 1),
+        from: second,
+      );
+      expect(outcome.kind, Received.droppedPending);
+      expect(invitations.pending, isEmpty);
+      expect(handled, unorderedEquals([first, second]));
+    });
+
+    test('a message about a copy is marked once applied', () async {
+      await invitations.receive(invitation());
+      await invitations.answer(
+        invitations.pending.single,
+        Response.accepted,
+        message: reply(invitations.pending.single, Response.accepted),
+        sender: sender,
+        attendee: 'me@example.org',
+        calendarId: 'home',
+      );
+      await invitations.receive(invitation(sequence: 1), from: second);
+      expect(handled, [second]);
+    });
+
+    test('one another device handled is no longer held', () async {
+      await invitations.receive(invitation(), from: first);
+      invitations.keepOnly('me@example.org', 7, const {});
+      expect(invitations.pending, isEmpty);
+      expect(handled, isEmpty);
+    });
+
+    test('one also opened from a file stays', () async {
+      await invitations.receive(invitation(), from: first);
+      await invitations.receive(invitation());
+      invitations.keepOnly('me@example.org', 7, const {});
+      expect(invitations.pending, hasLength(1));
+      expect(kept.files, hasLength(1));
     });
   });
 }

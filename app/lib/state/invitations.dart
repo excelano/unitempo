@@ -87,10 +87,16 @@ typedef ReceiveOutcome = ({
   CalendarEvent? event,
 });
 
+/// A message in a mail account's inbox that carries an invitation, update
+/// or cancellation.
+typedef InboxMessage = ({String account, int uidValidity, int uid});
+
 /// The invitations that reached the user by mail and are held until
-/// answered (SPEC §7.4), and the routing of each file a mail client hands
-/// over: to the held invitation, to its copy in a calendar, or into the
-/// held list.
+/// answered (SPEC §7.4), and the routing of each file or inbox message:
+/// to the held invitation, to its copy in a calendar, or into the held
+/// list. Those opened from a file are kept on the device; those from an
+/// inbox are read from it again, and their messages are marked through
+/// [onHandled] once nothing is left to answer.
 class Invitations extends ChangeNotifier {
   Invitations({required this.store, required this.kept});
 
@@ -98,20 +104,38 @@ class Invitations extends ChangeNotifier {
   final PendingStore kept;
   var _pending = <ReceivedInvitation>[];
 
+  /// The UIDs of held invitations opened from a file.
+  final _fromFile = <String>{};
+
+  /// The inbox messages each held invitation came from, by UID.
+  final _messages = <String, Set<InboxMessage>>{};
+
+  /// Marks messages whose invitation needs nothing more from the user.
+  void Function(List<InboxMessage> messages)? onHandled;
+
   List<ReceivedInvitation> get pending => _pending;
 
   Future<void> load() async {
     _pending = [for (final file in await kept.read()) ?_parse(file)];
+    _fromFile.addAll([for (final p in _pending) p.uid]);
     _show();
   }
 
-  /// Throws a [FormatException] when [file] is no invitation.
-  Future<ReceiveOutcome> receive(String file) async {
+  /// Routes [file], opened by the user or found in an inbox [from] that
+  /// message. Throws a [FormatException] when it is no invitation.
+  Future<ReceiveOutcome> receive(String file, {InboxMessage? from}) async {
     final invitation = ReceivedInvitation.parse(file);
     final rid = invitation.recurrenceId;
-    ReceiveOutcome outcome(Received kind, [CalendarEvent? event]) =>
-        (kind: kind, invitation: invitation, event: event);
     final cancel = invitation.method == InvitationMethod.cancel;
+    ReceiveOutcome outcome(Received kind, [CalendarEvent? event]) {
+      if (from != null &&
+          kind != Received.pending &&
+          kind != Received.updatedPending) {
+        onHandled?.call([from]);
+      }
+      return (kind: kind, invitation: invitation, event: event);
+    }
+
     if (await store.findCopy(invitation.uid) case (final keeper, final ref)?) {
       Future<CalendarEvent> copy() => keeper.copyEvent(ref.id, occurrence: rid);
       if (cancel) {
@@ -130,13 +154,11 @@ class Invitations extends ChangeNotifier {
         case final event?) {
       return outcome(Received.inCalendar, event);
     }
-    final held = _pending.where((p) => p.uid == invitation.uid).firstOrNull;
+    final held = byUid(invitation.uid);
     if (cancel) {
       if (held != null) {
-        await _hold([
-          for (final p in _pending)
-            if (p != held) p,
-        ]);
+        onHandled?.call([...?_messages[held.uid]]);
+        await _release(held);
         return outcome(Received.droppedPending);
       }
       return outcome(
@@ -145,7 +167,10 @@ class Invitations extends ChangeNotifier {
             : Received.removedByCalendar,
       );
     }
+    if (from != null) (_messages[invitation.uid] ??= {}).add(from);
+    if (from == null) _fromFile.add(invitation.uid);
     if (held != null && invitation.sequence <= held.sequence) {
+      await _hold(_pending);
       return outcome(Received.pending);
     }
     await _hold([
@@ -173,17 +198,56 @@ class Invitations extends ChangeNotifier {
     await dismiss(invitation);
   }
 
-  Future<void> dismiss(ReceivedInvitation invitation) => _hold([
-    for (final p in _pending)
-      if (p != invitation) p,
-  ]);
+  Future<void> dismiss(ReceivedInvitation invitation) async {
+    onHandled?.call([...?_messages[invitation.uid]]);
+    await _release(invitation);
+  }
+
+  /// Forgets the messages of [account]'s inbox that are no longer unhandled
+  /// there, the ones another device answered among them, and the held
+  /// invitations left with no message and no file.
+  void keepOnly(String account, int uidValidity, Set<int> unhandled) {
+    for (final messages in _messages.values) {
+      messages.removeWhere(
+        (m) =>
+            m.account == account &&
+            (m.uidValidity != uidValidity || !unhandled.contains(m.uid)),
+      );
+    }
+    final gone = [
+      for (final p in _pending)
+        if (!_fromFile.contains(p.uid) && (_messages[p.uid]?.isEmpty ?? true))
+          p,
+    ];
+    if (gone.isEmpty) return;
+    for (final p in gone) {
+      _messages.remove(p.uid);
+    }
+    _pending = [
+      for (final p in _pending)
+        if (!gone.contains(p)) p,
+    ];
+    _show();
+  }
 
   ReceivedInvitation? byUid(String uid) =>
       _pending.where((p) => p.uid == uid).firstOrNull;
 
+  Future<void> _release(ReceivedInvitation invitation) {
+    _messages.remove(invitation.uid);
+    _fromFile.remove(invitation.uid);
+    return _hold([
+      for (final p in _pending)
+        if (p != invitation) p,
+    ]);
+  }
+
   Future<void> _hold(List<ReceivedInvitation> pending) async {
     _pending = pending;
-    await kept.write([for (final p in pending) p.encode()]);
+    await kept.write([
+      for (final p in pending)
+        if (_fromFile.contains(p.uid)) p.encode(),
+    ]);
     _show();
   }
 

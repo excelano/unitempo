@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
@@ -11,6 +13,7 @@ import 'accounts/secret_store.dart';
 import 'app.dart';
 import 'sample/sample_provider.dart';
 import 'state/calendar_store.dart';
+import 'state/inbox_watcher.dart';
 import 'state/invitations.dart';
 import 'ui/open_invitation.dart';
 import 'state/settings.dart';
@@ -63,9 +66,18 @@ Future<void> main() async {
       child: const UnitempoApp(),
     ),
   );
-  WidgetsBinding.instance.addPostFrameCallback(
-    (_) => listenForInvitationFiles(),
-  );
+  final inboxes = InboxWatcher(accounts: accounts, invitations: invitations);
+  void watchAgain() {
+    inboxes.stop();
+    unawaited(inboxes.start());
+  }
+
+  accounts.addListener(watchAgain);
+  AppLifecycleListener(onResume: watchAgain);
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    listenForInvitationFiles();
+    watchAgain();
+  });
 }
 
 /// The device's IANA zone, or UTC when the platform names none the zone

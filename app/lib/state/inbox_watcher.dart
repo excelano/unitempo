@@ -1,0 +1,306 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'dart:async';
+
+import 'package:unitempo_core/unitempo_core.dart';
+
+import '../accounts/accounts.dart';
+import 'invitations.dart';
+
+/// What the watcher needs from an inbox; [ImapSession] in the app.
+abstract interface class InboxSession {
+  Future<Inbox> selectInbox();
+  Future<List<int>> searchUids(String criteria);
+  Future<Map<int, CalendarPart>> calendarParts(List<int> uids);
+  Future<String> fetchPart(int uid, CalendarPart part);
+  Future<void> addKeyword(int uid, String keyword);
+
+  /// True when the inbox changed before [limit]; throws when the server
+  /// has no IDLE.
+  Future<bool> idle(Duration limit);
+  Future<void> close();
+}
+
+/// A mail account's inbox and the login that reads it.
+typedef WatchedInbox = ({
+  String address,
+  MailServer server,
+  String username,
+  String password,
+});
+
+typedef OpenInbox = Future<InboxSession> Function(WatchedInbox inbox);
+
+/// The keyword on a message whose invitation needs nothing more from the
+/// user (SPEC §7.6).
+const answeredKeyword = r'$UnitempoAnswered';
+
+/// The inboxes to watch: each mail account on its own server, and each
+/// iCloud Mail address, but none whose address is a Google or Microsoft
+/// account, which receives its own invitations.
+List<WatchedInbox> watchedInboxes({
+  required List<ServerMailAccount> mailAccounts,
+  required List<MailSender> senders,
+  required List<String> providerAddresses,
+}) {
+  final skip = {for (final a in providerAddresses) a.toLowerCase()};
+  final inboxes = <String, WatchedInbox>{};
+  for (final m in mailAccounts) {
+    inboxes[m.address.toLowerCase()] = (
+      address: m.address,
+      server: m.incoming,
+      username: m.username,
+      password: m.password,
+    );
+  }
+  for (final s in senders) {
+    final address = s.account.address;
+    if (s.account.server != iCloudMailServer) continue;
+    inboxes.putIfAbsent(
+      address.toLowerCase(),
+      () => (
+        address: address,
+        server: iCloudMailIncoming,
+        username: s.account.username,
+        password: s.password,
+      ),
+    );
+  }
+  return [
+    for (final entry in inboxes.entries)
+      if (!skip.contains(entry.key)) entry.value,
+  ];
+}
+
+/// Reads each watched inbox for invitations, updates and cancellations
+/// (SPEC §7.6), hands them to [invitations], and marks the messages it
+/// handled. While running it waits in IDLE between passes, or polls a
+/// server without IDLE.
+class InboxWatcher {
+  InboxWatcher({
+    required this.accounts,
+    required this.invitations,
+    OpenInbox? open,
+    DateTime Function()? now,
+    this.window = const Duration(days: 30),
+  }) : _open = open ?? _openImap,
+       _now = now ?? DateTime.now {
+    invitations.onHandled = _mark;
+  }
+
+  final Accounts accounts;
+  final Invitations invitations;
+  final OpenInbox _open;
+  final DateTime Function() _now;
+
+  /// How far back an inbox is read.
+  final Duration window;
+
+  /// The inboxes being watched.
+  List<WatchedInbox> watching = const [];
+
+  /// Completes when the marks asked for so far are on the server.
+  Future<void> flushed = Future.value();
+
+  final _read = <String, (int, Set<int>)>{};
+  final _queued = <String, Set<InboxMessage>>{};
+  final _scanning = <String>{};
+  final _noIdle = <String>{};
+  var _run = 0;
+
+  /// Watches every inbox of the connected accounts until [stop], starting
+  /// over when they change.
+  Future<void> start() async {
+    final run = ++_run;
+    watching = watchedInboxes(
+      mailAccounts: accounts.mailAccounts,
+      senders: await accounts.mailSenders(),
+      providerAddresses: [
+        for (final a in accounts.accounts)
+          if (a.kind != AccountKind.icloud) a.email,
+      ],
+    );
+    for (final inbox in watching) {
+      unawaited(_watch(inbox, run));
+    }
+  }
+
+  void stop() => _run++;
+
+  Future<void> _watch(WatchedInbox inbox, int run) async {
+    while (run == _run) {
+      try {
+        final session = await _open(inbox);
+        try {
+          await _scanWith(session, inbox);
+          if (!_noIdle.contains(inbox.address)) {
+            try {
+              await session.idle(const Duration(minutes: 25));
+              continue;
+            } on MailException {
+              _noIdle.add(inbox.address);
+            }
+          }
+        } finally {
+          await session.close();
+        }
+        await Future<void>.delayed(const Duration(minutes: 3));
+      } on Object {
+        await Future<void>.delayed(const Duration(minutes: 1));
+      }
+    }
+  }
+
+  /// One pass over [inbox].
+  Future<void> scan(WatchedInbox inbox) async {
+    final session = await _open(inbox);
+    try {
+      await _scanWith(session, inbox);
+    } finally {
+      await session.close();
+    }
+  }
+
+  Future<void> _scanWith(InboxSession session, WatchedInbox inbox) async {
+    final account = inbox.address;
+    _scanning.add(account);
+    try {
+      final box = await session.selectInbox();
+      final (validity, read) = switch (_read[account]) {
+        (final v, final r) when v == box.uidValidity => (v, r),
+        _ => (box.uidValidity, <int>{}),
+      };
+      _read[account] = (validity, read);
+      final unhandled = (await session.searchUids(
+        '$_unanswered SINCE ${_imapDate(_now().toUtc().subtract(window))}',
+      )).toSet();
+      invitations.keepOnly(account, validity, unhandled);
+      final fresh = [
+        for (final uid in unhandled)
+          if (!read.contains(uid)) uid,
+      ]..sort();
+      final parts = await session.calendarParts(fresh);
+      for (final uid in fresh) {
+        read.add(uid);
+        final part = parts[uid];
+        if (part == null) continue;
+        final text = await session.fetchPart(uid, part);
+        final ReceivedInvitation invitation;
+        try {
+          invitation = ReceivedInvitation.parse(text);
+        } on FormatException {
+          continue;
+        }
+        if (!invitation.repeats && invitation.endUtc.isBefore(_now())) {
+          continue;
+        }
+        await invitations.receive(
+          text,
+          from: (account: account, uidValidity: validity, uid: uid),
+        );
+      }
+      await _markQueued(session, account, validity);
+    } finally {
+      _scanning.remove(account);
+    }
+  }
+
+  void _mark(List<InboxMessage> messages) {
+    for (final m in messages) {
+      (_queued[m.account] ??= {}).add(m);
+    }
+    for (final account in {for (final m in messages) m.account}) {
+      if (_scanning.contains(account)) continue;
+      final inbox = watching.where((i) => i.address == account).firstOrNull;
+      if (inbox == null) continue;
+      flushed = flushed.then((_) async {
+        try {
+          final session = await _open(inbox);
+          try {
+            final box = await session.selectInbox();
+            await _markQueued(session, account, box.uidValidity);
+          } finally {
+            await session.close();
+          }
+        } on Object {
+          // Left queued for the next pass.
+        }
+      });
+    }
+  }
+
+  Future<void> _markQueued(
+    InboxSession session,
+    String account,
+    int uidValidity,
+  ) async {
+    final queued = _queued[account] ?? {};
+    for (final m in [...queued]) {
+      if (m.uidValidity == uidValidity) {
+        await session.addKeyword(m.uid, answeredKeyword);
+      }
+      queued.remove(m);
+    }
+  }
+}
+
+const _unanswered = 'UNKEYWORD $answeredKeyword';
+
+/// `24-Oct-2026`, as IMAP SEARCH takes a date.
+String _imapDate(DateTime t) {
+  const months = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
+  return '${t.day}-${months[t.month - 1]}-${t.year}';
+}
+
+Future<InboxSession> _openImap(WatchedInbox inbox) async => _Imap(
+  await ImapSession.open(
+    inbox.server,
+    username: inbox.username,
+    password: inbox.password,
+  ),
+);
+
+final class _Imap implements InboxSession {
+  _Imap(this._session);
+
+  final ImapSession _session;
+
+  @override
+  Future<Inbox> selectInbox() => _session.selectInbox();
+
+  @override
+  Future<List<int>> searchUids(String criteria) =>
+      _session.searchUids(criteria);
+
+  @override
+  Future<Map<int, CalendarPart>> calendarParts(List<int> uids) =>
+      _session.calendarParts(uids);
+
+  @override
+  Future<String> fetchPart(int uid, CalendarPart part) =>
+      _session.fetchPart(uid, part);
+
+  @override
+  Future<void> addKeyword(int uid, String keyword) =>
+      _session.addKeyword(uid, keyword);
+
+  @override
+  Future<bool> idle(Duration limit) => _session.idle(limit);
+
+  @override
+  Future<void> close() => _session.close();
+}

@@ -43,6 +43,13 @@ const iCloudMailServer = MailServer(
   security: MailSecurity.startTls,
 );
 
+/// iCloud Mail's incoming server, with the same login.
+const iCloudMailIncoming = MailServer(
+  host: 'imap.mail.me.com',
+  port: 993,
+  security: MailSecurity.tls,
+);
+
 bool isICloudMailAddress(String address) => const {
   'icloud.com',
   'me.com',
