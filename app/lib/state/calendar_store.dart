@@ -15,6 +15,9 @@ class CalendarStore extends ChangeNotifier {
   Map<String, Object> _errors = const {};
   DateTime? _fromUtc, _toUtc;
 
+  /// Counts reloads, so an answer overtaken by a newer reload is dropped.
+  var _generation = 0;
+
   List<Calendar> get calendars => _calendars;
   List<Calendar> get writableCalendars => [
     for (final c in _calendars)
@@ -84,7 +87,9 @@ class CalendarStore extends ChangeNotifier {
   }
 
   Future<void> _reload() async {
+    final generation = ++_generation;
     final providers = _providers;
+    final (from, to) = (_fromUtc, _toUtc);
     final errors = <String, Object>{};
     final calendars = <Calendar>[];
     final events = <CalendarEvent>[];
@@ -93,15 +98,15 @@ class CalendarStore extends ChangeNotifier {
         () async {
           try {
             calendars.addAll(await p.listCalendars());
-            if (_fromUtc != null) {
-              events.addAll(await p.listEvents(_fromUtc!, _toUtc!));
+            if (from != null && to != null) {
+              events.addAll(await p.listEvents(from, to));
             }
           } on Object catch (e) {
             errors[p.accountId] = e;
           }
         }(),
     ]);
-    if (!identical(providers, _providers)) return;
+    if (generation != _generation) return;
     _calendars = calendars;
     _events = _sorted(events);
     _errors = errors;

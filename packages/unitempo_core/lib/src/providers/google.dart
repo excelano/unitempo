@@ -237,9 +237,9 @@ class GoogleCalendarProvider implements CalendarProvider {
   Future<List<Map<String, Object?>>> _calendarEntries() =>
       _pages('$_api/users/me/calendarList', const {});
 
-  /// [writable] tells the user's own events from those on a calendar the
-  /// user only reads, such as a subscribed feed, whose organizer Google also
-  /// marks as `self`.
+  /// [writable] tells the user's own events and invitations from those on a
+  /// calendar the user only reads, such as a subscribed feed, whose
+  /// organizer Google also marks as `self`.
   CalendarEvent _event(
     String calendarId,
     Map<String, Object?> item, {
@@ -272,7 +272,7 @@ class GoogleCalendarProvider implements CalendarProvider {
       allDay: start.containsKey('date'),
       organizerEmail: organizer['email'] as String?,
       userIsOrganizer: userIsOrganizer,
-      userIsInvited: !userIsOrganizer && self != null,
+      userIsInvited: writable && !userIsOrganizer && self != null,
       userResponse: switch (self?['responseStatus']) {
         'accepted' => Response.accepted,
         'tentative' => Response.tentative,

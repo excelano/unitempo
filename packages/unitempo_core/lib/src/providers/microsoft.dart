@@ -220,8 +220,8 @@ class MicrosoftCalendarProvider implements CalendarProvider {
   Uri _eventUrl(String eventId) =>
       Uri.parse('$_api/events/${Uri.encodeComponent(eventId)}');
 
-  /// [writable] tells the user's own events from those on a calendar the
-  /// user only reads, such as a subscribed feed.
+  /// [writable] tells the user's own events and invitations from those on a
+  /// calendar the user only reads, such as a subscribed feed.
   CalendarEvent _event(
     String calendarId,
     Map<String, Object?> item, {
@@ -263,6 +263,7 @@ class MicrosoftCalendarProvider implements CalendarProvider {
       organizerEmail: organizer == null ? null : _address(organizer),
       userIsOrganizer: userIsOrganizer,
       userIsInvited:
+          writable &&
           !userIsOrganizer &&
           (listed || (ownResponse != null && ownResponse != 'none')),
       userResponse: switch (ownResponse) {

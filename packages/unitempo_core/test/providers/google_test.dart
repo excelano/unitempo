@@ -58,6 +58,9 @@ final _feedEvents = [
         'start': {'dateTime': '2026-03-13T23:30:00Z'},
         'end': {'dateTime': '2026-03-14T01:30:00Z'},
         'organizer': {'email': _feed, 'self': true},
+        'attendees': [
+          {'email': _me, 'self': true, 'responseStatus': 'needsAction'},
+        ],
       },
     ],
   },

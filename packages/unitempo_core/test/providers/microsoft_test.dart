@@ -215,6 +215,7 @@ void main() {
               'end': _time('2026-03-14T01:30:00'),
               'isOrganizer': true,
               'organizer': _person(_me),
+              'responseStatus': {'response': 'notResponded'},
             },
             {
               'id': 'boss1',
@@ -248,6 +249,7 @@ void main() {
 
       expect(feed.userIsOrganizer, isFalse);
       expect(feed.isPlain, isFalse);
+      expect(feed.isInvitation, isFalse);
 
       expect(plain.providerId, '$_mainId/plain1');
       expect(plain.startUtc, DateTime.utc(2026, 3, 13));
