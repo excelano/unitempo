@@ -276,11 +276,15 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
     final start = item['start']! as Map<String, Object?>;
     final end = item['end']! as Map<String, Object?>;
     final organizer = item['organizer'] as Map<String, Object?>? ?? const {};
+    final organizerEmail = (organizer['email'] as String?)?.toLowerCase();
     final attendees = [
       for (final a
           in (item['attendees'] as List? ?? const [])
               .cast<Map<String, Object?>>())
-        if (a['resource'] != true) a,
+        if (a['resource'] != true &&
+            a['organizer'] != true &&
+            (a['email'] as String?)?.toLowerCase() != organizerEmail)
+          a,
     ];
     final self = attendees.where((a) => a['self'] == true).firstOrNull;
     final userIsOrganizer = writable && organizer['self'] == true;

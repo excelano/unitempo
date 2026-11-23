@@ -257,10 +257,7 @@ void main() {
       expect(roadmap.location, 'Online');
       expect(
         [for (final a in roadmap.attendees) (a.email, a.status)],
-        [
-          ('aroha@example.co.nz', AttendeeStatus.accepted),
-          (_me, AttendeeStatus.needsAction),
-        ],
+        [(_me, AttendeeStatus.needsAction)],
       );
     });
 
