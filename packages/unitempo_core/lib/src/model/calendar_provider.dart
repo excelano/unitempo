@@ -1,6 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import '../ical/invitation.dart';
 import '../mail/imip.dart';
 import '../time/recurrence.dart';
 import 'calendar.dart';
@@ -52,6 +53,32 @@ abstract interface class AnswersByMail {
 
   /// Records [response] on the user's copy without telling anyone.
   Future<void> saveAnswer(String id, Response response);
+}
+
+/// The user's copy of an invitation received by mail.
+typedef CopyRef = ({String id, int sequence});
+
+/// A provider that keeps the user's copies of invitations received by
+/// mail, as the organizer's event with the user's answer on it. Nothing it
+/// does sends anything to anyone.
+abstract interface class KeepsInvitationCopies {
+  /// The copy of the event with [uid] in any of the user's calendars.
+  Future<CopyRef?> findCopy(String uid);
+
+  /// Writes [invitation] to [calendarId] with [response] on [attendee].
+  Future<void> saveCopy(
+    String calendarId,
+    ReceivedInvitation invitation,
+    Response response,
+    String attendee,
+  );
+
+  /// Applies the organizer's [update], keeping the user's answer unless the
+  /// time changed.
+  Future<void> updateCopy(String id, ReceivedInvitation update);
+
+  /// Marks the copy, or the occurrence [cancellation] names, as cancelled.
+  Future<void> cancelCopy(String id, ReceivedInvitation cancellation);
 }
 
 /// A provider refused or failed a request.

@@ -114,6 +114,17 @@ String icalUtc(DateTime instant) {
       'T${two(t.hour)}${two(t.minute)}${two(t.second)}Z';
 }
 
+/// The address of an ORGANIZER or ATTENDEE, lower case: its EMAIL
+/// parameter, or its value without `mailto:`.
+String icalAddress(IcalProperty property) {
+  final value = property.value.trim();
+  return (property.params['EMAIL'] ??
+          (value.toLowerCase().startsWith('mailto:')
+              ? value.substring(7)
+              : value))
+      .toLowerCase();
+}
+
 bool isIcalDate(IcalProperty property) =>
     property.params['VALUE'] == 'DATE' || property.value.length == 8;
 

@@ -212,6 +212,20 @@ final _homeEvents = _multistatus(
         ]),
       ) +
       _dataResponse(
+        '${_home}called-off.ics',
+        _ics([
+          'BEGIN:VEVENT',
+          'UID:called-off@google.com',
+          'SUMMARY:Called off',
+          'STATUS:CANCELLED',
+          'DTSTART:20261208T150000Z',
+          'DTEND:20261208T160000Z',
+          'ORGANIZER;SCHEDULE-AGENT=NONE:mailto:troop@gmail.example',
+          'ATTENDEE;PARTSTAT=ACCEPTED;SCHEDULE-AGENT=NONE:mailto:$_me',
+          'END:VEVENT',
+        ]),
+      ) +
+      _dataResponse(
         '${_home}gone.ics',
         _ics([
           'BEGIN:VEVENT',
@@ -296,8 +310,10 @@ void main() {
       });
       CalendarEvent byTitle(String t) => events.firstWhere((e) => e.title == t);
 
-      test('cancelled events are left out', () {
+      test('cancelled events are left out, but not cancelled copies', () {
         expect(events.map((e) => e.title), isNot(contains('Gone')));
+        expect(byTitle('Called off').cancelled, isTrue);
+        expect(byTitle('Roadmap').cancelled, isFalse);
         expect(events.where((e) => e.title == 'Sync'), hasLength(2));
       });
 
@@ -354,6 +370,7 @@ void main() {
         expect(events.where((e) => e.answerByMail).map((e) => e.title), {
           'Roadmap',
           'Offsite',
+          'Called off',
         });
       });
 
@@ -800,6 +817,171 @@ void main() {
         expect(occurrence.providerId, '$_homeId/weekly.ics@20261213T150000Z');
       },
     );
+
+    group('copies of invitations received by mail', () {
+      String file(String method, List<String> lines) => [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'PRODID:-//Microsoft Corporation//Outlook 16.0 MIMEDIR//EN',
+        'METHOD:$method',
+        'BEGIN:VTIMEZONE',
+        'TZID:Central Standard Time',
+        'BEGIN:STANDARD',
+        'DTSTART:16010101T020000',
+        'TZOFFSETFROM:-0500',
+        'TZOFFSETTO:-0600',
+        'END:STANDARD',
+        'END:VTIMEZONE',
+        'BEGIN:VEVENT',
+        ...lines,
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n');
+      List<String> event({int sequence = 0, String start = '090000'}) => [
+        'UID:040000008200E00074C5B7101A82E008',
+        'SEQUENCE:$sequence',
+        'SUMMARY:Review',
+        'DTSTART;TZID=Central Standard Time:20261210T$start',
+        'DTEND;TZID=Central Standard Time:20261210T${(int.parse(start.substring(0, 2)) + 1).toString().padLeft(2, '0')}0000',
+        'ORGANIZER;CN=Test:mailto:test@contoso.example',
+        'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:me@work.example',
+      ];
+      final href =
+          '$_home${Uri.encodeComponent('040000008200E00074C5B7101A82E008')}.ics';
+      final copyId =
+          '$_homeId/${Uri.encodeComponent('040000008200E00074C5B7101A82E008.ics')}';
+      late FakeDav dav;
+      String? stored;
+      setUp(() {
+        stored = null;
+        dav = FakeDav(
+          withHome({
+            'GET $href': (_) => stored == null
+                ? (404, '', const {})
+                : (200, stored!, const {'etag': '"c1"'}),
+            'PUT $href': (r) {
+              stored = r.body;
+              return (201, '', const {});
+            },
+          }),
+        );
+      });
+      IcalComponent copy() => IcalComponent.parse(
+        stored!,
+      ).components.firstWhere((c) => c.name == 'VEVENT');
+
+      test(
+        'an accepted invitation is saved as Apple\'s apps save it',
+        () async {
+          final icloud = dav.provider();
+          expect(
+            await icloud.findCopy('040000008200E00074C5B7101A82E008'),
+            isNull,
+          );
+          await icloud.saveCopy(
+            _home,
+            ReceivedInvitation.parse(file('REQUEST', event())),
+            Response.accepted,
+            'me@work.example',
+          );
+          expect(dav.last('PUT').headers['if-none-match'], '*');
+          final saved = IcalComponent.parse(stored!);
+          expect(saved.property('METHOD'), isNull);
+          expect(saved.components.first.name, 'VTIMEZONE');
+          final organizer = copy().property('ORGANIZER')!;
+          expect(organizer.params['SCHEDULE-AGENT'], 'NONE');
+          final me = copy().property('ATTENDEE')!;
+          expect(me.params['PARTSTAT'], 'ACCEPTED');
+          expect(me.params['SCHEDULE-AGENT'], 'NONE');
+          expect(me.params.containsKey('RSVP'), isFalse);
+          final found = await icloud.findCopy(
+            '040000008200E00074C5B7101A82E008',
+          );
+          expect(found?.id, copyId);
+          expect(found?.sequence, 0);
+          final read = await icloud.getEvent(copyId);
+          expect(read.answerByMail, isTrue);
+          expect(read.userResponse, Response.accepted);
+          expect(read.startUtc, DateTime.utc(2026, 12, 10, 15));
+        },
+      );
+
+      test('an answer from an address not invited is added as its own '
+          'attendee', () async {
+        await dav.provider().saveCopy(
+          _home,
+          ReceivedInvitation.parse(file('REQUEST', event())),
+          Response.tentative,
+          'me@other.example',
+        );
+        final attendees = copy().all('ATTENDEE').toList();
+        expect(attendees, hasLength(2));
+        expect(attendees.last.value, 'mailto:me@other.example');
+        expect(attendees.last.params['PARTSTAT'], 'TENTATIVE');
+        expect(attendees.last.params['SCHEDULE-AGENT'], 'NONE');
+      });
+
+      test('an update keeps the answer when the time stays', () async {
+        final icloud = dav.provider();
+        await icloud.saveCopy(
+          _home,
+          ReceivedInvitation.parse(file('REQUEST', event())),
+          Response.accepted,
+          'me@work.example',
+        );
+        await icloud.updateCopy(
+          copyId,
+          ReceivedInvitation.parse(
+            file('REQUEST', [...event(sequence: 1), 'LOCATION:Room 9']),
+          ),
+        );
+        expect(dav.last('PUT').headers['if-match'], '"c1"');
+        expect(copy().text('LOCATION'), 'Room 9');
+        expect(copy().text('SEQUENCE'), '1');
+        expect(copy().property('ATTENDEE')!.params['PARTSTAT'], 'ACCEPTED');
+        expect(copy().property('ATTENDEE')!.params['SCHEDULE-AGENT'], 'NONE');
+        expect(copy().property('ORGANIZER')!.params['SCHEDULE-AGENT'], 'NONE');
+      });
+
+      test('an update that moves the time asks for an answer again', () async {
+        final icloud = dav.provider();
+        await icloud.saveCopy(
+          _home,
+          ReceivedInvitation.parse(file('REQUEST', event())),
+          Response.accepted,
+          'me@work.example',
+        );
+        await icloud.updateCopy(
+          copyId,
+          ReceivedInvitation.parse(
+            file('REQUEST', event(sequence: 1, start: '100000')),
+          ),
+        );
+        expect(copy().property('ATTENDEE')!.params['PARTSTAT'], 'NEEDS-ACTION');
+        final moved = await icloud.getEvent(copyId);
+        expect(moved.startUtc, DateTime.utc(2026, 12, 10, 16));
+        expect(moved.awaitingAnswer, isTrue);
+      });
+
+      test('a cancellation marks the copy, which is still shown', () async {
+        final icloud = dav.provider();
+        await icloud.saveCopy(
+          _home,
+          ReceivedInvitation.parse(file('REQUEST', event())),
+          Response.accepted,
+          'me@work.example',
+        );
+        await icloud.cancelCopy(
+          copyId,
+          ReceivedInvitation.parse(
+            file('CANCEL', [...event(sequence: 1), 'STATUS:CANCELLED']),
+          ),
+        );
+        expect(copy().text('STATUS'), 'CANCELLED');
+        expect((await icloud.getEvent(copyId)).cancelled, isTrue);
+      });
+    });
 
     test('answering through iCloud is left to Apple\'s apps', () async {
       final dav = FakeDav(withHome({}));

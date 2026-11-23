@@ -29,6 +29,7 @@ final class CalendarEvent {
     this.userResponse,
     this.canRespond = true,
     this.answerByMail = false,
+    this.cancelled = false,
     this.answersByMailMayBeMissing = false,
     List<Attendee> attendees = const [],
     this.location,
@@ -69,6 +70,10 @@ final class CalendarEvent {
   /// rather than through the provider.
   final bool answerByMail;
 
+  /// True on the user's copy of an invitation the organizer cancelled; it
+  /// stays until the user removes it.
+  final bool cancelled;
+
   /// True on the user's meeting when some attendees' answers go by mail to
   /// the organizer's address and never reach the provider, so their status
   /// can stay unanswered here.
@@ -104,6 +109,7 @@ final class CalendarEvent {
     userResponse: userResponse ?? this.userResponse,
     canRespond: canRespond,
     answerByMail: answerByMail,
+    cancelled: cancelled,
     answersByMailMayBeMissing: answersByMailMayBeMissing,
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,

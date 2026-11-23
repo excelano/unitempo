@@ -1,0 +1,119 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:test/test.dart';
+import 'package:unitempo_core/unitempo_core.dart';
+
+String _file(
+  String method,
+  List<String> event, {
+  List<String> extra = const [],
+}) => [
+  'BEGIN:VCALENDAR',
+  'VERSION:2.0',
+  'PRODID:-//Google Inc//Google Calendar 70.9054//EN',
+  'METHOD:$method',
+  'BEGIN:VTIMEZONE',
+  'TZID:America/Chicago',
+  'BEGIN:STANDARD',
+  'DTSTART:19701101T020000',
+  'TZOFFSETFROM:-0500',
+  'TZOFFSETTO:-0600',
+  'END:STANDARD',
+  'END:VTIMEZONE',
+  'BEGIN:VEVENT',
+  ...event,
+  'END:VEVENT',
+  ...extra,
+  'END:VCALENDAR',
+  '',
+].join('\r\n');
+
+const _event = [
+  'UID:k65@google.com',
+  'SEQUENCE:2',
+  'SUMMARY:Roadmap',
+  'DTSTART;TZID=America/Chicago:20261204T090000',
+  'DTEND;TZID=America/Chicago:20261204T093000',
+  'ORGANIZER;CN=Troop:mailto:troop@gmail.example',
+  'ATTENDEE;CN=Me;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:Me@Example.org',
+  'ATTENDEE;PARTSTAT=ACCEPTED:mailto:maria@example.com',
+  'LOCATION:Room 4',
+];
+
+void main() {
+  test('an invitation file is read in UTC, with its people', () {
+    final invitation = ReceivedInvitation.parse(_file('REQUEST', _event));
+    expect(invitation.method, InvitationMethod.request);
+    expect(invitation.uid, 'k65@google.com');
+    expect(invitation.sequence, 2);
+    expect(invitation.title, 'Roadmap');
+    expect(invitation.startUtc, DateTime.utc(2026, 12, 4, 15));
+    expect(invitation.endUtc, DateTime.utc(2026, 12, 4, 15, 30));
+    expect(invitation.organizer, 'troop@gmail.example');
+    expect(invitation.location, 'Room 4');
+    expect(invitation.repeats, isFalse);
+    expect(invitation.recurrenceId, isNull);
+    expect(
+      [for (final a in invitation.attendees) (a.email, a.status)],
+      [
+        ('me@example.org', AttendeeStatus.needsAction),
+        ('maria@example.com', AttendeeStatus.accepted),
+      ],
+    );
+  });
+
+  test('the invited address is the first attendee that is the user\'s', () {
+    final invitation = ReceivedInvitation.parse(_file('REQUEST', _event));
+    expect(
+      invitation.invitedAddress(['other@example.org', 'ME@example.org']),
+      'me@example.org',
+    );
+    expect(invitation.invitedAddress(['other@example.org']), isNull);
+    final mail = invitation.mailInvitation('me@example.org');
+    expect(mail.uid, 'k65@google.com');
+    expect(mail.sequence, 2);
+    expect(mail.organizer, 'troop@gmail.example');
+    expect(mail.startUtc, DateTime.utc(2026, 12, 4, 15));
+    expect(mail.invitedAddress, 'me@example.org');
+  });
+
+  test('a series is marked as repeating; a cancellation is read', () {
+    final series = ReceivedInvitation.parse(
+      _file('REQUEST', [..._event, 'RRULE:FREQ=WEEKLY;COUNT=4']),
+    );
+    expect(series.repeats, isTrue);
+    final cancel = ReceivedInvitation.parse(
+      _file('CANCEL', [..._event, 'STATUS:CANCELLED']),
+    );
+    expect(cancel.method, InvitationMethod.cancel);
+  });
+
+  test('an update to one occurrence names it', () {
+    final one = ReceivedInvitation.parse(
+      _file('REQUEST', [..._event, 'RECURRENCE-ID:20261211T150000Z']),
+    );
+    expect(one.recurrenceId, DateTime.utc(2026, 12, 11, 15));
+    expect(one.mailInvitation('me@example.org').recurrenceId, isNotNull);
+  });
+
+  test('a file that is no invitation is refused', () {
+    expect(
+      () => ReceivedInvitation.parse(_file('PUBLISH', _event)),
+      throwsFormatException,
+    );
+    expect(
+      () => ReceivedInvitation.parse('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'),
+      throwsFormatException,
+    );
+    expect(() => ReceivedInvitation.parse('hello'), throwsFormatException);
+  });
+
+  test('it encodes to what it read', () {
+    final source = _file('REQUEST', _event);
+    expect(
+      ReceivedInvitation.parse(source).encode(),
+      IcalComponent.parse(source).encode(),
+    );
+  });
+}

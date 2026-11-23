@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'package:xml/xml.dart';
 
 import '../ical/ical.dart';
+import '../ical/invitation.dart';
 import '../mail/imip.dart';
 import '../model/calendar.dart';
 import '../model/calendar_event.dart';
@@ -32,7 +33,8 @@ const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
 ///
 /// Event ids are `<calendar path, URI-encoded>/<resource name, URI-encoded>`,
 /// and an occurrence of a series adds `@<its RECURRENCE-ID in UTC>`.
-class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
+class ICloudCalendarProvider
+    implements CalendarProvider, AnswersByMail, KeepsInvitationCopies {
   ICloudCalendarProvider({
     required this.accountId,
     required String password,
@@ -218,11 +220,11 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
     return MailInvitation(
       uid: vevent.text('UID')!,
       sequence: int.tryParse(vevent.property('SEQUENCE')?.value ?? '') ?? 0,
-      organizer: _address(organizer),
+      organizer: icalAddress(organizer),
       title: vevent.text('SUMMARY') ?? '',
       startUtc: rid ?? _times(vevent, ics).$1,
       recurrenceId: rid,
-      invitedAddress: _address(own),
+      invitedAddress: icalAddress(own),
     );
   }
 
@@ -277,6 +279,143 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
       ..set('DTEND', icalUtc(rid.add(end.difference(start))));
     ics.components.add(override);
     return override;
+  }
+
+  @override
+  Future<CopyRef?> findCopy(String uid) async {
+    final account = await _discover();
+    for (final calendar in await _calendars()) {
+      if (!calendar.writable) continue;
+      final ref = _Ref(calendar.path, '$uid.ics');
+      try {
+        final (data, _) = await _get(account, ref);
+        return (
+          id: ref.id,
+          sequence: _sequence(_master(IcalComponent.parse(data))),
+        );
+      } on ProviderException catch (e) {
+        if (e.statusCode != 404) rethrow;
+      }
+    }
+    return null;
+  }
+
+  @override
+  Future<void> saveCopy(
+    String calendarId,
+    ReceivedInvitation invitation,
+    Response response,
+    String attendee,
+  ) async {
+    final account = await _discover();
+    final copy = IcalComponent('VCALENDAR')
+      ..set('VERSION', '2.0')
+      ..set('PRODID', '-//Excelano//Unitempo//EN')
+      ..set('CALSCALE', 'GREGORIAN');
+    for (final c in invitation.calendar.components) {
+      if (c.name == 'VTIMEZONE' || c.name == 'VEVENT') {
+        copy.components.add(IcalComponent.parse(c.encode()));
+      }
+    }
+    for (final vevent in copy.components.where((c) => c.name == 'VEVENT')) {
+      _keepToSelf(vevent, attendee, response);
+    }
+    final ref = _Ref(calendarId, '${invitation.uid}.ics');
+    await _send(
+      'PUT',
+      account.home.resolve(ref.path),
+      body: copy.encode(),
+      contentType: 'text/calendar; charset=utf-8',
+      headers: {'if-none-match': '*'},
+    );
+  }
+
+  @override
+  Future<void> updateCopy(String id, ReceivedInvitation update) async {
+    final ref = _Ref.parse(id);
+    final account = await _discover();
+    final (data, etag) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final old = _master(ics);
+    final own = _ownAttendee(account, old);
+    final attendee = own == null ? accountId : icalAddress(own);
+    final rid = update.recurrenceId;
+    final replaced =
+        (rid == null ? old : _override(ics, rid)) ??
+        _newOverride(ics, old, rid!);
+    final fresh = IcalComponent.parse(update.event.encode());
+    final kept = _ownAttendee(account, replaced)?.params['PARTSTAT'];
+    final sameTime =
+        _sameTimes(replaced, ics, fresh, update.calendar) &&
+        replaced.text('RRULE') == fresh.text('RRULE');
+    _keepToSelf(fresh, attendee, sameTime ? _response(kept) : null);
+    fresh.components
+      ..clear()
+      ..addAll(replaced.components);
+    ics.components[ics.components.indexOf(replaced)] = fresh;
+    for (final zone in update.calendar.components.where(
+      (c) => c.name == 'VTIMEZONE',
+    )) {
+      final tzid = zone.text('TZID');
+      if (!ics.components.any(
+        (c) => c.name == 'VTIMEZONE' && c.text('TZID') == tzid,
+      )) {
+        ics.components.insert(0, IcalComponent.parse(zone.encode()));
+      }
+    }
+    await _put(account, ref, ics, etag);
+  }
+
+  @override
+  Future<void> cancelCopy(String id, ReceivedInvitation cancellation) async {
+    final ref = _Ref.parse(id);
+    final account = await _discover();
+    final (data, etag) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final rid = cancellation.recurrenceId;
+    final cancelled = rid == null
+        ? ics.components.where((c) => c.name == 'VEVENT').toList()
+        : [_override(ics, rid) ?? _newOverride(ics, _master(ics), rid)];
+    for (final vevent in cancelled) {
+      vevent
+        ..set('STATUS', 'CANCELLED')
+        ..set('SEQUENCE', '${cancellation.sequence}');
+    }
+    await _put(account, ref, ics, etag);
+  }
+
+  /// Marks the organizer and [attendee] so iCloud schedules nothing, and
+  /// sets [response] on [attendee], adding it when it is not invited; a
+  /// null [response] asks for an answer again.
+  void _keepToSelf(IcalComponent vevent, String attendee, Response? response) {
+    if (vevent.property('ORGANIZER') case final organizer?) {
+      vevent.properties[vevent.properties.indexOf(organizer)] = IcalProperty(
+        'ORGANIZER',
+        {...organizer.params, 'SCHEDULE-AGENT': 'NONE'},
+        organizer.value,
+      );
+    }
+    final partstat = switch (response) {
+      Response.accepted => 'ACCEPTED',
+      Response.tentative => 'TENTATIVE',
+      Response.declined => 'DECLINED',
+      null => 'NEEDS-ACTION',
+    };
+    final own = vevent
+        .all('ATTENDEE')
+        .where((a) => icalAddress(a) == attendee.toLowerCase())
+        .firstOrNull;
+    final mine = IcalProperty(
+      'ATTENDEE',
+      {...?own?.params, 'PARTSTAT': partstat, 'SCHEDULE-AGENT': 'NONE'}
+        ..remove('RSVP'),
+      own?.value ?? 'mailto:$attendee',
+    );
+    if (own == null) {
+      vevent.properties.add(mine);
+    } else {
+      vevent.properties[vevent.properties.indexOf(own)] = mine;
+    }
   }
 
   @override
@@ -371,7 +510,7 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
     for (final email in wanted) {
       vevent.properties.add(
         existing
-                .where((a) => !account.isUser(a) && _address(a) == email)
+                .where((a) => !account.isUser(a) && icalAddress(a) == email)
                 .firstOrNull ??
             IcalProperty('ATTENDEE', const {
               'CUTYPE': 'INDIVIDUAL',
@@ -400,8 +539,7 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
     final ics = IcalComponent.parse(data);
     return [
       for (final vevent in ics.components)
-        if (vevent.name == 'VEVENT' &&
-            vevent.property('STATUS')?.value.toUpperCase() != 'CANCELLED')
+        if (vevent.name == 'VEVENT')
           _event(
             account,
             calendar,
@@ -413,7 +551,7 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
               null => null,
             },
           ),
-    ];
+    ].where((e) => !e.cancelled || e.answerByMail).toList();
   }
 
   CalendarEvent _event(
@@ -430,11 +568,11 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
     final organizer = vevent.property('ORGANIZER');
     final userIsOrganizer =
         calendar.writable && (organizer == null || account.isUser(organizer));
-    final organizerAddress = organizer == null ? null : _address(organizer);
+    final organizerAddress = organizer == null ? null : icalAddress(organizer);
     final attendees = [
       for (final a in vevent.all('ATTENDEE'))
         if (!const {'ROOM', 'RESOURCE'}.contains(a.params['CUTYPE']) &&
-            _address(a) != organizerAddress &&
+            icalAddress(a) != organizerAddress &&
             !(userIsOrganizer && account.isUser(a)))
           a,
     ];
@@ -462,15 +600,16 @@ class ICloudCalendarProvider implements CalendarProvider, AnswersByMail {
         'DECLINED' => Response.declined,
         _ => null,
       },
-      canRespond: answerByMail,
+      canRespond: answerByMail && !_isCancelled(vevent),
       answerByMail: answerByMail,
+      cancelled: _isCancelled(vevent),
       answersByMailMayBeMissing: userIsOrganizer && attendees.isNotEmpty,
       attendees: [
         for (final a in attendees)
           Attendee(
-            email: _address(a),
+            email: icalAddress(a),
             name: switch (a.params['CN']) {
-              final String cn when cn.toLowerCase() != _address(a) => cn,
+              final String cn when cn.toLowerCase() != icalAddress(a) => cn,
               _ => null,
             },
             status: switch (a.params['PARTSTAT']?.toUpperCase()) {
@@ -750,8 +889,25 @@ String _normal(String value) {
       .toLowerCase();
 }
 
-String _address(IcalProperty p) =>
-    (p.params['EMAIL'] ?? _normal(p.value)).toLowerCase();
+bool _isCancelled(IcalComponent vevent) =>
+    vevent.text('STATUS')?.toUpperCase() == 'CANCELLED';
+
+int _sequence(IcalComponent vevent) =>
+    int.tryParse(vevent.text('SEQUENCE') ?? '') ?? 0;
+
+Response? _response(String? partstat) => switch (partstat?.toUpperCase()) {
+  'ACCEPTED' => Response.accepted,
+  'TENTATIVE' => Response.tentative,
+  'DECLINED' => Response.declined,
+  _ => null,
+};
+
+bool _sameTimes(
+  IcalComponent a,
+  IcalComponent aCalendar,
+  IcalComponent b,
+  IcalComponent bCalendar,
+) => _times(a, aCalendar) == _times(b, bCalendar);
 
 /// The user's attendee on an invitation: one with the user's address, or
 /// else the one Apple's apps marked as the invited one, which may be an

@@ -1,0 +1,111 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import '../mail/imip.dart';
+import '../model/calendar_event.dart';
+import 'ical.dart';
+
+enum InvitationMethod { request, cancel }
+
+/// An invitation, update or cancellation as a mail client hands it over:
+/// an iCalendar file with METHOD REQUEST or CANCEL (RFC 5546).
+final class ReceivedInvitation {
+  ReceivedInvitation._(this.method, this.calendar, this.event);
+
+  /// Throws a [FormatException] for anything but an invitation, update or
+  /// cancellation of an event.
+  factory ReceivedInvitation.parse(String source) {
+    final calendar = IcalComponent.parse(source);
+    final method = switch (calendar.text('METHOD')?.toUpperCase()) {
+      'REQUEST' => InvitationMethod.request,
+      'CANCEL' => InvitationMethod.cancel,
+      _ => throw const FormatException('not an invitation or cancellation'),
+    };
+    final events = calendar.components.where((c) => c.name == 'VEVENT');
+    if (events.isEmpty || events.any((e) => e.text('UID') == null)) {
+      throw const FormatException('no event in the invitation');
+    }
+    final event =
+        events.where((e) => e.property('RECURRENCE-ID') == null).firstOrNull ??
+        events.first;
+    if (event.property('DTSTART') == null) {
+      throw const FormatException('the event has no start');
+    }
+    return ReceivedInvitation._(method, calendar, event);
+  }
+
+  final InvitationMethod method;
+
+  /// The whole file, time zones included.
+  final IcalComponent calendar;
+
+  /// The series, or the one event or occurrence the file is about.
+  final IcalComponent event;
+
+  String get uid => event.text('UID')!;
+  int get sequence => int.tryParse(event.text('SEQUENCE') ?? '') ?? 0;
+  String get title => event.text('SUMMARY') ?? '';
+  String? get location => event.text('LOCATION');
+  String? get description => event.text('DESCRIPTION');
+  bool get repeats => event.property('RRULE') != null;
+  bool get allDay => isIcalDate(event.property('DTSTART')!);
+
+  DateTime get startUtc => icalInstant(event.property('DTSTART')!, calendar);
+
+  DateTime get endUtc {
+    if (event.property('DTEND') case final end?) {
+      return icalInstant(end, calendar);
+    }
+    return startUtc.add(
+      allDay ? const Duration(days: 1) : const Duration(hours: 1),
+    );
+  }
+
+  /// Set when the file is about one occurrence of a series.
+  DateTime? get recurrenceId => switch (event.property('RECURRENCE-ID')) {
+    final rid? => icalInstant(rid, calendar),
+    null => null,
+  };
+
+  String? get organizer => switch (event.property('ORGANIZER')) {
+    final o? => icalAddress(o),
+    null => null,
+  };
+
+  List<Attendee> get attendees => [
+    for (final a in event.all('ATTENDEE'))
+      if (icalAddress(a) != organizer)
+        Attendee(
+          email: icalAddress(a),
+          name: switch (a.params['CN']) {
+            final String cn when cn.toLowerCase() != icalAddress(a) => cn,
+            _ => null,
+          },
+          status: switch (a.params['PARTSTAT']?.toUpperCase()) {
+            'ACCEPTED' => AttendeeStatus.accepted,
+            'TENTATIVE' => AttendeeStatus.tentative,
+            'DECLINED' => AttendeeStatus.declined,
+            _ => AttendeeStatus.needsAction,
+          },
+        ),
+  ];
+
+  /// The first attendee address that is one of [addresses], lower case.
+  String? invitedAddress(Iterable<String> addresses) {
+    final mine = {for (final a in addresses) a.toLowerCase()};
+    return attendees.map((a) => a.email).where(mine.contains).firstOrNull;
+  }
+
+  /// What answering it by mail needs, for [invitedAddress].
+  MailInvitation mailInvitation(String invitedAddress) => MailInvitation(
+    uid: uid,
+    sequence: sequence,
+    organizer: organizer ?? '',
+    title: title,
+    startUtc: startUtc,
+    recurrenceId: recurrenceId,
+    invitedAddress: invitedAddress,
+  );
+
+  String encode() => calendar.encode();
+}
