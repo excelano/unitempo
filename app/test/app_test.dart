@@ -456,6 +456,23 @@ void main() {
       expect(find.textContaining('Connect iCloud'), findsNothing);
     });
 
+    testWidgets('a cancelled occurrence opens on that occurrence', (
+      tester,
+    ) async {
+      await _pump(tester, store: CalendarStore([_KeptSeries()]));
+      await openInvitationFile(
+        file
+            .replaceFirst('METHOD:REQUEST', 'METHOD:CANCEL')
+            .replaceFirst(
+              'SEQUENCE:0',
+              'SEQUENCE:1\r\nRECURRENCE-ID:20260319T150000Z',
+            ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Thursday, March 19 · 15:00 UTC'), findsOneWidget);
+      expect(find.text('The organizer cancelled this event.'), findsOneWidget);
+    });
+
     testWidgets('a file that is no invitation says so', (tester) async {
       await _pump(tester);
       await openInvitationFile('hello');
@@ -837,6 +854,36 @@ class _Keeper implements CalendarProvider, KeepsInvitationCopies {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A [_Keeper] holding a weekly copy, which a cancellation reaches.
+class _KeptSeries extends _Keeper {
+  @override
+  Future<CopyRef?> findCopy(String uid) async =>
+      (id: 'home/series.ics', sequence: 0);
+
+  @override
+  Future<void> cancelCopy(String id, ReceivedInvitation cancellation) async {}
+
+  @override
+  Future<CalendarEvent> copyEvent(String id, {DateTime? occurrence}) async {
+    final start = occurrence ?? DateTime.utc(2026, 3, 12, 15);
+    return CalendarEvent(
+      providerId: occurrence == null ? id : '$id@occurrence',
+      seriesId: occurrence == null ? null : id,
+      accountId: accountId,
+      calendarId: 'home',
+      title: 'Roadmap',
+      startUtc: start,
+      endUtc: start.add(const Duration(minutes: 30)),
+      organizerEmail: 'troop@gmail.example',
+      userIsOrganizer: false,
+      userIsInvited: true,
+      userResponse: Response.accepted,
+      answerByMail: true,
+      cancelled: occurrence != null,
+    );
+  }
 }
 
 /// A [_Keeper] whose calendars are missing until the test releases them.

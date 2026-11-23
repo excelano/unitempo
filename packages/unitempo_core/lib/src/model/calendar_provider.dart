@@ -79,6 +79,9 @@ abstract interface class KeepsInvitationCopies {
 
   /// Marks the copy, or the occurrence [cancellation] names, as cancelled.
   Future<void> cancelCopy(String id, ReceivedInvitation cancellation);
+
+  /// The copy as an event, or its [occurrence] when one is named.
+  Future<CalendarEvent> copyEvent(String id, {DateTime? occurrence});
 }
 
 /// A provider refused or failed a request.

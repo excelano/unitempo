@@ -966,6 +966,34 @@ void main() {
         expect(moved.awaitingAnswer, isTrue);
       });
 
+      test('a cancelled occurrence is read on its own', () async {
+        final icloud = dav.provider();
+        await icloud.saveCopy(
+          _home,
+          ReceivedInvitation.parse(
+            file('REQUEST', [...event(), 'RRULE:FREQ=WEEKLY;COUNT=3']),
+          ),
+          Response.accepted,
+          'me@work.example',
+        );
+        final one = ReceivedInvitation.parse(
+          file('CANCEL', [
+            ...event(sequence: 2),
+            'RECURRENCE-ID;TZID=UTC:20261217T150000',
+            'STATUS:CANCELLED',
+          ]),
+        );
+        await icloud.cancelCopy(copyId, one);
+        final occurrence = await icloud.copyEvent(
+          copyId,
+          occurrence: one.recurrenceId,
+        );
+        expect(occurrence.startUtc, DateTime.utc(2026, 12, 17, 15));
+        expect(occurrence.cancelled, isTrue);
+        expect(occurrence.seriesId, copyId);
+        expect((await icloud.copyEvent(copyId)).cancelled, isFalse);
+      });
+
       test('a cancellation marks the copy, which is still shown', () async {
         final icloud = dav.provider();
         await icloud.saveCopy(

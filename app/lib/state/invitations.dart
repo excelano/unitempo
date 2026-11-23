@@ -77,7 +77,7 @@ typedef ReceiveOutcome = ({
   String? copyId,
 
   /// The account keeping the copy, which reads it with [copyId].
-  CalendarProvider? keeper,
+  KeepsInvitationCopies? keeper,
 });
 
 /// The invitations that reached the user by mail and are held until
@@ -107,7 +107,7 @@ class Invitations extends ChangeNotifier {
       kind: kind,
       invitation: invitation,
       copyId: copy?.$2.id,
-      keeper: copy?.$1 as CalendarProvider?,
+      keeper: copy?.$1,
     );
     switch (invitation.method) {
       case InvitationMethod.request:

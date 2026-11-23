@@ -384,6 +384,12 @@ class ICloudCalendarProvider
     await _put(account, ref, ics, etag);
   }
 
+  @override
+  Future<CalendarEvent> copyEvent(String id, {DateTime? occurrence}) {
+    final ref = _Ref.parse(id);
+    return getEvent(_Ref(ref.calendarPath, ref.resource, occurrence).id);
+  }
+
   /// Marks the organizer and [attendee] so iCloud schedules nothing, and
   /// sets [response] on [attendee], adding it when it is not invited; a
   /// null [response] asks for an answer again.

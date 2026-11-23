@@ -49,7 +49,10 @@ Future<void> openInvitationFile(String contents) async {
         Received.alreadyInCalendar ||
         Received.cancelledCopy:
       if (outcome.kind == Received.updatedCopy) say(l.copyUpdated);
-      final copy = await outcome.keeper!.getEvent(outcome.copyId!);
+      final copy = await outcome.keeper!.copyEvent(
+        outcome.copyId!,
+        occurrence: outcome.invitation.recurrenceId,
+      );
       unawaited(
         navigator.push(
           MaterialPageRoute(builder: (_) => EventDetailPage(event: copy)),
