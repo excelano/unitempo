@@ -150,6 +150,23 @@ void main() {
     expect(channel.written, isNot(contains(startsWith('MAIL FROM'))));
   });
 
+  test('checking an account signs in and quits without sending', () async {
+    final channel = FakeChannel([
+      '220 ready',
+      _ehlo,
+      '220 go ahead',
+      _ehlo,
+      '235 ok',
+      '221 bye',
+    ]);
+    await SmtpSender(
+      connect: (server) async => channel,
+    ).verify(account, 'app-password');
+    expect(channel.written.last, 'QUIT\r\n');
+    expect(channel.written.where((w) => w.startsWith('MAIL')), isEmpty);
+    expect(channel.closed, isTrue);
+  });
+
   test('a server without STARTTLS is refused before the password', () async {
     final channel = FakeChannel([
       '220 ready',

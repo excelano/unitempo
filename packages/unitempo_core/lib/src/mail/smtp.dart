@@ -32,6 +32,28 @@ final class SmtpSender {
     MailMessage message,
     MailAccount account,
     String password,
+  ) => _signedIn(account, password, (channel, session) async {
+    await session.command('MAIL FROM:<${message.from}>', 250);
+    await session.command('RCPT TO:<${message.to}>', 250);
+    await session.command('DATA', 354);
+    final body = message
+        .encode()
+        .split('\r\n')
+        .map((l) => l.startsWith('.') ? '.$l' : l)
+        .join('\r\n');
+    channel.write('$body.\r\n');
+    await session.expect(250);
+  });
+
+  /// Signs in to [account]'s server and quits, so a wrong server or
+  /// password fails here.
+  Future<void> verify(MailAccount account, String password) =>
+      _signedIn(account, password, (_, _) async {});
+
+  Future<void> _signedIn(
+    MailAccount account,
+    String password,
+    Future<void> Function(SmtpChannel channel, _Session session) work,
   ) async {
     final channel = await _connect(account.server);
     final session = _Session(channel);
@@ -63,21 +85,12 @@ final class SmtpSender {
         );
         await session.command(base64.encode(utf8.encode(password)), 235);
       }
-      await session.command('MAIL FROM:<${message.from}>', 250);
-      await session.command('RCPT TO:<${message.to}>', 250);
-      await session.command('DATA', 354);
-      final body = message
-          .encode()
-          .split('\r\n')
-          .map((l) => l.startsWith('.') ? '.$l' : l)
-          .join('\r\n');
-      channel.write('$body.\r\n');
-      await session.expect(250);
+      await work(channel, session);
       channel.write('QUIT\r\n');
       try {
         await session.expect(221);
       } on Object {
-        // The message is accepted; a rough goodbye changes nothing.
+        // The work is done; a rough goodbye changes nothing.
       }
     } on Object {
       channel.write('QUIT\r\n');
