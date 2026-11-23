@@ -73,7 +73,7 @@ Future<void> main() async {
   }
 
   accounts.addListener(watchAgain);
-  AppLifecycleListener(onResume: watchAgain);
+  AppLifecycleListener(onResume: () => unawaited(inboxes.refresh()));
   WidgetsBinding.instance.addPostFrameCallback((_) {
     listenForInvitationFiles();
     watchAgain();

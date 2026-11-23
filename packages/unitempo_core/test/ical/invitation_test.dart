@@ -109,6 +109,38 @@ void main() {
     expect(one.mailInvitation('me@example.org').recurrenceId, isNotNull);
   });
 
+  test('an occurrence folds into its series, replacing an earlier one', () {
+    final series = ReceivedInvitation.parse(
+      _file('REQUEST', [..._event, 'RRULE:FREQ=WEEKLY;COUNT=4']),
+    );
+    final moved = ReceivedInvitation.parse(
+      _file('REQUEST', [
+        ..._event.where((l) => !l.startsWith('DTSTART')),
+        'RECURRENCE-ID:20261211T150000Z',
+        'DTSTART:20261211T160000Z',
+      ]),
+    );
+    final cancelled = ReceivedInvitation.parse(
+      _file('CANCEL', [
+        ..._event.where((l) => !l.startsWith('SEQUENCE')),
+        'SEQUENCE:3',
+        'RECURRENCE-ID:20261211T150000Z',
+      ]),
+    );
+    final once = series.withOccurrence(moved);
+    expect(once.repeats, isTrue);
+    expect(once.method, InvitationMethod.request);
+    expect(once.uid, series.uid);
+    final twice = once.withOccurrence(cancelled);
+    final occurrences = [
+      for (final c in twice.calendar.components)
+        if (c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null) c,
+    ];
+    expect(occurrences.single.text('STATUS'), 'CANCELLED');
+    expect(twice.sequence, 2);
+    expect(ReceivedInvitation.parse(twice.encode()).repeats, isTrue);
+  });
+
   test('a file that is no invitation is refused', () {
     expect(
       () => ReceivedInvitation.parse(_file('PUBLISH', _event)),

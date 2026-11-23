@@ -112,6 +112,7 @@ class InboxWatcher {
   final _queued = <String, Set<InboxMessage>>{};
   final _scanning = <String>{};
   final _noIdle = <String>{};
+  final _passes = <String, Future<void>>{};
   var _run = 0;
 
   /// Watches every inbox of the connected accounts until [stop], starting
@@ -133,6 +134,13 @@ class InboxWatcher {
   }
 
   void stop() => _run++;
+
+  /// One pass over every watched inbox now, beside the running watch.
+  Future<void> refresh() async {
+    await Future.wait([
+      for (final inbox in watching) scan(inbox).catchError((Object _) {}),
+    ]);
+  }
 
   Future<void> _watch(WatchedInbox inbox, int run) async {
     while (run == _run) {
@@ -168,7 +176,17 @@ class InboxWatcher {
     }
   }
 
-  Future<void> _scanWith(InboxSession session, WatchedInbox inbox) async {
+  /// Runs [inbox]'s passes one at a time, so a message is read once.
+  Future<void> _scanWith(InboxSession session, WatchedInbox inbox) {
+    final account = inbox.address;
+    final pass = (_passes[account] ?? Future.value())
+        .catchError((Object _) {})
+        .then((_) => _pass(session, inbox));
+    _passes[account] = pass;
+    return pass;
+  }
+
+  Future<void> _pass(InboxSession session, WatchedInbox inbox) async {
     final account = inbox.address;
     _scanning.add(account);
     try {

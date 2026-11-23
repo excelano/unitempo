@@ -42,7 +42,10 @@ class FakeInbox implements InboxSession {
   };
 
   @override
-  Future<String> fetchPart(int uid, CalendarPart part) async => messages[uid]!;
+  Future<String> fetchPart(int uid, CalendarPart part) async {
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    return messages[uid]!;
+  }
 
   @override
   Future<void> addKeyword(int uid, String keyword) async {
@@ -122,6 +125,16 @@ void main() {
     inbox.marked.add(40);
     await watcher.scan(watched);
     expect(invitations.pending, isEmpty);
+  });
+
+  test('passes over one inbox run one at a time', () async {
+    await setUpWith({
+      40: invitation(),
+      42: invitation(method: 'CANCEL', sequence: 1),
+    });
+    await Future.wait([watcher.scan(watched), watcher.scan(watched)]);
+    expect(invitations.pending, isEmpty);
+    expect(inbox.marked, unorderedEquals([40, 42]));
   });
 
   test('a message is read once, not on every pass', () async {

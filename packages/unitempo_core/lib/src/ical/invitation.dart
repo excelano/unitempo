@@ -107,5 +107,33 @@ final class ReceivedInvitation {
     invitedAddress: invitedAddress,
   );
 
+  /// This series with [occurrence], a later update or cancellation of one
+  /// of its occurrences, in place of anything earlier for that occurrence;
+  /// a cancelled occurrence stays, marked cancelled.
+  ReceivedInvitation withOccurrence(ReceivedInvitation occurrence) {
+    final rid = occurrence.recurrenceId!;
+    final merged = IcalComponent.parse(calendar.encode());
+    merged.components.removeWhere((c) {
+      final r = c.property('RECURRENCE-ID');
+      return c.name == 'VEVENT' && r != null && icalInstant(r, merged) == rid;
+    });
+    final added = IcalComponent.parse(occurrence.event.encode());
+    if (occurrence.method == InvitationMethod.cancel) {
+      added.set('STATUS', 'CANCELLED');
+    }
+    merged.components.add(added);
+    for (final zone in occurrence.calendar.components.where(
+      (c) => c.name == 'VTIMEZONE',
+    )) {
+      final tzid = zone.text('TZID');
+      if (!merged.components.any(
+        (c) => c.name == 'VTIMEZONE' && c.text('TZID') == tzid,
+      )) {
+        merged.components.insert(0, IcalComponent.parse(zone.encode()));
+      }
+    }
+    return ReceivedInvitation.parse(merged.encode());
+  }
+
   String encode() => calendar.encode();
 }

@@ -155,6 +155,18 @@ class Invitations extends ChangeNotifier {
       return outcome(Received.inCalendar, event);
     }
     final held = byUid(invitation.uid);
+    if (held != null &&
+        rid != null &&
+        held.repeats &&
+        held.recurrenceId == null) {
+      if (from != null) (_messages[held.uid] ??= {}).add(from);
+      if (from == null) _fromFile.add(held.uid);
+      await _hold([
+        for (final p in _pending)
+          p == held ? held.withOccurrence(invitation) : p,
+      ]);
+      return outcome(Received.updatedPending);
+    }
     if (cancel) {
       if (held != null) {
         onHandled?.call([...?_messages[held.uid]]);

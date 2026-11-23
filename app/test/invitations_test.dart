@@ -412,6 +412,54 @@ void main() {
       expect(handled, [second]);
     });
 
+    test('a held series keeps an occurrence\'s cancellation and update', () async {
+      String series({
+        String method = 'REQUEST',
+        int sequence = 0,
+        String? rid,
+        String start = '20261204T150000Z',
+      }) => invitation(method: method, sequence: sequence)
+          .replaceFirst(
+            'SUMMARY:Roadmap',
+            'SUMMARY:Roadmap\r\n${rid == null ? 'RRULE:FREQ=WEEKLY;COUNT=3' : 'RECURRENCE-ID:$rid'}',
+          )
+          .replaceFirst('DTSTART:20261204T150000Z', 'DTSTART:$start');
+      await invitations.receive(series(), from: first);
+      final cancelled = await invitations.receive(
+        series(
+          method: 'CANCEL',
+          sequence: 1,
+          rid: '20261211T150000Z',
+          start: '20261211T150000Z',
+        ),
+        from: second,
+      );
+      expect(cancelled.kind, Received.updatedPending);
+      final held = invitations.pending.single;
+      expect(held.repeats, isTrue);
+      expect(
+        held.calendar.components
+            .where((c) => c.name == 'VEVENT' && c.text('STATUS') == 'CANCELLED')
+            .single
+            .text('RECURRENCE-ID'),
+        '20261211T150000Z',
+      );
+      const third = (account: 'me@example.org', uidValidity: 7, uid: 42);
+      await invitations.receive(
+        series(sequence: 1, rid: '20261218T150000Z', start: '20261218T160000Z'),
+        from: third,
+      );
+      expect(invitations.pending.single.repeats, isTrue);
+      expect(
+        invitations.pending.single.calendar.components
+            .where((c) => c.name == 'VEVENT')
+            .length,
+        3,
+      );
+      await invitations.dismiss(invitations.pending.single);
+      expect(handled, unorderedEquals([first, second, third]));
+    });
+
     test('one another device handled is no longer held', () async {
       await invitations.receive(invitation(), from: first);
       invitations.keepOnly('me@example.org', 7, const {});
