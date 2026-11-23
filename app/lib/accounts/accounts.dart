@@ -9,7 +9,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import 'secret_store.dart';
 
-enum AccountKind { google, microsoft, icloud }
+enum AccountKind { google, microsoft, icloud, caldav }
 
 class ConnectedAccount {
   ConnectedAccount(
@@ -18,6 +18,7 @@ class ConnectedAccount {
     this.provider, {
     this.tokens,
     this.password,
+    this.server,
   });
 
   final AccountKind kind;
@@ -27,8 +28,11 @@ class ConnectedAccount {
   /// The latest OAuth tokens, replaced on every refresh.
   OAuthTokens? tokens;
 
-  /// An iCloud account's app-specific password.
+  /// An iCloud or CalDAV account's password.
   final String? password;
+
+  /// A CalDAV account's server address.
+  final String? server;
 }
 
 /// An address Unitempo can send mail from, with its password.
@@ -194,6 +198,11 @@ class Accounts extends ChangeNotifier {
             entry['email']! as String,
             entry['password']! as String,
           ),
+          AccountKind.caldav => _caldav(
+            entry['server']! as String,
+            entry['email']! as String,
+            entry['password']! as String,
+          ),
           final kind? when clients.containsKey(kind) => _account(
             kind,
             entry['email']! as String,
@@ -222,7 +231,8 @@ class Accounts extends ChangeNotifier {
     );
     Future<String> token() async => tokens.accessToken;
     final email = await switch (kind) {
-      AccountKind.icloud => throw ArgumentError('iCloud signs in by password'),
+      AccountKind.icloud ||
+      AccountKind.caldav => throw ArgumentError('signs in by password'),
       AccountKind.google => GoogleCalendarProvider(
         accountId: '',
         accessToken: token,
@@ -249,6 +259,37 @@ class Accounts extends ChangeNotifier {
     await _save();
     notifyListeners();
   }
+
+  /// Signs in to a CalDAV server, whose address may leave out `https://`,
+  /// and keeps the account only once the server accepts the login.
+  Future<void> connectCalDav(
+    String server,
+    String username,
+    String password,
+  ) async {
+    var address = server.trim();
+    if (!address.contains('://')) address = 'https://$address';
+    if (!address.endsWith('/')) address = '$address/';
+    final account = _caldav(address, username.trim(), password);
+    await account.provider.listCalendars();
+    _replace(account);
+    await _save();
+    notifyListeners();
+  }
+
+  ConnectedAccount _caldav(String server, String username, String password) =>
+      ConnectedAccount(
+        AccountKind.caldav,
+        username,
+        CalDavCalendarProvider(
+          accountId: username,
+          password: password,
+          server: Uri.parse(server),
+          httpClient: httpClient,
+        ),
+        password: password,
+        server: server,
+      );
 
   void _replace(ConnectedAccount account) => _accounts = [
     for (final a in _accounts)
@@ -375,7 +416,8 @@ class Accounts extends ChangeNotifier {
         accountId: email,
         accessToken: session.accessToken,
       ),
-      AccountKind.icloud => throw ArgumentError('iCloud signs in by password'),
+      AccountKind.icloud ||
+      AccountKind.caldav => throw ArgumentError('signs in by password'),
     }, tokens: tokens);
   }
 
@@ -389,6 +431,7 @@ class Accounts extends ChangeNotifier {
             'email': a.email,
             if (a.tokens case final tokens?) 'tokens': tokens.toJson(),
             'password': ?a.password,
+            'server': ?a.server,
           },
       ],
       'mail': [for (final m in _mail) m.toJson()],

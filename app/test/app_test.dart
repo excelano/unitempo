@@ -161,6 +161,27 @@ void main() {
     });
   }
 
+  testWidgets('a calendar whose server sends no invitations takes no '
+      'attendees', (tester) async {
+    await _pump(
+      tester,
+      store: CalendarStore([_Events(const [], canInvite: false)]),
+    );
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This calendar\'s server does not send invitations, so events here '
+        'have no attendees.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.widgetWithText(TextField, 'Attendees (optional)'),
+      findsNothing,
+    );
+  });
+
   testWidgets('the editor converts a pasted time and flags the local day', (
     tester,
   ) async {
@@ -1033,16 +1054,23 @@ class _LateKeeper extends _Keeper {
 
 /// A provider with [events], on one calendar.
 class _Events implements CalendarProvider {
-  _Events(this.events);
+  _Events(this.events, {this.canInvite = true});
 
   final List<CalendarEvent> events;
+  final bool canInvite;
 
   @override
   String get accountId => 'me@example.com';
 
   @override
   Future<List<Calendar>> listCalendars() async => [
-    Calendar(id: 'home', accountId: accountId, name: 'Home', writable: true),
+    Calendar(
+      id: 'home',
+      accountId: accountId,
+      name: 'Home',
+      writable: true,
+      canInvite: canInvite,
+    ),
   ];
 
   @override

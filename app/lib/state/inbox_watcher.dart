@@ -125,7 +125,8 @@ class InboxWatcher {
       watchedICloud: accounts.watchedICloudInboxes,
       providerAddresses: [
         for (final a in accounts.accounts)
-          if (a.kind != AccountKind.icloud) a.email,
+          if (a.kind == AccountKind.google || a.kind == AccountKind.microsoft)
+            a.email,
       ],
     );
     for (final inbox in watching) {

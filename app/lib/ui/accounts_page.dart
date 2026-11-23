@@ -10,6 +10,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import '../app.dart';
+import 'caldav_sign_in.dart';
 import 'icloud_sign_in.dart';
 import 'mail_account_dialog.dart';
 import '../l10n/app_localizations.dart';
@@ -137,6 +138,7 @@ class _AccountsPageState extends State<AccountsPage> {
                   AccountKind.google => 'Google',
                   AccountKind.microsoft => 'Microsoft',
                   AccountKind.icloud => 'iCloud',
+                  AccountKind.caldav => 'CalDAV · ${Uri.parse(a.server!).host}',
                 }),
                 trailing: TextButton(
                   onPressed: () => _disconnect(a),
@@ -172,6 +174,13 @@ class _AccountsPageState extends State<AccountsPage> {
                       : () => showICloudSignIn(context),
                   icon: const Icon(Icons.add),
                   label: Text(l.connectICloud),
+                ),
+                FilledButton.icon(
+                  onPressed: _connecting != null
+                      ? null
+                      : () => showCalDavSignIn(context),
+                  icon: const Icon(Icons.add),
+                  label: Text(l.connectCalDav),
                 ),
               ],
             ),

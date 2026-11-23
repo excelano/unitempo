@@ -177,6 +177,58 @@ void main() {
       expect(sender.password, 'abcd-efgh-ijkl-mnop');
     });
 
+    test('a CalDAV account is checked with its server, then kept', () async {
+      final secrets = MemorySecretStore();
+      final server = MockClient((r) async {
+        if (r.headers['authorization'] !=
+            'Basic ${base64.encode(utf8.encode('me:secret'))}') {
+          return http.Response('', 401);
+        }
+        return switch (r.url.path) {
+          '/.well-known/caldav' => http.Response('', 404),
+          '/' => http.Response(
+            '$multistatus<response><href>/</href><propstat><prop>'
+            '<current-user-principal><href>/me/</href>'
+            '</current-user-principal></prop></propstat></response></multistatus>',
+            207,
+          ),
+          '/me/' => http.Response(
+            '$multistatus<response><href>/me/</href><propstat><prop>'
+            '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav">'
+            '<href xmlns="DAV:">/me/</href></calendar-home-set>'
+            '</prop></propstat></response></multistatus>',
+            207,
+          ),
+          _ => http.Response('$multistatus</multistatus>', 207),
+        };
+      });
+      final accounts = Accounts(
+        secrets: secrets,
+        clients: const {},
+        openBrowser: (_) async {},
+        httpClient: server,
+      );
+      await expectLater(
+        accounts.connectCalDav('https://dav.example.org', 'me', 'wrong'),
+        throwsA(isA<ProviderException>()),
+      );
+      expect(accounts.accounts, isEmpty);
+      await accounts.connectCalDav(' dav.example.org ', ' me ', 'secret');
+      final account = accounts.accounts.single;
+      expect(account.kind, AccountKind.caldav);
+      expect(account.email, 'me');
+      expect(account.server, 'https://dav.example.org/');
+      final again = Accounts(
+        secrets: secrets,
+        clients: const {},
+        openBrowser: (_) async {},
+      );
+      await again.load();
+      expect(again.providers.single, isA<CalDavCalendarProvider>());
+      expect(again.providers.single, isNot(isA<ICloudCalendarProvider>()));
+      expect(again.accounts.single.server, 'https://dav.example.org/');
+    });
+
     test('a refused password is not kept', () async {
       final secrets = MemorySecretStore();
       final accounts = icloudAccounts(secrets);

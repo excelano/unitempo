@@ -190,5 +190,12 @@
   "followLanguage": "Wie in der Sprache üblich",
   "showLocalTime": "Ortszeiten anzeigen",
   "showLocalTimeHelp": "Neben UTC, in der Zeitzone dieses Geräts",
-  "nowUtc": "Jetzt {utc} UTC"
+  "nowUtc": "Jetzt {utc} UTC",
+  "noInvitationsHere": "Der Server dieses Kalenders versendet keine Einladungen, daher haben Termine hier keine Teilnehmer.",
+  "connectCalDav": "CalDAV-Konto verbinden",
+  "calDavTitle": "CalDAV verbinden",
+  "calDavHelp": "Ein Kalenderserver wie Nextcloud, Fastmail oder Radicale. Die Adresse des Servers genügt; Unitempo findet die Kalender darüber.",
+  "calDavServer": "Serveradresse",
+  "calDavUser": "Benutzername",
+  "calDavRefused": "Der Server hat diesen Benutzernamen und dieses Passwort nicht angenommen."
 }

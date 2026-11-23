@@ -86,9 +86,14 @@ class _EventEditorPageState extends State<EventEditorPage> {
     super.dispose();
   }
 
+  /// Whether the chosen calendar's server sends invitations.
+  bool get _canInvite =>
+      AppScope.of(context).store.calendar(_calendarId ?? '')?.canInvite ?? true;
+
   List<String> get _emails => [
-    for (final part in _attendees.text.split(RegExp(r'[,;\s]+')))
-      if (part.isNotEmpty) part,
+    if (_canInvite)
+      for (final part in _attendees.text.split(RegExp(r'[,;\s]+')))
+        if (part.isNotEmpty) part,
   ];
 
   List<String> get _badEmails => [
@@ -452,18 +457,21 @@ class _EventEditorPageState extends State<EventEditorPage> {
         },
       ),
       gap,
-      TextField(
-        controller: _attendees,
-        decoration: InputDecoration(
-          labelText: l.attendeesField,
-          helperText: l.attendeesHelp,
-          errorText: _badEmails.isEmpty
-              ? null
-              : l.badEmails(_badEmails.join(', ')),
-          border: const OutlineInputBorder(),
+      if (!_canInvite)
+        Text(l.noInvitationsHere, style: Theme.of(context).textTheme.bodySmall)
+      else
+        TextField(
+          controller: _attendees,
+          decoration: InputDecoration(
+            labelText: l.attendeesField,
+            helperText: l.attendeesHelp,
+            errorText: _badEmails.isEmpty
+                ? null
+                : l.badEmails(_badEmails.join(', ')),
+            border: const OutlineInputBorder(),
+          ),
+          onChanged: (_) => setState(() {}),
         ),
-        onChanged: (_) => setState(() {}),
-      ),
       if (_emails.isNotEmpty) ...[
         gap,
         DropdownButtonFormField<TimeLocale>(
