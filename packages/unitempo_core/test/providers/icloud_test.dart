@@ -107,7 +107,9 @@ Map<String, Answer Function(http.Request)> _discovery() => {
       '<href xmlns="DAV:">$_principal</href>'
       '<href xmlns="DAV:">mailto:$_me</href>'
       '<href xmlns="DAV:">mailto:me@icloud.example</href>'
-      '</calendar-user-address-set></prop>'
+      '</calendar-user-address-set>'
+      '<schedule-outbox-URL xmlns="urn:ietf:params:xml:ns:caldav">'
+      '<href xmlns="DAV:">/1/outbox/</href></schedule-outbox-URL></prop>'
       '<status>HTTP/1.1 200 OK</status></propstat></response>',
     ),
     const {},

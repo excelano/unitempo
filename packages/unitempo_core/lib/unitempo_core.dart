@@ -19,6 +19,7 @@ export 'src/mail/imip.dart';
 export 'src/mail/mail.dart';
 export 'src/mail/smtp.dart';
 export 'src/auth/pkce.dart' show generatePkceVerifier, pkceChallenge;
+export 'src/providers/caldav.dart';
 export 'src/providers/google.dart';
 export 'src/providers/icloud.dart';
 export 'src/providers/microsoft.dart';
