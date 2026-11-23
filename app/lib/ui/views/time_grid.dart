@@ -387,20 +387,15 @@ class _AllDayRow extends StatelessWidget {
           Expanded(
             child: Padding(
               padding: const EdgeInsets.all(2),
-              child: Column(
-                children: [
+              child: _AllDayCell(
+                day: day,
+                events: [
                   for (final e in events)
                     if (e.startUtc.isBefore(day.add(const Duration(days: 1))) &&
                         e.endUtc.isAfter(day))
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 2),
-                        child: SizedBox(
-                          height: 22,
-                          width: double.infinity,
-                          child: EventBlock(e, onTap: () => onEvent(e)),
-                        ),
-                      ),
+                      e,
                 ],
+                onEvent: onEvent,
               ),
             ),
           ),
@@ -408,3 +403,78 @@ class _AllDayRow extends StatelessWidget {
     );
   }
 }
+
+/// One day's all-day events in at most [_allDayRows] rows: when there are
+/// more, the last row says how many more and lists them all.
+class _AllDayCell extends StatelessWidget {
+  const _AllDayCell({
+    required this.day,
+    required this.events,
+    required this.onEvent,
+  });
+
+  final DateTime day;
+  final List<CalendarEvent> events;
+  final ValueChanged<CalendarEvent> onEvent;
+
+  Widget _row(Widget child) => Padding(
+    padding: const EdgeInsets.only(bottom: 2),
+    child: SizedBox(height: 22, width: double.infinity, child: child),
+  );
+
+  Future<void> _showAll(BuildContext context) async {
+    final picked = await showDialog<CalendarEvent>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(
+          '${context.l10n.allDay} · ${formatLongDate(day, locale: context.timeLocale)}',
+        ),
+        children: [
+          for (final e in events)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(e),
+              child: Text(e.title),
+            ),
+        ],
+      ),
+    );
+    if (picked != null) onEvent(picked);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final overflow = events.length > _allDayRows;
+    final shown = overflow ? events.take(_allDayRows - 1) : events;
+    final scheme = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        for (final e in shown) _row(EventBlock(e, onTap: () => onEvent(e))),
+        if (overflow)
+          _row(
+            Material(
+              color: scheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(6),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(6),
+                onTap: () => _showAll(context),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: Text(
+                      context.l10n.moreEvents(events.length - shown.length),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 12, color: scheme.onSurface),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+const _allDayRows = 2;

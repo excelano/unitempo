@@ -60,49 +60,52 @@ class EventBlock extends StatelessWidget {
                 final narrow = size.maxWidth < 56;
                 final timed = !event.allDay && size.maxHeight >= 36;
                 final roomy = size.maxHeight >= 52;
+                final headline = Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        timed || event.allDay
+                            ? event.title
+                            : '${formatClock(event.startUtc)} ${event.title}',
+                        style: title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                    if (!event.isPlain && !narrow)
+                      ResponseBadges(event, color: text, size: 10),
+                  ],
+                );
                 return Padding(
                   padding: EdgeInsets.symmetric(
                     horizontal: narrow ? 3 : 6,
                     vertical: 3,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              timed || event.allDay
-                                  ? event.title
-                                  : '${formatClock(event.startUtc)} ${event.title}',
-                              style: title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          if (!event.isPlain && !narrow)
-                            ResponseBadges(event, color: text, size: 10),
-                        ],
-                      ),
-                      if (timed)
-                        Text(
-                          '${formatClock(event.startUtc)}–${formatClock(event.endUtc)}'
-                          '${roomy ? '' : '  $localText'}',
-                          style: detail,
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
+                  child: !timed && !roomy
+                      ? Align(alignment: Alignment.topLeft, child: headline)
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            headline,
+                            if (timed)
+                              Text(
+                                '${formatClock(event.startUtc)}–${formatClock(event.endUtc)}'
+                                '${roomy ? '' : '  $localText'}',
+                                style: detail,
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                              ),
+                            if (roomy)
+                              Text(
+                                localText,
+                                style: detail.copyWith(
+                                  color: text.withValues(alpha: 0.75),
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.clip,
+                              ),
+                          ],
                         ),
-                      if (roomy)
-                        Text(
-                          localText,
-                          style: detail.copyWith(
-                            color: text.withValues(alpha: 0.75),
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                        ),
-                    ],
-                  ),
                 );
               },
             ),

@@ -82,6 +82,23 @@ OffsetChange? _change(tz.Location location, int at, tz.TimeZone next) {
   );
 }
 
+/// `CST, UTC−6`: the abbreviation the zone uses at [instant], when it has
+/// one of letters, and its offset from UTC then.
+String zoneAbbreviation(String zone, DateTime instant) {
+  final tz = _location(
+    zone,
+  ).lookupTimeZone(instant.toUtc().millisecondsSinceEpoch).timeZone;
+  final minutes = tz.offset.inMinutes;
+  final offset = minutes == 0
+      ? 'UTC'
+      : 'UTC${minutes < 0 ? '−' : '+'}${minutes.abs() ~/ 60}'
+            '${minutes.abs() % 60 == 0 ? '' : ':${(minutes.abs() % 60).toString().padLeft(2, '0')}'}';
+  final name = tz.abbreviation;
+  return RegExp(r'^[A-Za-z]+$').hasMatch(name) && name != 'UTC'
+      ? '$name, $offset'
+      : offset;
+}
+
 /// The place shown for a zone: the last part of its name, `Buenos Aires`,
 /// or a chosen city where the zone's own is not the one people know it by.
 String zoneCity(String zone) =>

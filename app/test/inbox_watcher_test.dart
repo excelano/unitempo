@@ -148,10 +148,10 @@ void main() {
     await setUpWith({40: invitation()});
     inbox.late = MapEntry(41, invitation(uid: 'later@google.com'));
     await watcher.scan(watched);
-    expect([for (final p in invitations.pending) p.uid], [
-      'k65@google.com',
-      'later@google.com',
-    ]);
+    expect(
+      [for (final p in invitations.pending) p.uid],
+      ['k65@google.com', 'later@google.com'],
+    );
   });
 
   test('a message is read once, not on every pass', () async {

@@ -164,6 +164,16 @@ void main() {
 }
 
 void zoneNames() {
+  test('a zone\'s abbreviation and offset at an instant', () {
+    final winter = DateTime.utc(2026, 1, 15, 12);
+    final summer = DateTime.utc(2026, 7, 15, 12);
+    expect(zoneAbbreviation('America/Chicago', winter), 'CST, UTC−6');
+    expect(zoneAbbreviation('America/Chicago', summer), 'CDT, UTC−5');
+    expect(zoneAbbreviation('Asia/Kolkata', winter), 'IST, UTC+5:30');
+    expect(zoneAbbreviation('America/Argentina/Buenos_Aires', winter), 'UTC−3');
+    expect(zoneAbbreviation('UTC', winter), 'UTC');
+  });
+
   test('city of a zone', () {
     expect(zoneCity('America/Chicago'), 'Houston');
     expect(zoneCity('America/New_York'), 'New York');

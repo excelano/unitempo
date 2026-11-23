@@ -514,6 +514,49 @@ void main() {
     expect(provider.cancelled, ['home/k65.ics']);
   });
 
+  testWidgets('all-day events take at most two rows, the rest behind '
+      '"+N more"', (tester) async {
+    final day = DateTime.utc(2026, 3, 11);
+    final holidays = [
+      for (final name in ['Alpha', 'Bravo', 'Charlie', 'Delta'])
+        CalendarEvent(
+          providerId: 'home/$name',
+          accountId: 'me@example.com',
+          calendarId: 'home',
+          title: name,
+          startUtc: day,
+          endUtc: day.add(const Duration(days: 1)),
+          allDay: true,
+          userIsOrganizer: true,
+        ),
+    ];
+    await _pump(tester, store: CalendarStore([_Events(holidays)]));
+    expect(find.text('Alpha'), findsOneWidget);
+    expect(find.text('Bravo'), findsNothing);
+    expect(find.text('+3 more'), findsOneWidget);
+    await tester.tap(find.text('+3 more'));
+    await tester.pumpAndSettle();
+    for (final name in ['Alpha', 'Bravo', 'Charlie', 'Delta']) {
+      expect(find.text(name), findsWidgets);
+    }
+    await tester.tap(find.text('Delta'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(AppBar, 'Delta'), findsOneWidget);
+  });
+
+  testWidgets('settings name the device\'s zone by its city', (tester) async {
+    await _pump(tester);
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'This device\'s time zone: Houston (CDT, UTC−5). Unitempo uses '
+        'it only to show local times.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('a cancelled meeting from Exchange asks for no answer', (
     tester,
   ) async {
@@ -918,6 +961,32 @@ class _LateKeeper extends _Keeper {
   @override
   Future<List<Calendar>> listCalendars() async =>
       release.isCompleted ? super.listCalendars() : const [];
+}
+
+/// A provider with [events], on one calendar.
+class _Events implements CalendarProvider {
+  _Events(this.events);
+
+  final List<CalendarEvent> events;
+
+  @override
+  String get accountId => 'me@example.com';
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    Calendar(id: 'home', accountId: accountId, name: 'Home', writable: true),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async =>
+      events;
+
+  @override
+  Future<CalendarEvent> getEvent(String id) async =>
+      events.firstWhere((e) => e.providerId == id);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 /// A provider with one event, on one calendar.

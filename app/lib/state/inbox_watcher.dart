@@ -204,7 +204,11 @@ class InboxWatcher {
     }
   }
 
-  Future<void> _readOnce(InboxSession session, String account, Inbox box) async {
+  Future<void> _readOnce(
+    InboxSession session,
+    String account,
+    Inbox box,
+  ) async {
     final (validity, read) = switch (_read[account]) {
       (final v, final r) when v == box.uidValidity => (v, r),
       _ => (box.uidValidity, <int>{}),
