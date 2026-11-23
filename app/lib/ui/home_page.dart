@@ -39,9 +39,14 @@ class _HomePageState extends State<HomePage> {
   Settings? _settings;
   late final Timer _tick;
 
-  /// Loads the shown range again when weeks now start on another day.
-  void _weekStartChanged() {
-    if (!mounted || context.firstWeekday == _firstWeekday) return;
+  /// Draws the calendar again for changed settings, loading the shown
+  /// range again when weeks now start on another day.
+  void _settingsChanged() {
+    if (!mounted) return;
+    if (context.firstWeekday == _firstWeekday) {
+      setState(() {});
+      return;
+    }
     _firstWeekday = context.firstWeekday;
     _go(_anchor!);
   }
@@ -56,7 +61,7 @@ class _HomePageState extends State<HomePage> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_anchor == null) {
-      _settings = AppScope.of(context).settings..addListener(_weekStartChanged);
+      _settings = AppScope.of(context).settings..addListener(_settingsChanged);
       _firstWeekday = context.firstWeekday;
       _go(utcDay(AppScope.of(context).nowUtc()));
     }
@@ -64,7 +69,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
-    _settings?.removeListener(_weekStartChanged);
+    _settings?.removeListener(_settingsChanged);
     _tick.cancel();
     super.dispose();
   }
@@ -170,10 +175,12 @@ class _HomePageState extends State<HomePage> {
           children: [
             Text(_title(context)),
             Text(
-              l.nowLine(
-                formatClock(now),
-                localLabel(context, now, scope.deviceZone),
-              ),
+              context.showLocalTime
+                  ? l.nowLine(
+                      formatClock(now),
+                      localLabel(context, now, scope.deviceZone),
+                    )
+                  : l.nowUtc(formatClock(now)),
               style: theme.textTheme.labelMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),

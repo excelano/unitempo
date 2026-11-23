@@ -187,5 +187,8 @@
   "watchInbox": "Nach Einladungen suchen",
   "watchInboxHelp": "Unitempo liest diesen Posteingang nach Einladungen, Änderungen und Absagen und markiert die Nachrichten, die es bearbeitet hat.",
   "firstDayOfWeek": "Erster Tag der Woche",
-  "followLanguage": "Wie in der Sprache üblich"
+  "followLanguage": "Wie in der Sprache üblich",
+  "showLocalTime": "Ortszeiten anzeigen",
+  "showLocalTimeHelp": "Neben UTC, in der Zeitzone dieses Geräts",
+  "nowUtc": "Jetzt {utc} UTC"
 }

@@ -165,7 +165,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
             Text(
               e.allDay ? l.allDay : l.untilTime(formatClock(e.endUtc), minutes),
             ),
-            if (!e.allDay)
+            if (!e.allDay && context.showLocalTime)
               Text(
                 localLabel(context, e.startUtc, scope.deviceZone),
                 style: theme.textTheme.bodyMedium?.copyWith(

@@ -16,7 +16,8 @@ void main() {
       ..appLocale = const Locale('de')
       ..invitationLocale = TimeLocale.en
       ..courtesyLine = false
-      ..firstDayOfWeek = DateTime.sunday;
+      ..firstDayOfWeek = DateTime.sunday
+      ..showLocalTime = false;
     await settings.saved;
     final again = Settings(kept: kept);
     await again.load();
@@ -24,6 +25,7 @@ void main() {
     expect(again.invitationLocale, TimeLocale.en);
     expect(again.courtesyLine, isFalse);
     expect(again.firstDayOfWeek, DateTime.sunday);
+    expect(again.showLocalTime, isFalse);
   });
 
   test('nothing kept yet gives the defaults', () async {
@@ -31,5 +33,6 @@ void main() {
     await settings.load();
     expect(settings.appLocale, isNull);
     expect(settings.courtesyLine, isTrue);
+    expect(settings.showLocalTime, isTrue);
   });
 }

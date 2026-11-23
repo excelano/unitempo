@@ -115,6 +115,9 @@ extension AppContext on BuildContext {
         final index => index,
       };
 
+  /// Whether local times are shown beside UTC.
+  bool get showLocalTime => AppScope.of(this).settings.showLocalTime;
+
   /// A window narrower than 600 logical pixels, laid out for a phone.
   bool get isPhone => MediaQuery.sizeOf(this).width < 600;
 }

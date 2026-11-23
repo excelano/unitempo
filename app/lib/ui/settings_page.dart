@@ -81,6 +81,13 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: Text(l.showLocalTime),
+              subtitle: Text(l.showLocalTimeHelp),
+              value: settings.showLocalTime,
+              onChanged: (on) => settings.showLocalTime = on,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l.courtesyLineSetting),
               subtitle: Text(
                 courtesyLine(scope.nowUtc(), locale: context.invitationLocale),

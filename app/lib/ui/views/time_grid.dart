@@ -67,19 +67,20 @@ class _TimeGridState extends State<TimeGrid> {
                   child: Text('UTC', style: theme.textTheme.labelMedium),
                 ),
               ),
-              SizedBox(
-                width: _localGutter,
-                child: Center(
-                  child: Text(
-                    zoneAbbreviation(
-                      scope.deviceZone,
-                      widget.days.first.add(const Duration(hours: 12)),
+              if (context.showLocalTime)
+                SizedBox(
+                  width: _localGutter,
+                  child: Center(
+                    child: Text(
+                      zoneAbbreviation(
+                        scope.deviceZone,
+                        widget.days.first.add(const Duration(hours: 12)),
+                      ),
+                      style: theme.textTheme.labelSmall?.copyWith(color: muted),
+                      overflow: TextOverflow.ellipsis,
                     ),
-                    style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                    overflow: TextOverflow.ellipsis,
                   ),
                 ),
-              ),
               for (final day in widget.days)
                 Expanded(
                   child: InkWell(
@@ -122,7 +123,8 @@ class _TimeGridState extends State<TimeGrid> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _UtcScale(),
-                  _LocalScale(day: widget.days.first, zone: scope.deviceZone),
+                  if (context.showLocalTime)
+                    _LocalScale(day: widget.days.first, zone: scope.deviceZone),
                   for (final day in widget.days)
                     Expanded(
                       child: _DayColumn(
@@ -375,7 +377,7 @@ class _AllDayRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: _utcGutter + _localGutter,
+          width: _utcGutter + (context.showLocalTime ? _localGutter : 0),
           child: Padding(
             padding: const EdgeInsets.all(6),
             child: Text(

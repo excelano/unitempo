@@ -136,12 +136,13 @@ class _InvitationPageState extends State<InvitationPage> {
             Text(l.allDay)
           else ...[
             Text(l.untilTime(formatClock(invitation.endUtc), minutes)),
-            Text(
-              localLabel(context, invitation.startUtc, scope.deviceZone),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            if (context.showLocalTime)
+              Text(
+                localLabel(context, invitation.startUtc, scope.deviceZone),
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
           ],
           const SizedBox(height: 16),
           if (invitation.organizer case final organizer?)

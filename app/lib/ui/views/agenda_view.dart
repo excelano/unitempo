@@ -90,8 +90,8 @@ class AgendaView extends StatelessWidget {
           subtitle: e.allDay
               ? null
               : Text(
-                  '${formatClock(e.startUtc)}–${formatClock(e.endUtc)} UTC · '
-                  '${localLabel(context, e.startUtc, zone)}',
+                  '${formatClock(e.startUtc)}–${formatClock(e.endUtc)} UTC'
+                  '${context.showLocalTime ? ' · ${localLabel(context, e.startUtc, zone)}' : ''}',
                 ),
           trailing: e.isPlain ? null : ResponseBadges(e, size: 14),
         ),

@@ -55,6 +55,7 @@ class Settings extends ChangeNotifier {
   TimeLocale? _invitationLocale;
   bool _courtesyLine = true;
   int? _firstDayOfWeek;
+  bool _showLocalTime = true;
 
   /// Completes when the latest change is written.
   Future<void> saved = Future.value();
@@ -70,6 +71,7 @@ class Settings extends ChangeNotifier {
         .firstOrNull;
     _courtesyLine = values['courtesyLine'] != false;
     _firstDayOfWeek = values['firstDayOfWeek'] as int?;
+    _showLocalTime = values['showLocalTime'] != false;
     notifyListeners();
   }
 
@@ -89,6 +91,10 @@ class Settings extends ChangeNotifier {
   int? get firstDayOfWeek => _firstDayOfWeek;
   set firstDayOfWeek(int? value) => _set(() => _firstDayOfWeek = value);
 
+  /// Whether local times are shown beside UTC.
+  bool get showLocalTime => _showLocalTime;
+  set showLocalTime(bool value) => _set(() => _showLocalTime = value);
+
   void _set(VoidCallback change) {
     change();
     notifyListeners();
@@ -97,6 +103,7 @@ class Settings extends ChangeNotifier {
       'invitationLocale': ?_invitationLocale?.name,
       'courtesyLine': _courtesyLine,
       'firstDayOfWeek': ?_firstDayOfWeek,
+      'showLocalTime': _showLocalTime,
     });
   }
 }

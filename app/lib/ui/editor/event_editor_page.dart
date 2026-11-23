@@ -727,12 +727,14 @@ class _Guides extends StatelessWidget {
               ],
             ),
             const Divider(height: 24),
-            Text(l.yourTime, style: heading),
-            _LocalTimeRow(
-              start: start,
-              zone: scope.deviceZone,
-              label: zoneAbbreviation(scope.deviceZone, start),
-            ),
+            if (context.showLocalTime) ...[
+              Text(l.yourTime, style: heading),
+              _LocalTimeRow(
+                start: start,
+                zone: scope.deviceZone,
+                label: zoneAbbreviation(scope.deviceZone, start),
+              ),
+            ],
             const SizedBox(height: 12),
             Text(l.theirTime, style: heading),
             if (counterpartZone case final zone?)

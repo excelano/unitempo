@@ -94,6 +94,20 @@ void main() {
     expect(top(switcher), greaterThan(top(title) + 20));
   });
 
+  testWidgets('local times can be switched off', (tester) async {
+    final scope = await _pump(tester);
+    expect(find.text('CDT'), findsOneWidget);
+    expect(find.text('Now 12:00 UTC · CDT Wed 07:00'), findsOneWidget);
+    scope.settings.showLocalTime = false;
+    await tester.pumpAndSettle();
+    expect(find.text('CDT'), findsNothing);
+    expect(find.text('19:00 −1d'), findsNothing);
+    expect(find.text('Now 12:00 UTC'), findsOneWidget);
+    await tester.tap(find.text('Lunch with Lena'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('CDT'), findsNothing);
+  });
+
   testWidgets('week view shows UTC days, events and the local scale', (
     tester,
   ) async {

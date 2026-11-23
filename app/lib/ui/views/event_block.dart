@@ -24,6 +24,7 @@ class EventBlock extends StatelessWidget {
     final text = awaiting ? scheme.onSurface : ink;
     final local = localTime(event.startUtc, AppScope.of(context).deviceZone);
     final flag = formatDayOffset(local.dayOffset);
+    final showLocal = context.showLocalTime;
     final localText =
         '${formatLocal(local, locale: context.timeLocale)}${flag.isEmpty ? '' : ' $flag'}';
     final title = TextStyle(
@@ -90,12 +91,12 @@ class EventBlock extends StatelessWidget {
                             if (timed)
                               Text(
                                 '${formatClock(event.startUtc)}–${formatClock(event.endUtc)}'
-                                '${roomy ? '' : '  $localText'}',
+                                '${roomy || !showLocal ? '' : '  $localText'}',
                                 style: detail,
                                 maxLines: 1,
                                 overflow: TextOverflow.clip,
                               ),
-                            if (roomy)
+                            if (roomy && showLocal)
                               Text(
                                 localText,
                                 style: detail.copyWith(

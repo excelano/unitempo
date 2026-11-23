@@ -420,5 +420,15 @@
   "watchInbox": "Look for invitations",
   "watchInboxHelp": "Unitempo reads this inbox for invitations, updates and cancellations, and marks the messages it handled.",
   "firstDayOfWeek": "First day of the week",
-  "followLanguage": "As the language has it"
+  "followLanguage": "As the language has it",
+  "showLocalTime": "Show local times",
+  "showLocalTimeHelp": "Beside UTC, in this device's time zone",
+  "nowUtc": "Now {utc} UTC",
+  "@nowUtc": {
+    "placeholders": {
+      "utc": {
+        "type": "String"
+      }
+    }
+  }
 }
