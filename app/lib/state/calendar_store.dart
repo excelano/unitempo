@@ -121,17 +121,17 @@ class CalendarStore extends ChangeNotifier {
   }
 
   /// The event with [uid] in a Google or Microsoft account that received
-  /// the invitation itself.
+  /// the invitation itself; where an account of the user's organizes it
+  /// and another was invited, the invited one, which is answered.
   Future<CalendarEvent?> findInvitation(
     String uid, {
     DateTime? occurrence,
   }) async {
-    for (final p in _providers.whereType<FindsInvitations>()) {
-      if (await p.findInvitation(uid, occurrence: occurrence) case final e?) {
-        return e;
-      }
-    }
-    return null;
+    final found = [
+      for (final p in _providers.whereType<FindsInvitations>())
+        ?await p.findInvitation(uid, occurrence: occurrence),
+    ];
+    return found.where((e) => e.isInvitation).firstOrNull ?? found.firstOrNull;
   }
 
   /// The addresses of the accounts that receive their own invitations.

@@ -10,12 +10,12 @@ import 'package:unitempo_core/unitempo_core.dart';
 /// A Google or Microsoft account, which receives invitations to its own
 /// address and holds [held].
 class Finder implements CalendarProvider, FindsInvitations {
-  Finder(this.held);
+  Finder(this.held, {this.accountId = 'me@gmail.example'});
 
   final Map<String, CalendarEvent> held;
 
   @override
-  String get accountId => 'me@gmail.example';
+  final String accountId;
 
   @override
   Future<List<Calendar>> listCalendars() async => const [];
@@ -316,6 +316,38 @@ void main() {
         toGmail(invitation(method: 'CANCEL', sequence: 1)),
       );
       expect(outcome.kind, Received.inCalendar);
+    });
+
+    test('the invited account wins over the organizer\'s own', () async {
+      final own = CalendarEvent(
+        providerId: 'primary/own',
+        accountId: 'me@gmail.example',
+        calendarId: 'primary',
+        title: 'Roadmap',
+        startUtc: DateTime.utc(2026, 12, 4, 15),
+        endUtc: DateTime.utc(2026, 12, 4, 15, 30),
+        userIsOrganizer: true,
+      );
+      final invited = CalendarEvent(
+        providerId: 'outlook/k65',
+        accountId: 'me@outlook.example',
+        calendarId: 'outlook',
+        title: 'Roadmap',
+        startUtc: DateTime.utc(2026, 12, 4, 15),
+        endUtc: DateTime.utc(2026, 12, 4, 15, 30),
+        userIsOrganizer: false,
+        userIsInvited: true,
+      );
+      final store = CalendarStore([
+        Finder({'k65@google.com': own}),
+        Finder({
+          'k65@google.com': invited,
+        }, accountId: 'me@outlook.example'),
+      ]);
+      final found = Invitations(store: store, kept: MemoryPendingStore());
+      await found.load();
+      final outcome = await found.receive(invitation());
+      expect(outcome.event?.providerId, 'outlook/k65');
     });
 
     test('a cancellation the account already removed says so', () async {
