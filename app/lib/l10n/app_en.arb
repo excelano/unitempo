@@ -243,6 +243,15 @@
   "settings": "Settings",
   "returnToApp": "Return to Unitempo",
   "signedInClose": "Signed in to Unitempo. You can close this tab.",
+  "answerInAppleApps": "Answer this invitation in Apple Calendar or Mail. iCloud does not send answers from other apps to the organizer.",
+  "appleId": "Apple Account email",
+  "appSpecificPassword": "App-specific password",
+  "connect": "Connect",
+  "connectICloud": "Connect an iCloud account",
+  "icloudPasswordHelp": "Unitempo signs in to iCloud with an app-specific password, not your Apple Account password. Create one at account.apple.com under Sign-In and Security.",
+  "icloudRefused": "iCloud did not accept this Apple Account and app-specific password.",
+  "icloudSignInTitle": "Connect iCloud",
+  "openAppleAccount": "Open account.apple.com",
   "signInFailed": "Sign-in did not finish: {reason}",
   "@signInFailed": {
     "placeholders": {

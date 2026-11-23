@@ -164,10 +164,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   ),
                 ],
                 selected: {?e.userResponse},
-                onSelectionChanged: (s) {
-                  if (s.isNotEmpty) _respond(s.single);
-                },
+                onSelectionChanged: e.canRespond
+                    ? (s) {
+                        if (s.isNotEmpty) _respond(s.single);
+                      }
+                    : null,
               ),
+              if (!e.canRespond) ...[
+                const SizedBox(height: 8),
+                Text(l.answerInAppleApps, style: theme.textTheme.bodySmall),
+              ],
             ],
             if (e.attendees.isNotEmpty) ...[
               const SizedBox(height: 24),

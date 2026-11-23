@@ -4,21 +4,31 @@
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
+import 'package:http/http.dart' as http;
 import 'package:unitempo_core/unitempo_core.dart';
 
 import 'secret_store.dart';
 
-enum AccountKind { google, microsoft }
+enum AccountKind { google, microsoft, icloud }
 
 class ConnectedAccount {
-  ConnectedAccount(this.kind, this.email, this.provider, this.tokens);
+  ConnectedAccount(
+    this.kind,
+    this.email,
+    this.provider, {
+    this.tokens,
+    this.password,
+  });
 
   final AccountKind kind;
   final String email;
   final CalendarProvider provider;
 
-  /// The latest tokens, replaced on every refresh.
-  OAuthTokens tokens;
+  /// The latest OAuth tokens, replaced on every refresh.
+  OAuthTokens? tokens;
+
+  /// An iCloud account's app-specific password.
+  final String? password;
 }
 
 typedef OpenBrowser = Future<void> Function(Uri url);
@@ -31,9 +41,13 @@ class Accounts extends ChangeNotifier {
     required this.secrets,
     required this.clients,
     required this.openBrowser,
+    this.httpClient,
   });
 
   final SecretStore secrets;
+
+  /// Carries iCloud's requests; null for the default client.
+  final http.Client? httpClient;
 
   /// The OAuth client for each kind of account this build can connect.
   final Map<AccountKind, OAuthClient> clients;
@@ -53,14 +67,19 @@ class Accounts extends ChangeNotifier {
         : (jsonDecode(stored) as List).cast<Map<String, Object?>>();
     _accounts = [
       for (final entry in entries)
-        if (AccountKind.values.asNameMap()[entry['kind']] case final kind?
-            when clients.containsKey(kind))
-          _account(
+        switch (AccountKind.values.asNameMap()[entry['kind']]) {
+          AccountKind.icloud => _icloud(
+            entry['email']! as String,
+            entry['password']! as String,
+          ),
+          final kind? when clients.containsKey(kind) => _account(
             kind,
             entry['email']! as String,
             OAuthTokens.fromJson(entry['tokens']! as Map<String, Object?>),
           ),
-    ];
+          _ => null,
+        },
+    ].nonNulls.toList();
     notifyListeners();
   }
 
@@ -81,6 +100,7 @@ class Accounts extends ChangeNotifier {
     );
     Future<String> token() async => tokens.accessToken;
     final email = await switch (kind) {
+      AccountKind.icloud => throw ArgumentError('iCloud signs in by password'),
       AccountKind.google => GoogleCalendarProvider(
         accountId: '',
         accessToken: token,
@@ -90,14 +110,40 @@ class Accounts extends ChangeNotifier {
         accessToken: token,
       ).accountAddress(),
     };
-    _accounts = [
-      for (final a in _accounts)
-        if (!(a.kind == kind && a.email == email)) a,
-      _account(kind, email, tokens),
-    ];
+    _replace(_account(kind, email, tokens));
     await _save();
     notifyListeners();
   }
+
+  /// Signs in to iCloud with an Apple ID and an app-specific password, and
+  /// keeps the account only once iCloud accepts them.
+  Future<void> connectICloud(String appleId, String password) async {
+    final account = _icloud(
+      appleId.trim().toLowerCase(),
+      password.trim().split(RegExp(r'\s+')).join('-'),
+    );
+    await (account.provider as ICloudCalendarProvider).verify();
+    _replace(account);
+    await _save();
+    notifyListeners();
+  }
+
+  void _replace(ConnectedAccount account) => _accounts = [
+    for (final a in _accounts)
+      if (!(a.kind == account.kind && a.email == account.email)) a,
+    account,
+  ];
+
+  ConnectedAccount _icloud(String appleId, String password) => ConnectedAccount(
+    AccountKind.icloud,
+    appleId,
+    ICloudCalendarProvider(
+      accountId: appleId,
+      password: password,
+      httpClient: httpClient,
+    ),
+    password: password,
+  );
 
   Future<void> disconnect(ConnectedAccount account) async {
     _accounts = [
@@ -131,14 +177,20 @@ class Accounts extends ChangeNotifier {
         accountId: email,
         accessToken: session.accessToken,
       ),
-    }, tokens);
+      AccountKind.icloud => throw ArgumentError('iCloud signs in by password'),
+    }, tokens: tokens);
   }
 
   Future<void> _save() => secrets.write(
     _key,
     jsonEncode([
       for (final a in _accounts)
-        {'kind': a.kind.name, 'email': a.email, 'tokens': a.tokens.toJson()},
+        {
+          'kind': a.kind.name,
+          'email': a.email,
+          if (a.tokens case final tokens?) 'tokens': tokens.toJson(),
+          'password': ?a.password,
+        },
     ]),
   );
 }

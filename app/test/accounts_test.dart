@@ -5,6 +5,8 @@ import 'dart:convert';
 
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:unitempo/accounts/accounts.dart';
 import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/l10n/app_localizations.dart';
@@ -92,6 +94,84 @@ void main() {
       ],
       ['me@contoso.com'],
     );
+  });
+
+  group('iCloud', () {
+    const multistatus = '<?xml version="1.0"?><multistatus xmlns="DAV:">';
+    final icloudServer = MockClient((r) async {
+      if (r.headers['authorization'] !=
+          'Basic ${base64.encode(utf8.encode('me@icloud.example:abcd-efgh-ijkl-mnop'))}') {
+        return http.Response('', 401);
+      }
+      return switch (r.url.path) {
+        '/' => http.Response(
+          '$multistatus<response><href>/</href><propstat><prop>'
+          '<current-user-principal><href>/1/principal/</href>'
+          '</current-user-principal></prop></propstat></response></multistatus>',
+          207,
+        ),
+        '/1/principal/' => http.Response(
+          '$multistatus<response><href>/1/principal/</href><propstat><prop>'
+          '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav">'
+          '<href xmlns="DAV:">/1/calendars/</href></calendar-home-set>'
+          '</prop></propstat></response></multistatus>',
+          207,
+        ),
+        _ => http.Response('$multistatus</multistatus>', 207),
+      };
+    });
+
+    Accounts icloudAccounts(SecretStore secrets) => Accounts(
+      secrets: secrets,
+      clients: const {},
+      openBrowser: (_) async {},
+      httpClient: icloudServer,
+    );
+
+    test('a stored iCloud account loads without an OAuth client', () async {
+      final secrets = MemorySecretStore()
+        ..values['accounts'] = jsonEncode([
+          {'kind': 'icloud', 'email': 'me@icloud.example', 'password': 'pw'},
+        ]);
+      final accounts = Accounts(
+        secrets: secrets,
+        clients: const {},
+        openBrowser: (_) async {},
+      );
+      await accounts.load();
+      expect(accounts.providers.single, isA<ICloudCalendarProvider>());
+      expect(accounts.accounts.single.kind, AccountKind.icloud);
+    });
+
+    test('connecting checks the password with iCloud, then keeps it', () async {
+      final secrets = MemorySecretStore();
+      final accounts = icloudAccounts(secrets);
+      await accounts.connectICloud(
+        ' Me@iCloud.example ',
+        'abcd efgh ijkl mnop',
+      );
+      expect(accounts.accounts.single.email, 'me@icloud.example');
+      expect(jsonDecode(secrets.values['accounts']!), [
+        {
+          'kind': 'icloud',
+          'email': 'me@icloud.example',
+          'password': 'abcd-efgh-ijkl-mnop',
+        },
+      ]);
+    });
+
+    test('a refused password is not kept', () async {
+      final secrets = MemorySecretStore();
+      final accounts = icloudAccounts(secrets);
+      await expectLater(
+        accounts.connectICloud('me@icloud.example', 'wrong'),
+        throwsA(
+          isA<ProviderException>().having((e) => e.statusCode, 'status', 401),
+        ),
+      );
+      expect(accounts.accounts, isEmpty);
+      expect(secrets.values, isEmpty);
+    });
   });
 
   test(

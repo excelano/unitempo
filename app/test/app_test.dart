@@ -2,6 +2,8 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo/accounts/accounts.dart';
 import 'package:unitempo/accounts/secret_store.dart';
@@ -20,18 +22,22 @@ Future<AppScope> _pump(
   WidgetTester tester, {
   Locale? locale,
   Size size = const Size(1280, 900),
+  Accounts? accounts,
+  CalendarStore? store,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   final scope = AppScope(
     settings: Settings()..appLocale = locale,
-    accounts: Accounts(
-      secrets: MemorySecretStore(),
-      clients: const {},
-      openBrowser: (_) async {},
-    ),
-    store: CalendarStore([SampleProvider(now: _now)]),
+    accounts:
+        accounts ??
+        Accounts(
+          secrets: MemorySecretStore(),
+          clients: const {},
+          openBrowser: (_) async {},
+        ),
+    store: store ?? CalendarStore([SampleProvider(now: _now)]),
     deviceZone: 'America/Chicago',
     clock: () => _now,
     child: const UnitempoApp(),
@@ -188,4 +194,121 @@ void main() {
     await tester.pumpAndSettle();
     expect(scope.store.events.map((e) => e.title), contains('Sync'));
   });
+
+  testWidgets('the iCloud sign-in fits a phone, in German', (tester) async {
+    await _pump(tester, locale: const Locale('de'), size: const Size(411, 915));
+    await tester.tap(find.byTooltip('Mehr'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Konten'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('iCloud-Konto verbinden'));
+    await tester.pumpAndSettle();
+    expect(find.text('iCloud verbinden'), findsOneWidget);
+  });
+
+  testWidgets('an iCloud sign-in iCloud refuses says so and keeps nothing', (
+    tester,
+  ) async {
+    final secrets = MemorySecretStore();
+    final accounts = Accounts(
+      secrets: secrets,
+      clients: const {},
+      openBrowser: (_) async {},
+      httpClient: MockClient((_) async => http.Response('', 401)),
+    );
+    await _pump(tester, accounts: accounts);
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Connect an iCloud account'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Apple Account email'),
+      'me@icloud.example',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextField, 'App-specific password'),
+      'abcd-efgh-ijkl-mnop',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Connect'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'iCloud did not accept this Apple Account and app-specific password.',
+      ),
+      findsOneWidget,
+    );
+    expect(secrets.values, isEmpty);
+  });
+
+  testWidgets('an iCloud invitation is answered in Apple\'s apps', (
+    tester,
+  ) async {
+    final invitation = CalendarEvent(
+      providerId: 'home/k65.ics',
+      accountId: 'me@icloud.example',
+      calendarId: 'home',
+      title: 'Roadmap',
+      startUtc: DateTime.utc(2026, 3, 11, 15),
+      endUtc: DateTime.utc(2026, 3, 11, 16),
+      organizerEmail: 'troop@gmail.example',
+      userIsOrganizer: false,
+      userIsInvited: true,
+      canRespond: false,
+      attendees: const [
+        Attendee(
+          email: 'me@icloud.example',
+          status: AttendeeStatus.needsAction,
+        ),
+      ],
+    );
+    await _pump(tester, store: CalendarStore([_OneEvent(invitation)]));
+    await tester.tap(find.text('Roadmap'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        'Answer this invitation in Apple Calendar or Mail. iCloud does not '
+        'send answers from other apps to the organizer.',
+      ),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Accept'), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(find.text('Your answer'), findsNothing);
+  });
+}
+
+/// A provider with one event, on one calendar.
+class _OneEvent implements CalendarProvider {
+  _OneEvent(this.event);
+
+  final CalendarEvent event;
+
+  @override
+  String get accountId => event.accountId;
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    Calendar(
+      id: event.calendarId,
+      accountId: event.accountId,
+      name: 'Home',
+      writable: true,
+    ),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) async => [event];
+
+  @override
+  Future<CalendarEvent> getEvent(String id) async => event;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

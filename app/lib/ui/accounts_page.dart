@@ -10,6 +10,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import '../app.dart';
+import 'icloud_sign_in.dart';
 import '../l10n/app_localizations.dart';
 
 const _returnLink = 'com.excelano.unitempo://signed-in';
@@ -134,6 +135,7 @@ class _AccountsPageState extends State<AccountsPage> {
                 subtitle: Text(switch (a.kind) {
                   AccountKind.google => 'Google',
                   AccountKind.microsoft => 'Microsoft',
+                  AccountKind.icloud => 'iCloud',
                 }),
                 trailing: TextButton(
                   onPressed: () => _disconnect(a),
@@ -163,6 +165,13 @@ class _AccountsPageState extends State<AccountsPage> {
                         : const Icon(Icons.add),
                     label: Text(label),
                   ),
+                FilledButton.icon(
+                  onPressed: _connecting != null
+                      ? null
+                      : () => showICloudSignIn(context),
+                  icon: const Icon(Icons.add),
+                  label: Text(l.connectICloud),
+                ),
               ],
             ),
             if (_cancel case final cancel?)
