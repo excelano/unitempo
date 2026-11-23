@@ -17,6 +17,7 @@ import 'package:unitempo/state/invitations.dart';
 import 'package:unitempo/ui/open_invitation.dart';
 import 'package:unitempo/state/settings.dart';
 import 'package:unitempo/ui/editor/event_editor_page.dart';
+import 'package:unitempo/ui/home_page.dart';
 import 'package:unitempo/ui/views/event_block.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
@@ -74,6 +75,18 @@ void main() {
     await _pump(tester, locale: const Locale('de'));
     expect(find.text('So 8'), findsNothing);
     expect(find.text('So 15'), findsOneWidget);
+  });
+
+  testWidgets('on a wide window the view switcher shares the title row', (
+    tester,
+  ) async {
+    double top(Finder f) => tester.getCenter(f).dy;
+    await _pump(tester, size: const Size(1280, 900));
+    final title = find.text('March 2026 · Week 11');
+    final switcher = find.byType(SegmentedButton<CalendarView>);
+    expect((top(switcher) - top(title)).abs(), lessThan(20));
+    await _pump(tester, size: const Size(800, 900));
+    expect(top(switcher), greaterThan(top(title) + 20));
   });
 
   testWidgets('week view shows UTC days, events and the local scale', (

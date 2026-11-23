@@ -148,6 +148,21 @@ class _HomePageState extends State<HomePage> {
     void openPage(Widget page) =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 
+    final switcher = SegmentedButton<CalendarView>(
+      showSelectedIcon: false,
+      segments: [
+        ButtonSegment(value: CalendarView.day, label: Text(l.viewDay)),
+        ButtonSegment(value: CalendarView.week, label: Text(l.viewWeek)),
+        ButtonSegment(value: CalendarView.month, label: Text(l.viewMonth)),
+        ButtonSegment(value: CalendarView.agenda, label: Text(l.viewAgenda)),
+      ],
+      selected: {_view},
+      onSelectionChanged: (s) => _go(_anchor!, s.single),
+    );
+
+    /// Wide enough for the switcher beside the title, saving a row.
+    final wide = MediaQuery.sizeOf(context).width >= 1000;
+
     return Scaffold(
       appBar: AppBar(
         title: Column(
@@ -166,6 +181,7 @@ class _HomePageState extends State<HomePage> {
           ],
         ),
         actions: [
+          if (wide) ...[switcher, const SizedBox(width: 16)],
           if (!phone)
             IconButton(
               tooltip: l.previous,
@@ -229,32 +245,15 @@ class _HomePageState extends State<HomePage> {
           ],
           const SizedBox(width: 8),
         ],
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
-          child: Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: SegmentedButton<CalendarView>(
-              showSelectedIcon: false,
-              segments: [
-                ButtonSegment(value: CalendarView.day, label: Text(l.viewDay)),
-                ButtonSegment(
-                  value: CalendarView.week,
-                  label: Text(l.viewWeek),
+        bottom: wide
+            ? null
+            : PreferredSize(
+                preferredSize: const Size.fromHeight(52),
+                child: Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: switcher,
                 ),
-                ButtonSegment(
-                  value: CalendarView.month,
-                  label: Text(l.viewMonth),
-                ),
-                ButtonSegment(
-                  value: CalendarView.agenda,
-                  label: Text(l.viewAgenda),
-                ),
-              ],
-              selected: {_view},
-              onSelectionChanged: (s) => _go(_anchor!, s.single),
-            ),
-          ),
-        ),
+              ),
       ),
       body: ListenableBuilder(
         listenable: scope.store,
