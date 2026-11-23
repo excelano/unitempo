@@ -7,6 +7,11 @@ DateTime utcDay(DateTime instant) {
   return DateTime.utc(t.year, t.month, t.day);
 }
 
+/// The first day of [day]'s week, the week starting on [firstWeekday]
+/// ([DateTime.monday] to [DateTime.sunday]).
+DateTime weekStartOf(DateTime day, int firstWeekday) =>
+    utcDay(day).subtract(Duration(days: (day.weekday - firstWeekday) % 7));
+
 /// The Monday of [day]'s ISO week.
 DateTime mondayOf(DateTime day) =>
     utcDay(day).subtract(Duration(days: day.weekday - 1));

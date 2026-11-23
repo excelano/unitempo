@@ -57,6 +57,27 @@ class SettingsPage extends StatelessWidget {
               ],
               onChanged: (t) => settings.invitationLocale = t,
             ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<int?>(
+              initialValue: settings.firstDayOfWeek,
+              isExpanded: true,
+              decoration: InputDecoration(
+                labelText: l.firstDayOfWeek,
+                border: const OutlineInputBorder(),
+              ),
+              items: [
+                DropdownMenuItem(value: null, child: Text(l.followLanguage)),
+                DropdownMenuItem(
+                  value: DateTime.monday,
+                  child: Text(context.timeLocale.weekday(DateTime.monday)),
+                ),
+                DropdownMenuItem(
+                  value: DateTime.sunday,
+                  child: Text(context.timeLocale.weekday(DateTime.sunday)),
+                ),
+              ],
+              onChanged: (day) => settings.firstDayOfWeek = day,
+            ),
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,

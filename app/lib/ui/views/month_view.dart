@@ -26,23 +26,25 @@ class MonthView extends StatelessWidget {
   final ValueChanged<DateTime> onDay;
   final ValueChanged<CalendarEvent> onEvent;
 
-  static DateTime firstShown(DateTime month) => mondayOf(month);
+  static DateTime firstShown(DateTime month, int firstWeekday) =>
+      weekStartOf(month, firstWeekday);
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final locale = context.timeLocale;
-    final first = firstShown(month);
+    final firstWeekday = context.firstWeekday;
+    final first = firstShown(month, firstWeekday);
     return Column(
       children: [
         Row(
           children: [
-            for (var d = 1; d <= 7; d++)
+            for (var i = 0; i < 7; i++)
               Expanded(
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: Text(
-                    locale.shortWeekday(d),
+                    locale.shortWeekday((firstWeekday - 1 + i) % 7 + 1),
                     textAlign: TextAlign.center,
                     style: theme.textTheme.labelMedium,
                   ),

@@ -8,6 +8,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
 import '../state/invitations.dart';
+import '../state/settings.dart';
 import 'accounts_page.dart';
 import 'invitation_page.dart';
 import 'open_invitation.dart';
@@ -34,7 +35,16 @@ class HomePage extends StatefulWidget {
 class _HomePageState extends State<HomePage> {
   var _view = CalendarView.week;
   DateTime? _anchor;
+  int? _firstWeekday;
+  Settings? _settings;
   late final Timer _tick;
+
+  /// Loads the shown range again when weeks now start on another day.
+  void _weekStartChanged() {
+    if (!mounted || context.firstWeekday == _firstWeekday) return;
+    _firstWeekday = context.firstWeekday;
+    _go(_anchor!);
+  }
 
   @override
   void initState() {
@@ -45,23 +55,36 @@ class _HomePageState extends State<HomePage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_anchor == null) _go(utcDay(AppScope.of(context).nowUtc()));
+    if (_anchor == null) {
+      _settings = AppScope.of(context).settings..addListener(_weekStartChanged);
+      _firstWeekday = context.firstWeekday;
+      _go(utcDay(AppScope.of(context).nowUtc()));
+    }
   }
 
   @override
   void dispose() {
+    _settings?.removeListener(_weekStartChanged);
     _tick.cancel();
     super.dispose();
   }
+
+  DateTime get _weekStart => weekStartOf(_anchor!, context.firstWeekday);
+
+  /// The Monday of the ISO week the shown week mostly falls in.
+  DateTime get _weekMonday => mondayOf(addDays(_weekStart, 3));
 
   (DateTime, DateTime) get _range {
     final anchor = _anchor!;
     return switch (_view) {
       CalendarView.day => (anchor, addDays(anchor, 1)),
-      CalendarView.week => (mondayOf(anchor), addDays(mondayOf(anchor), 7)),
+      CalendarView.week => (_weekStart, addDays(_weekStart, 7)),
       CalendarView.month => (
-        MonthView.firstShown(firstOfMonth(anchor)),
-        addDays(MonthView.firstShown(firstOfMonth(anchor)), 42),
+        MonthView.firstShown(firstOfMonth(anchor), context.firstWeekday),
+        addDays(
+          MonthView.firstShown(firstOfMonth(anchor), context.firstWeekday),
+          42,
+        ),
       ),
       CalendarView.agenda => (anchor, addDays(anchor, _agendaDays)),
     };
@@ -92,8 +115,8 @@ class _HomePageState extends State<HomePage> {
     return switch (_view) {
       CalendarView.day => formatDate(anchor, locale: locale),
       CalendarView.week => context.l10n.weekTitle(
-        '${locale.month(mondayOf(anchor).month)} ${mondayOf(anchor).year}',
-        _isoWeek(mondayOf(anchor)),
+        '${locale.month(_weekMonday.month)} ${_weekMonday.year}',
+        _isoWeek(_weekMonday),
       ),
       CalendarView.month => '${locale.month(anchor.month)} ${anchor.year}',
       CalendarView.agenda => context.l10n.agendaTitle(

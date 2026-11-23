@@ -53,11 +53,13 @@ Future<void> main() async {
       accounts.providers.isEmpty ? [sample] : accounts.providers,
     ),
   );
+  final settings = Settings(kept: FileSettingsStore());
+  await settings.load();
   final invitations = Invitations(store: store, kept: FilePendingStore());
   await invitations.load();
   runApp(
     AppScope(
-      settings: Settings(),
+      settings: settings,
       accounts: accounts,
       store: store,
       invitations: invitations,

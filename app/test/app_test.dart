@@ -60,13 +60,29 @@ Future<AppScope> _pump(
 }
 
 void main() {
+  testWidgets('a week starts on Sunday in English, Monday in German, or as '
+      'set', (tester) async {
+    double left(String text) => tester.getTopLeft(find.text(text)).dx;
+    final scope = await _pump(tester);
+    expect(left('Sun 8'), lessThan(left('Mon 9')));
+    expect(find.text('Sun 15'), findsNothing);
+    expect(find.text('March 2026 · Week 11'), findsOneWidget);
+    scope.settings.firstDayOfWeek = DateTime.monday;
+    await tester.pumpAndSettle();
+    expect(left('Mon 9'), lessThan(left('Sun 15')));
+    expect(find.text('Sun 8'), findsNothing);
+    await _pump(tester, locale: const Locale('de'));
+    expect(find.text('So 8'), findsNothing);
+    expect(find.text('So 15'), findsOneWidget);
+  });
+
   testWidgets('week view shows UTC days, events and the local scale', (
     tester,
   ) async {
     await _pump(tester);
     expect(find.text('March 2026 · Week 11'), findsOneWidget);
     expect(find.text('Mon 9'), findsOneWidget);
-    expect(find.text('Focus block'), findsOneWidget);
+    expect(find.text('Lunch with Lena'), findsOneWidget);
     expect(find.text('19:00 −1d'), findsOneWidget);
     expect(find.text('CDT'), findsOneWidget);
   });

@@ -1,14 +1,77 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
-/// User preferences, held in memory.
+/// Where the preferences are kept between runs.
+abstract interface class SettingsStore {
+  Future<Map<String, Object?>> read();
+  Future<void> write(Map<String, Object?> values);
+}
+
+/// A JSON file in the app's support folder.
+class FileSettingsStore implements SettingsStore {
+  Future<File> get _file async =>
+      File('${(await getApplicationSupportDirectory()).path}/settings.json');
+
+  @override
+  Future<Map<String, Object?>> read() async {
+    final file = await _file;
+    if (!await file.exists()) return const {};
+    return (jsonDecode(await file.readAsString()) as Map)
+        .cast<String, Object?>();
+  }
+
+  @override
+  Future<void> write(Map<String, Object?> values) async {
+    final file = await _file;
+    await file.parent.create(recursive: true);
+    await file.writeAsString(jsonEncode(values));
+  }
+}
+
+class MemorySettingsStore implements SettingsStore {
+  var values = <String, Object?>{};
+
+  @override
+  Future<Map<String, Object?>> read() async => values;
+
+  @override
+  Future<void> write(Map<String, Object?> values) async =>
+      this.values = Map.of(values);
+}
+
+/// User preferences, kept on the device.
 class Settings extends ChangeNotifier {
+  Settings({SettingsStore? kept}) : _kept = kept ?? MemorySettingsStore();
+
+  final SettingsStore _kept;
   Locale? _appLocale;
   TimeLocale? _invitationLocale;
   bool _courtesyLine = true;
+  int? _firstDayOfWeek;
+
+  /// Completes when the latest change is written.
+  Future<void> saved = Future.value();
+
+  Future<void> load() async {
+    final values = await _kept.read();
+    _appLocale = switch (values['appLocale']) {
+      final String code => Locale(code),
+      _ => null,
+    };
+    _invitationLocale = TimeLocale.values
+        .where((t) => t.name == values['invitationLocale'])
+        .firstOrNull;
+    _courtesyLine = values['courtesyLine'] != false;
+    _firstDayOfWeek = values['firstDayOfWeek'] as int?;
+    notifyListeners();
+  }
 
   /// Null follows the system language.
   Locale? get appLocale => _appLocale;
@@ -22,8 +85,18 @@ class Settings extends ChangeNotifier {
   bool get courtesyLine => _courtesyLine;
   set courtesyLine(bool value) => _set(() => _courtesyLine = value);
 
+  /// [DateTime.monday] or [DateTime.sunday]; null follows the language.
+  int? get firstDayOfWeek => _firstDayOfWeek;
+  set firstDayOfWeek(int? value) => _set(() => _firstDayOfWeek = value);
+
   void _set(VoidCallback change) {
     change();
     notifyListeners();
+    saved = _kept.write({
+      'appLocale': ?_appLocale?.languageCode,
+      'invitationLocale': ?_invitationLocale?.name,
+      'courtesyLine': _courtesyLine,
+      'firstDayOfWeek': ?_firstDayOfWeek,
+    });
   }
 }

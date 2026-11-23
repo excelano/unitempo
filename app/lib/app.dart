@@ -106,6 +106,15 @@ extension AppContext on BuildContext {
   TimeLocale get invitationLocale =>
       AppScope.of(this).settings.invitationLocale ?? timeLocale;
 
+  /// The weekday weeks start on: the setting, or else the language's own
+  /// first day of the week.
+  int get firstWeekday =>
+      AppScope.of(this).settings.firstDayOfWeek ??
+      switch (MaterialLocalizations.of(this).firstDayOfWeekIndex) {
+        0 => DateTime.sunday,
+        final index => index,
+      };
+
   /// A window narrower than 600 logical pixels, laid out for a phone.
   bool get isPhone => MediaQuery.sizeOf(this).width < 600;
 }
