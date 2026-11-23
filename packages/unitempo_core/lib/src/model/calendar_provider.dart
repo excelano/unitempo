@@ -1,6 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import '../mail/imip.dart';
 import '../time/recurrence.dart';
 import 'calendar.dart';
 import 'calendar_event.dart';
@@ -41,6 +42,16 @@ abstract interface class CalendarProvider {
   Future<void> cancelEvent(String id);
 
   Future<void> cancelOccurrence(String seriesId, DateTime occurrenceStartUtc);
+}
+
+/// A provider whose invitations from outside organizers are answered by
+/// mail ([CalendarEvent.answerByMail]): Unitempo sends the answer and the
+/// provider keeps it on the event.
+abstract interface class AnswersByMail {
+  Future<MailInvitation> mailInvitation(String id);
+
+  /// Records [response] on the user's copy without telling anyone.
+  Future<void> saveAnswer(String id, Response response);
 }
 
 /// A provider refused or failed a request.

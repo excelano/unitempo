@@ -28,6 +28,7 @@ final class CalendarEvent {
     this.userIsInvited = false,
     this.userResponse,
     this.canRespond = true,
+    this.answerByMail = false,
     this.answersByMailMayBeMissing = false,
     List<Attendee> attendees = const [],
     this.location,
@@ -64,6 +65,10 @@ final class CalendarEvent {
   /// organizer, so the user answers it in another app.
   final bool canRespond;
 
+  /// True when the answer goes to the organizer as mail sent by Unitempo
+  /// rather than through the provider.
+  final bool answerByMail;
+
   /// True on the user's meeting when some attendees' answers go by mail to
   /// the organizer's address and never reach the provider, so their status
   /// can stay unanswered here.
@@ -98,6 +103,7 @@ final class CalendarEvent {
     userIsInvited: userIsInvited,
     userResponse: userResponse ?? this.userResponse,
     canRespond: canRespond,
+    answerByMail: answerByMail,
     answersByMailMayBeMissing: answersByMailMayBeMissing,
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,

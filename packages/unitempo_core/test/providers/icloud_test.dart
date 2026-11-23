@@ -187,6 +187,20 @@ final _homeEvents = _multistatus(
         ]),
       ) +
       _dataResponse(
+        '${_home}offsite.ics',
+        _ics([
+          'BEGIN:VEVENT',
+          'UID:offsite@example.com',
+          'SUMMARY:Offsite',
+          'DTSTART:20261207T150000Z',
+          'DTEND:20261207T160000Z',
+          'ORGANIZER;SCHEDULE-AGENT=NONE:mailto:boss@example.com',
+          'ATTENDEE;PARTSTAT=TENTATIVE;SCHEDULE-AGENT=NONE:mailto:me@work.example',
+          'ATTENDEE;PARTSTAT=ACCEPTED:mailto:colleague@example.com',
+          'END:VEVENT',
+        ]),
+      ) +
+      _dataResponse(
         '${_home}holiday.ics',
         _ics([
           'BEGIN:VEVENT',
@@ -317,18 +331,31 @@ void main() {
         );
       });
 
-      test(
-        'an invitation added by Apple\'s apps is shown, not answered here',
-        () {
-          final roadmap = byTitle('Roadmap');
-          expect(roadmap.providerId, '$_homeId/k65%40google.com.ics');
-          expect(roadmap.isInvitation, isTrue);
-          expect(roadmap.awaitingAnswer, isTrue);
-          expect(roadmap.canRespond, isFalse);
-          expect(roadmap.organizerEmail, 'troop@gmail.example');
-          expect([for (final a in roadmap.attendees) a.email], [_me]);
-        },
-      );
+      test('an invitation added by Apple\'s apps is answered by mail', () {
+        final roadmap = byTitle('Roadmap');
+        expect(roadmap.providerId, '$_homeId/k65%40google.com.ics');
+        expect(roadmap.isInvitation, isTrue);
+        expect(roadmap.awaitingAnswer, isTrue);
+        expect(roadmap.canRespond, isTrue);
+        expect(roadmap.answerByMail, isTrue);
+        expect(roadmap.organizerEmail, 'troop@gmail.example');
+        expect([for (final a in roadmap.attendees) a.email], [_me]);
+      });
+
+      test('an invitation added by Apple\'s apps to an address iCloud does not '
+          'list is still the user\'s', () {
+        final offsite = byTitle('Offsite');
+        expect(offsite.isInvitation, isTrue);
+        expect(offsite.answerByMail, isTrue);
+        expect(offsite.userResponse, Response.tentative);
+      });
+
+      test('the user\'s own meetings are not answered by mail', () {
+        expect(events.where((e) => e.answerByMail).map((e) => e.title), {
+          'Roadmap',
+          'Offsite',
+        });
+      });
 
       test('an all-day event keeps its date as a UTC day', () {
         final holiday = byTitle('Holiday');
@@ -623,7 +650,125 @@ void main() {
       expect(occurrence.seriesId, '$_homeId/weekly.ics');
     });
 
-    test('answering is left to Apple\'s apps', () async {
+    test('the account\'s mail addresses, as iCloud lists them', () async {
+      final dav = FakeDav(withHome({}));
+      expect(await dav.provider().mailAddresses(), [_me, 'me@icloud.example']);
+    });
+
+    group('answering by mail', () {
+      final invitation = _ics([
+        'BEGIN:VEVENT',
+        'UID:k65@google.com',
+        'SUMMARY:Roadmap',
+        'SEQUENCE:3',
+        'DTSTART:20261204T150000Z',
+        'DTEND:20261204T153000Z',
+        'ORGANIZER;CN=Troop;EMAIL=troop@gmail.example;SCHEDULE-AGENT=NONE:'
+            'mailto:troop@gmail.example',
+        'ATTENDEE;CN=me@example.com;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;'
+            'SCHEDULE-AGENT=NONE:mailto:me@example.com',
+        'X-APPLE-TRAVEL-ADVISORY-BEHAVIOR:AUTOMATIC',
+        'BEGIN:VALARM',
+        'TRIGGER:-PT15M',
+        'ACTION:DISPLAY',
+        'END:VALARM',
+        'END:VEVENT',
+      ]);
+      final series = _ics([
+        'BEGIN:VEVENT',
+        'UID:weekly@google.com',
+        'SUMMARY:Weekly',
+        'DTSTART;TZID=America/Chicago:20261207T110000',
+        'DTEND;TZID=America/Chicago:20261207T113000',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'ORGANIZER;SCHEDULE-AGENT=NONE:mailto:troop@gmail.example',
+        'ATTENDEE;PARTSTAT=NEEDS-ACTION;SCHEDULE-AGENT=NONE:mailto:me@icloud.example',
+        'END:VEVENT',
+      ]);
+      final href = '$_home${Uri.encodeComponent('k65@google.com')}.ics';
+      final id = '$_homeId/${Uri.encodeComponent('k65@google.com.ics')}';
+      late FakeDav dav;
+      setUp(() {
+        dav = FakeDav(
+          withHome({
+            'GET $href': (_) => (200, invitation, const {'etag': '"i1"'}),
+            'PUT $href': (_) => (204, '', const {}),
+            'GET ${_home}weekly.ics': (_) =>
+                (200, series, const {'etag': '"w1"'}),
+            'PUT ${_home}weekly.ics': (_) => (204, '', const {}),
+          }),
+        );
+      });
+
+      test('the invitation as the answer needs it', () async {
+        final mail = await dav.provider().mailInvitation(id);
+        expect(mail.uid, 'k65@google.com');
+        expect(mail.sequence, 3);
+        expect(mail.organizer, 'troop@gmail.example');
+        expect(mail.title, 'Roadmap');
+        expect(mail.startUtc, DateTime.utc(2026, 12, 4, 15));
+        expect(mail.recurrenceId, isNull);
+        expect(mail.invitedAddress, _me);
+      });
+
+      test('one occurrence carries its RECURRENCE-ID', () async {
+        final mail = await dav.provider().mailInvitation(
+          '$_homeId/weekly.ics@20261214T170000Z',
+        );
+        expect(mail.uid, 'weekly@google.com');
+        expect(mail.sequence, 0);
+        expect(mail.recurrenceId, DateTime.utc(2026, 12, 14, 17));
+        expect(mail.startUtc, DateTime.utc(2026, 12, 14, 17));
+        expect(mail.invitedAddress, 'me@icloud.example');
+      });
+
+      test(
+        'the answer is saved on the copy, leaving the rest as it was',
+        () async {
+          await dav.provider().saveAnswer(id, Response.accepted);
+          final put = dav.last('PUT');
+          expect(put.headers['if-match'], '"i1"');
+          final event = IcalComponent.parse(put.body).components.single;
+          final me = event.property('ATTENDEE')!;
+          expect(me.params['PARTSTAT'], 'ACCEPTED');
+          expect(me.params['SCHEDULE-AGENT'], 'NONE');
+          expect(me.params.containsKey('RSVP'), isFalse);
+          expect(event.text('SEQUENCE'), '3');
+          expect(event.text('X-APPLE-TRAVEL-ADVISORY-BEHAVIOR'), 'AUTOMATIC');
+          expect(event.components.single.name, 'VALARM');
+        },
+      );
+
+      test(
+        'an answer to one occurrence is saved as an override in the series\' zone',
+        () async {
+          await dav.provider().saveAnswer(
+            '$_homeId/weekly.ics@20261214T170000Z',
+            Response.declined,
+          );
+          final events = IcalComponent.parse(dav.last('PUT').body).components;
+          expect(events, hasLength(2));
+          final master = events.first;
+          expect(
+            master.property('ATTENDEE')!.params['PARTSTAT'],
+            'NEEDS-ACTION',
+          );
+          final override = events.last;
+          final rid = override.property('RECURRENCE-ID')!;
+          expect(rid.params['TZID'], 'America/Chicago');
+          expect(rid.value, '20261214T110000');
+          expect(override.property('RRULE'), isNull);
+          expect(override.text('DTSTART'), '20261214T170000Z');
+          expect(override.text('DTEND'), '20261214T173000Z');
+          expect(override.text('UID'), 'weekly@google.com');
+          expect(override.property('ATTENDEE')!.params['PARTSTAT'], 'DECLINED');
+          final ics = IcalComponent.parse(dav.last('PUT').body);
+          expect(icalInstant(rid, ics), DateTime.utc(2026, 12, 14, 17));
+        },
+      );
+    });
+
+    test('answering through iCloud is left to Apple\'s apps', () async {
       final dav = FakeDav(withHome({}));
       await expectLater(
         dav.provider().respond('$_homeId/x.ics', Response.accepted),
