@@ -231,7 +231,8 @@ void main() {
     });
 
     test('whether a CalDAV account mails cancellations is left to the '
-        'server until the user chooses, and the choice is kept', () async {
+        'server until the user chooses, and the choice is kept, also on '
+        'signing in again', () async {
       final secrets = MemorySecretStore();
       final server = MockClient(
         (r) async => switch (r.url.path) {
@@ -267,6 +268,8 @@ void main() {
       expect(await accounts.mailsCancellations(account), isFalse);
       final again = open();
       await again.load();
+      expect(await again.mailsCancellations(again.accounts.single), isFalse);
+      await again.connectCalDav('dav.example.org', 'me', 'secret');
       expect(await again.mailsCancellations(again.accounts.single), isFalse);
     });
 

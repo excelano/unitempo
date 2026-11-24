@@ -284,7 +284,17 @@ class Accounts extends ChangeNotifier {
     var address = server.trim();
     if (!address.contains('://')) address = 'https://$address';
     if (!address.endsWith('/')) address = '$address/';
-    final account = _caldav(address, username.trim(), password);
+    final user = username.trim();
+    final before = _accounts
+        .where((a) => a.kind == AccountKind.caldav && a.email == user)
+        .firstOrNull;
+    final account = _caldav(
+      address,
+      user,
+      password,
+      mailCancellations:
+          (before?.provider as CalDavCalendarProvider?)?.mailCancellations,
+    );
     await account.provider.listCalendars();
     _replace(account);
     await _save();
