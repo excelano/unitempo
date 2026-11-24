@@ -98,6 +98,22 @@ void main() {
     );
   });
 
+  test('a German decline reads as Outlook writes it, apart from a '
+      'cancellation', () {
+    final message = imipReply(
+      invitation,
+      Response.declined,
+      from: 'me@icloud.example',
+      now: now,
+      locale: TimeLocale.de,
+    );
+    expect(message.subject, 'Abgelehnt: Roadmap');
+    expect(
+      message.text,
+      startsWith('me@icloud.example hat abgelehnt: Roadmap'),
+    );
+  });
+
   test('a cancellation names the attendee, raises SEQUENCE and keeps the '
       'series rule', () {
     final calendar = IcalComponent.parse(

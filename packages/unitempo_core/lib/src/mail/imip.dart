@@ -163,5 +163,5 @@ String _partstat(Response response) => switch (response) {
         'Mit Vorbehalt',
         'hat mit Vorbehalt zugesagt',
       ),
-      (TimeLocale.de, Response.declined) => ('Abgesagt', 'hat abgesagt'),
+      (TimeLocale.de, Response.declined) => ('Abgelehnt', 'hat abgelehnt'),
     };

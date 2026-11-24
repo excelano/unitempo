@@ -113,7 +113,7 @@
   "startHelp": "UTC-Zeit eingeben oder eine Zeit mit Versatz einfügen, etwa 2026-03-13T10:00-05:00",
   "startUtc": "Beginn (UTC)",
   "statusAccepted": "Zugesagt",
-  "statusDeclined": "Abgesagt",
+  "statusDeclined": "Abgelehnt",
   "statusNeedsAction": "Noch keine Antwort",
   "statusTentative": "Vielleicht",
   "tentative": "Vielleicht",
