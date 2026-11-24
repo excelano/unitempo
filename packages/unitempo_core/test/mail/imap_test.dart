@@ -211,4 +211,22 @@ void main() {
     expect(fake.closed, isTrue);
     expect(fake.written, hasLength(1));
   });
+  test('the messages carrying a keyword are read from their flags, not '
+      'searched for, since iCloud Mail searches no keywords', () async {
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '* 1 FETCH (UID 4 FLAGS (\\Seen \$UnitempoAnswered))\r\n'
+          '* 2 FETCH (UID 9 FLAGS (\\Seen))\r\n'
+          '* 3 FETCH (UID 10 FLAGS ())\r\n'
+          'A2 OK\r\n',
+    ]);
+    final session = await open(fake);
+    expect(
+      await session.withKeyword([4, 9, 10], r'$UnitempoAnswered'),
+      {4},
+    );
+    expect(fake.written.last, 'A2 UID FETCH 4,9:10 (FLAGS)\r\n');
+    expect(await session.withKeyword([], r'$UnitempoAnswered'), isEmpty);
+  });
 }

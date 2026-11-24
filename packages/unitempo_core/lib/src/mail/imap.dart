@@ -158,6 +158,27 @@ final class ImapSession {
     throw MailException(0, 'message $uid has no part ${part.section}');
   }
 
+  /// Those of [uids] whose flags carry [keyword], read from the flags
+  /// themselves: iCloud Mail keeps keywords but does not search for them.
+  Future<Set<int>> withKeyword(List<int> uids, String keyword) async {
+    final found = <int>{};
+    final sorted = [...uids]..sort();
+    for (var i = 0; i < sorted.length; i += _uidsPerFetch) {
+      final end = min(i + _uidsPerFetch, sorted.length);
+      for (final line in await _command(
+        'UID FETCH ${_uidSet(sorted.sublist(i, end))} (FLAGS)',
+      )) {
+        final items = _fetchItems(line);
+        final uid = int.tryParse('${items?['UID']}');
+        final flags = items?['FLAGS'];
+        if (uid != null && flags is List && flags.contains(keyword)) {
+          found.add(uid);
+        }
+      }
+    }
+    return found;
+  }
+
   Future<void> addKeyword(int uid, String keyword) =>
       _command('UID STORE $uid +FLAGS.SILENT ($keyword)');
 

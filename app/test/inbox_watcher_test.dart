@@ -14,7 +14,8 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import 'invitations_test.dart' show CopyKeeper, invitation;
 
-/// An inbox holding [messages] by UID, recording what was done to it.
+/// An inbox holding [messages] by UID, recording what was done to it. Like
+/// iCloud Mail's, its search ignores keywords, which its flags still hold.
 class FakeInbox implements InboxSession {
   FakeInbox(this.messages);
 
@@ -46,14 +47,20 @@ class FakeInbox implements InboxSession {
   @override
   Future<List<int>> searchUids(String criteria) async {
     searches.add(criteria);
-    final unanswered = criteria.contains('UNKEYWORD');
     final since = _imapDay(RegExp(r'SINCE (\S+)').firstMatch(criteria)![1]!);
     return [
       for (final uid in messages.keys)
-        if (!(unanswered && marked.contains(uid)) &&
-            !(arrived[uid] ?? _today).isBefore(since))
-          uid,
+        if (!(arrived[uid] ?? _today).isBefore(since)) uid,
     ];
+  }
+
+  @override
+  Future<Set<int>> withKeyword(List<int> uids, String keyword) async {
+    expect(keyword, r'$UnitempoAnswered');
+    return {
+      for (final uid in uids)
+        if (marked.contains(uid)) uid,
+    };
   }
 
   @override
@@ -204,10 +211,7 @@ void main() {
     await watcher.scan(watched);
     expect(invitations.pending.single.uid, 'k65@google.com');
     expect(inbox.marked, isEmpty);
-    expect(inbox.searches, [
-      r'UNKEYWORD $UnitempoAnswered SINCE 27-May-2026',
-      'SINCE 27-May-2026',
-    ]);
+    expect(inbox.searches, ['SINCE 27-May-2026']);
     expect(inbox.closed, 1);
   });
 
@@ -220,6 +224,16 @@ void main() {
     expect(invitations.pending, isEmpty);
     expect(inbox.marked, unorderedEquals([40, 42]));
   });
+
+  test(
+    'one handled before, here or on another device, is not held again',
+    () async {
+      await setUpWith({40: invitation()});
+      inbox.marked.add(40);
+      await watcher.scan(watched);
+      expect(invitations.pending, isEmpty);
+    },
+  );
 
   test('one handled on another device is no longer held', () async {
     await setUpWith({40: invitation()});

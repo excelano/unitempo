@@ -14,6 +14,9 @@ abstract interface class InboxSession {
   Future<Inbox> selectInbox();
   Future<List<int>> searchUids(String criteria);
   Future<Map<int, CalendarPart>> calendarParts(List<int> uids);
+
+  /// Those of [uids] whose flags carry [keyword].
+  Future<Set<int>> withKeyword(List<int> uids, String keyword);
   Future<String> fetchPart(int uid, CalendarPart part);
   Future<void> addKeyword(int uid, String keyword);
 
@@ -116,7 +119,7 @@ class InboxWatcher {
   /// Completes when the marks asked for so far are on the server.
   Future<void> flushed = Future.value();
 
-  final _read = <String, (int, Set<int>)>{};
+  final _read = <String, _InboxState>{};
   final _queued = <String, Set<InboxMessage>>{};
   final _scanning = <String>{};
   final _noIdle = <String>{};
@@ -239,22 +242,31 @@ class InboxWatcher {
     String account,
     Inbox box,
   ) async {
-    final (validity, read) = switch (_read[account]) {
-      (final v, final r) when v == box.uidValidity => (v, r),
-      _ => (box.uidValidity, <int>{}),
+    final state = switch (_read[account]) {
+      final known? when known.uidValidity == box.uidValidity => known,
+      _ => _InboxState(box.uidValidity),
     };
-    _read[account] = (validity, read);
+    _read[account] = state;
+    final (validity, read) = (state.uidValidity, state.read);
     final since = _imapDate(_now().toUtc().subtract(window));
-    final unhandled = (await session.searchUids('$_unanswered SINCE $since'))
-        .toSet();
     final recent = (await session.searchUids('SINCE $since')).toSet();
-    invitations.keepOnly(account, validity, unhandled);
     replies.keepOnly(account, validity, recent);
     final fresh = [
-      for (final uid in {...unhandled, ...recent})
+      for (final uid in recent)
         if (!read.contains(uid)) uid,
     ]..sort();
     final parts = await session.calendarParts(fresh);
+    state.calendars
+      ..addAll(parts.keys)
+      ..retainAll(recent);
+    final handled = await session.withKeyword([
+      ...state.calendars,
+    ], answeredKeyword);
+    final unhandled = {
+      for (final uid in state.calendars)
+        if (!handled.contains(uid)) uid,
+    };
+    invitations.keepOnly(account, validity, unhandled);
     for (final uid in fresh) {
       try {
         if (parts[uid] case final part?) {
@@ -336,7 +348,15 @@ class InboxWatcher {
   }
 }
 
-const _unanswered = 'UNKEYWORD $answeredKeyword';
+/// What the passes over one inbox know of it: its UIDVALIDITY, the messages
+/// read, and those among them that carry a calendar.
+final class _InboxState {
+  _InboxState(this.uidValidity);
+
+  final int uidValidity;
+  final read = <int>{};
+  final calendars = <int>{};
+}
 
 /// `24-Oct-2026`, as IMAP SEARCH takes a date.
 String _imapDate(DateTime t) {
@@ -384,6 +404,10 @@ final class _Imap implements InboxSession {
   @override
   Future<String> fetchPart(int uid, CalendarPart part) =>
       _session.fetchPart(uid, part);
+
+  @override
+  Future<Set<int>> withKeyword(List<int> uids, String keyword) =>
+      _session.withKeyword(uids, keyword);
 
   @override
   Future<void> addKeyword(int uid, String keyword) =>
