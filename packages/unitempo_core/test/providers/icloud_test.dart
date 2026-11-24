@@ -789,6 +789,41 @@ void main() {
       );
     });
 
+    test('an answer to one day of an all-day series is saved as a day', () async {
+      final days = _ics([
+        'BEGIN:VEVENT',
+        'UID:retreat@google.com',
+        'SUMMARY:Retreat',
+        'DTSTART;VALUE=DATE:20261207',
+        'DTEND;VALUE=DATE:20261208',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'ORGANIZER;SCHEDULE-AGENT=NONE:mailto:troop@gmail.example',
+        'ATTENDEE;PARTSTAT=NEEDS-ACTION;SCHEDULE-AGENT=NONE:mailto:me@icloud.example',
+        'END:VEVENT',
+      ]);
+      final dav = FakeDav(
+        withHome({
+          'GET ${_home}retreat.ics': (_) => (200, days, const {'etag': '"r1"'}),
+          'PUT ${_home}retreat.ics': (_) => (204, '', const {}),
+        }),
+      );
+      await dav.provider().saveAnswer(
+        '$_homeId/retreat.ics@20261214T000000Z',
+        Response.declined,
+      );
+      final override = IcalComponent.parse(
+        dav.last('PUT').body,
+      ).components.last;
+      for (final (name, value) in [
+        ('RECURRENCE-ID', '20261214'),
+        ('DTSTART', '20261214'),
+        ('DTEND', '20261215'),
+      ]) {
+        final property = override.property(name)!;
+        expect((property.params['VALUE'], property.value), ('DATE', value));
+      }
+    });
+
     test(
       'an occurrence with its own changes is still part of its series',
       () async {

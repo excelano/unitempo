@@ -321,13 +321,22 @@ class CalDavCalendarProvider
       ..removeAll('RDATE')
       ..removeAll('EXDATE')
       ..removeAll('DURATION');
-    override.properties.insert(
-      0,
-      _instantLike('RECURRENCE-ID', master.property('DTSTART')!, rid),
-    );
-    override
-      ..set('DTSTART', icalUtc(rid))
-      ..set('DTEND', icalUtc(rid.add(end.difference(start))));
+    final dtstart = master.property('DTSTART')!;
+    override.properties.insert(0, _instantLike('RECURRENCE-ID', dtstart, rid));
+    final occurrenceEnd = rid.add(end.difference(start));
+    if (isIcalDate(dtstart)) {
+      override
+        ..removeAll('DTSTART')
+        ..removeAll('DTEND');
+      override.properties.addAll([
+        _instantLike('DTSTART', dtstart, rid),
+        _instantLike('DTEND', dtstart, occurrenceEnd),
+      ]);
+    } else {
+      override
+        ..set('DTSTART', icalUtc(rid))
+        ..set('DTEND', icalUtc(occurrenceEnd));
+    }
     ics.components.add(override);
     return override;
   }
