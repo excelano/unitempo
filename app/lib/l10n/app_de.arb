@@ -192,6 +192,7 @@
   "showLocalTime": "Ortszeiten anzeigen",
   "showLocalTimeHelp": "Neben UTC, in der Zeitzone dieses Geräts",
   "nowUtc": "Jetzt {utc} UTC",
+  "noSeriesInvitationsHere": "Der Server dieses Kalenders versendet Einladungen zu einer Serie als einzelnen Termin, daher kann eine Serie hier keine Teilnehmer haben.",
   "noInvitationsHere": "Der Server dieses Kalenders versendet keine Einladungen, daher haben Termine hier keine Teilnehmer.",
   "connectCalDav": "CalDAV-Konto verbinden",
   "calDavTitle": "CalDAV verbinden",

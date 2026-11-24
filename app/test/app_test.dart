@@ -182,6 +182,32 @@ void main() {
     );
   });
 
+  testWidgets('a calendar whose server mails a series as one meeting takes '
+      'a series without attendees only', (tester) async {
+    await _pump(
+      tester,
+      store: CalendarStore([_Events(const [], canInviteToSeries: false)]),
+    );
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Plan');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Attendees (optional)'),
+      'ann@example.com',
+    );
+    await tester.pumpAndSettle();
+    expect(_sendButton(tester).onPressed, isNotNull);
+    await tester.tap(find.text('Does not repeat'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly').last);
+    await tester.pumpAndSettle();
+    const why =
+        'This calendar\'s server sends invitations to a series as a single '
+        'meeting, so a series here cannot have attendees.';
+    expect(find.text(why), findsOneWidget);
+    expect(_sendButton(tester).onPressed, isNull);
+  });
+
   testWidgets('a hidden calendar leaves the views, the conflict check and '
       'the editor\'s first choice', (tester) async {
     final scope = await _pump(
@@ -1122,10 +1148,10 @@ CalendarEvent _event(String title, String calendarId, DateTime start) =>
     );
 
 class _Events implements CalendarProvider {
-  _Events(this.events, {this.canInvite = true});
+  _Events(this.events, {this.canInvite = true, this.canInviteToSeries = true});
 
   final List<CalendarEvent> events;
-  final bool canInvite;
+  final bool canInvite, canInviteToSeries;
 
   @override
   String get accountId => 'me@example.com';
@@ -1138,6 +1164,7 @@ class _Events implements CalendarProvider {
       name: 'Home',
       writable: true,
       canInvite: canInvite,
+      canInviteToSeries: canInviteToSeries,
     ),
   ];
 
@@ -1189,3 +1216,6 @@ class _OneEvent implements CalendarProvider {
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
+
+FilledButton _sendButton(WidgetTester tester) =>
+    tester.widget(find.widgetWithText(FilledButton, 'Preview and send'));

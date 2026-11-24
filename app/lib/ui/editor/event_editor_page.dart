@@ -100,6 +100,16 @@ class _EventEditorPageState extends State<EventEditorPage> {
         if (part.isNotEmpty) part,
   ];
 
+  /// Whether the chosen calendar's server sends a series to attendees.
+  bool get _canInviteToSeries =>
+      AppScope.of(context).store
+          .calendar(_calendarId ?? '')
+          ?.canInviteToSeries ??
+      true;
+
+  bool get _seriesTakesNoAttendees =>
+      _frequency != null && !_canInviteToSeries && _emails.isNotEmpty;
+
   List<String> get _badEmails => [
     for (final e in _emails)
       if (!_emailPattern.hasMatch(e)) e,
@@ -341,6 +351,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
         _startError == null &&
         _badEmails.isEmpty &&
         !_seriesInvalid &&
+        !_seriesTakesNoAttendees &&
         _calendarId != null;
     final hasAttendees = _emails.isNotEmpty;
 
@@ -472,9 +483,12 @@ class _EventEditorPageState extends State<EventEditorPage> {
           decoration: InputDecoration(
             labelText: l.attendeesField,
             helperText: l.attendeesHelp,
-            errorText: _badEmails.isEmpty
-                ? null
-                : l.badEmails(_badEmails.join(', ')),
+            errorText: _badEmails.isNotEmpty
+                ? l.badEmails(_badEmails.join(', '))
+                : _seriesTakesNoAttendees
+                ? l.noSeriesInvitationsHere
+                : null,
+            errorMaxLines: 3,
             border: const OutlineInputBorder(),
           ),
           onChanged: (_) => setState(() {}),

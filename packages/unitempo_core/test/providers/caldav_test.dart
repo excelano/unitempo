@@ -214,6 +214,40 @@ void main() {
     expect(plain.title, 'Plan');
   });
 
+  test('cPanel, which mails a series as one meeting, takes no series with '
+      'attendees', () async {
+    final server = FakeServer(schedules: true, product: 'cPanel');
+    final caldav = server.provider();
+    final calendar = (await caldav.listCalendars()).single;
+    expect((calendar.canInvite, calendar.canInviteToSeries), (true, false));
+    final weekly = UtcRecurrence(
+      frequency: RecurrenceFrequency.weekly,
+      weekdays: {DateTime.tuesday},
+      count: 3,
+    );
+    final content = EventContent(
+      title: 'Plan',
+      startUtc: DateTime.utc(2026, 12, 1, 15),
+      endUtc: DateTime.utc(2026, 12, 1, 16),
+      attendeeEmails: ['someone@example.com'],
+    );
+    await expectLater(
+      caldav.createEvent(
+        NewEvent(calendarId: calendar.id, content: content, recurrence: weekly),
+      ),
+      throwsA(isA<ProviderException>()),
+    );
+    expect(server.stored, isEmpty);
+    await caldav.createEvent(
+      NewEvent(calendarId: calendar.id, content: content),
+    );
+    expect(server.stored, hasLength(1));
+    final other = (await FakeServer(
+      schedules: true,
+    ).provider().listCalendars()).single;
+    expect(other.canInviteToSeries, isTrue);
+  });
+
   test('a server that schedules takes invitations', () async {
     final calendar = (await FakeServer(
       schedules: true,

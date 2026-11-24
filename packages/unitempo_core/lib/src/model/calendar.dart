@@ -8,7 +8,8 @@ final class Calendar {
     required this.name,
     required this.writable,
     this.canInvite = true,
-  });
+    bool? canInviteToSeries,
+  }) : canInviteToSeries = canInviteToSeries ?? canInvite;
 
   final String id, accountId, name;
   final bool writable;
@@ -16,4 +17,9 @@ final class Calendar {
   /// False on a calendar whose server sends no invitations, which takes
   /// events without attendees only.
   final bool canInvite;
+
+  /// False on a calendar whose server sends a series to its attendees as a
+  /// single meeting, as cPanel's does, which takes a series without
+  /// attendees only.
+  final bool canInviteToSeries;
 }

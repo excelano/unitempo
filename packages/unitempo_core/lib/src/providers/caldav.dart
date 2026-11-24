@@ -15,6 +15,7 @@ import '../mail/mail.dart';
 import '../model/calendar.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
+import '../time/recurrence.dart';
 import '../time/zone.dart';
 
 const _davNs = 'DAV:';
@@ -30,7 +31,9 @@ const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
 /// answers by mail to the organizer instead, where the server never sees
 /// them, so the user's meetings carry
 /// [CalendarEvent.answersByMailMayBeMissing]. A server that does not
-/// schedule takes events without attendees only ([Calendar.canInvite]).
+/// schedule takes events without attendees only ([Calendar.canInvite]), and
+/// cPanel's, whose invitations leave out the RRULE, takes a series without
+/// attendees only ([Calendar.canInviteToSeries]).
 /// Some servers that schedule send no cancellation, cPanel's among them, so
 /// when [mailsCancellations], and with an [outbox] that sends from the
 /// organizer's address, a meeting the user cancels is also cancelled by
@@ -105,6 +108,7 @@ class CalDavCalendarProvider
         name: c.name,
         writable: c.writable,
         canInvite: (await _discover()).schedules,
+        canInviteToSeries: _invitesToSeries(await _discover()),
       ),
   ];
 
@@ -190,21 +194,36 @@ class CalDavCalendarProvider
   }
 
   /// A server that does not schedule would send nothing to attendees, so
-  /// it takes no events with them.
-  void _refuseInvitations(_Account account, EventContent content) {
-    if (!account.schedules && content.attendeeEmails.isNotEmpty) {
+  /// it takes no events with them, and cPanel's would send a series as its
+  /// first occurrence, so it takes no series with them.
+  void _refuseInvitations(
+    _Account account,
+    EventContent content, {
+    UtcRecurrence? recurrence,
+  }) {
+    if (content.attendeeEmails.isEmpty) return;
+    if (!account.schedules) {
       throw const ProviderException(
         400,
         'This server does not send invitations',
       );
     }
+    if (recurrence != null && !_invitesToSeries(account)) {
+      throw const ProviderException(
+        400,
+        'This server sends invitations to a series as a single meeting',
+      );
+    }
   }
+
+  bool _invitesToSeries(_Account account) =>
+      account.schedules && !account.isCpanel;
 
   @override
   Future<CalendarEvent> createEvent(NewEvent event) async {
     final account = await _discover();
     final content = event.content;
-    _refuseInvitations(account, content);
+    _refuseInvitations(account, content, recurrence: event.recurrence);
     final uid = _newUid();
     final resource = '$uid.ics';
     final vevent = IcalComponent('VEVENT')

@@ -432,6 +432,7 @@
       }
     }
   },
+  "noSeriesInvitationsHere": "This calendar's server sends invitations to a series as a single meeting, so a series here cannot have attendees.",
   "noInvitationsHere": "This calendar's server does not send invitations, so events here have no attendees.",
   "connectCalDav": "Connect a CalDAV account",
   "calDavTitle": "Connect CalDAV",
