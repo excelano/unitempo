@@ -24,6 +24,9 @@ class FakeServer {
 
   final bool schedules;
   final String? product;
+
+  /// Refuses the next DELETE.
+  var failDelete = false;
   final requests = <http.Request>[];
   final stored = <String, String>{};
 
@@ -70,6 +73,10 @@ class FakeServer {
         stored[r.url.path] = r.body;
         return http.Response('', 201);
       }(),
+      _ when r.method == 'DELETE' && failDelete => () {
+        failDelete = false;
+        return http.Response('', 503);
+      }(),
       _ when r.method == 'DELETE' && stored.containsKey(r.url.path) => () {
         stored.remove(r.url.path);
         return http.Response('', 204);
@@ -97,10 +104,13 @@ class FakeServer {
 
 /// Sends from the addresses it is given, keeping what it sent.
 class FakeOutbox implements MailOutbox {
-  FakeOutbox(this.addresses, {this.fails = false});
+  FakeOutbox(this.addresses, {this.fails = false, this.failOnceTo});
 
   final List<String> addresses;
   final bool fails;
+
+  /// Refuses the first message to this address.
+  String? failOnceTo;
   final sent = <MailMessage>[];
 
   @override
@@ -112,6 +122,10 @@ class FakeOutbox implements MailOutbox {
   @override
   Future<void> send(MailMessage message) async {
     if (fails) throw const MailException(554, 'refused');
+    if (message.to == failOnceTo) {
+      failOnceTo = null;
+      throw const MailException(451, 'try again later');
+    }
     sent.add(message);
   }
 }
@@ -319,6 +333,65 @@ void main() {
         throwsA(isA<MailException>()),
       );
       expect(server.stored, contains(_meetingPath));
+    });
+
+    test('when a send fails, the retry mails only the attendees not yet '
+        'cancelled', () async {
+      final server = cpanel();
+      server.stored[_meetingPath] = _meeting;
+      final outbox = FakeOutbox([
+        'me@example.org',
+      ], failOnceTo: 'bob@example.com');
+      final caldav = server.provider(outbox: outbox);
+      await expectLater(
+        caldav.cancelEvent(_meetingId),
+        throwsA(isA<MailException>()),
+      );
+      expect(server.stored, contains(_meetingPath));
+      await caldav.cancelEvent(_meetingId);
+      expect(
+        [for (final m in outbox.sent) m.to],
+        ['ann@example.com', 'bob@example.com'],
+      );
+      expect(server.stored, isEmpty);
+    });
+
+    test('when the removal fails, the retry mails no one again', () async {
+      final server = cpanel()..failDelete = true;
+      server.stored[_meetingPath] = _meeting;
+      final outbox = FakeOutbox(['me@example.org']);
+      final caldav = server.provider(outbox: outbox);
+      await expectLater(
+        caldav.cancelEvent(_meetingId),
+        throwsA(isA<ProviderException>()),
+      );
+      await caldav.cancelEvent(_meetingId);
+      expect(outbox.sent, hasLength(2));
+      expect(server.stored, isEmpty);
+    });
+
+    test('mails the attendees the preview shows, once each', () async {
+      final server = cpanel();
+      server.stored[_meetingPath] = _meeting.replaceFirst(
+        'END:VEVENT',
+        'ATTENDEE;PARTSTAT=ACCEPTED:mailto:Ann@Example.com\r\n'
+            'ATTENDEE;CUTYPE=ROOM;PARTSTAT=ACCEPTED:mailto:room4@example.org\r\n'
+            'ATTENDEE;CUTYPE=RESOURCE:mailto:projector@example.org\r\n'
+            'ATTENDEE:urn:uuid:0b6f2c1e-6a7e-4f3f-9a3a-1c2d3e4f5a6b\r\n'
+            'END:VEVENT',
+      );
+      final caldav = server.provider();
+      final shown = await caldav.getEvent(_meetingId);
+      final outbox = FakeOutbox(['me@example.org']);
+      await server.provider(outbox: outbox).cancelEvent(_meetingId);
+      expect(
+        [for (final m in outbox.sent) m.to],
+        [for (final a in shown.attendees) a.email],
+      );
+      expect(
+        [for (final m in outbox.sent) m.to],
+        ['ann@example.com', 'bob@example.com'],
+      );
     });
 
     test('sends nothing for an event without attendees', () async {

@@ -87,6 +87,10 @@ class CalDavCalendarProvider
 
   Future<_Account>? _account;
 
+  /// The attendees mailed the cancellation of a meeting, by its UID and
+  /// SEQUENCE, so a retry after a failure mails only the others.
+  final _cancellationsMailed = <String, Set<String>>{};
+
   /// Whether a meeting the user cancels is mailed to its attendees: as the
   /// user chose, or else when the server names itself cPanel, whose
   /// servers have been seen to send no cancellations.
@@ -532,7 +536,8 @@ class CalDavCalendarProvider
   }
 
   /// Sends each attendee of the user's meeting in [ics] its cancellation,
-  /// when the outbox sends from the organizer's address.
+  /// when the outbox sends from the organizer's address. An attendee mailed
+  /// on an earlier attempt that failed is not mailed again.
   Future<void> _mailCancellation(_Account account, IcalComponent ics) async {
     final outbox = _outbox;
     final master = _master(ics);
@@ -545,18 +550,23 @@ class CalDavCalendarProvider
     }
     final from = icalAddress(organizer);
     if (!outbox.sendsFrom(from)) return;
-    for (final attendee in master.all('ATTENDEE')) {
-      if (account.isUser(attendee)) continue;
+    final mailed =
+        _cancellationsMailed['${master.text('UID')} ${_sequence(master)}'] ??=
+            {};
+    for (final attendee in _invited(master, account, userIsOrganizer: true)) {
+      final to = icalAddress(attendee);
+      if (mailed.contains(to)) continue;
       await outbox.send(
         imipCancel(
           master,
           ics,
           from: from,
-          to: icalAddress(attendee),
+          to: to,
           now: _now(),
           locale: outbox.locale,
         ),
       );
+      mailed.add(to);
     }
   }
 
@@ -705,14 +715,11 @@ class CalDavCalendarProvider
     final organizer = vevent.property('ORGANIZER');
     final userIsOrganizer =
         calendar.writable && (organizer == null || account.isUser(organizer));
-    final organizerAddress = organizer == null ? null : icalAddress(organizer);
-    final attendees = [
-      for (final a in vevent.all('ATTENDEE'))
-        if (!const {'ROOM', 'RESOURCE'}.contains(a.params['CUTYPE']) &&
-            icalAddress(a) != organizerAddress &&
-            !(userIsOrganizer && account.isUser(a)))
-          a,
-    ];
+    final attendees = _invited(
+      vevent,
+      account,
+      userIsOrganizer: userIsOrganizer,
+    );
     final own = userIsOrganizer ? null : _ownAttendee(account, vevent);
     final answerByMail =
         own != null && own.params['SCHEDULE-AGENT']?.toUpperCase() == 'NONE';
@@ -731,7 +738,7 @@ class CalDavCalendarProvider
       startUtc: startUtc ?? start,
       endUtc: endUtc ?? end,
       allDay: isIcalDate(vevent.property('DTSTART')!),
-      organizerEmail: organizerAddress,
+      organizerEmail: organizer == null ? null : icalAddress(organizer),
       userIsOrganizer: userIsOrganizer,
       userIsInvited: calendar.writable && !userIsOrganizer && own != null,
       userResponse: switch (own?.params['PARTSTAT']?.toUpperCase()) {
@@ -1129,6 +1136,31 @@ IcalProperty _instantLike(String name, IcalProperty start, DateTime instant) {
     );
   }
   return IcalProperty(name, const {}, icalUtc(instant));
+}
+
+/// The people [vevent] invites, as the user sees them: each mail address
+/// once, without rooms and resources, the organizer, and on the user's own
+/// meeting the user.
+List<IcalProperty> _invited(
+  IcalComponent vevent,
+  _Account account, {
+  required bool userIsOrganizer,
+}) {
+  final organizer = vevent.property('ORGANIZER');
+  final organizerAddress = organizer == null ? null : icalAddress(organizer);
+  final seen = <String>{};
+  return [
+    for (final a in vevent.all('ATTENDEE'))
+      if (!const {
+            'ROOM',
+            'RESOURCE',
+          }.contains(a.params['CUTYPE']?.toUpperCase()) &&
+          icalAddress(a).contains('@') &&
+          icalAddress(a) != organizerAddress &&
+          !(userIsOrganizer && account.isUser(a)) &&
+          seen.add(icalAddress(a)))
+        a,
+  ];
 }
 
 IcalComponent _master(IcalComponent ics) => ics.components.firstWhere(
