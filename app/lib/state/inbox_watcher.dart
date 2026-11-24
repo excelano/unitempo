@@ -7,6 +7,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import 'invitations.dart';
+import 'replies.dart';
 
 /// What the watcher needs from an inbox; [ImapSession] in the app.
 abstract interface class InboxSession {
@@ -80,15 +81,18 @@ List<WatchedInbox> watchedInboxes({
 
 /// Reads each watched inbox for invitations, updates and cancellations
 /// (SPEC §7.6), hands them to [invitations], and marks the messages it
-/// handled. While running it waits in IDLE between passes, or polls a
-/// server without IDLE.
+/// handled; answers to the user's meetings go to [replies], and their
+/// messages are left alone. While running it waits in IDLE between passes,
+/// or polls a server without IDLE.
 class InboxWatcher {
   InboxWatcher({
     required this.accounts,
     required this.invitations,
+    required this.replies,
     OpenInbox? open,
     DateTime Function()? now,
     this.window = const Duration(days: 30),
+    this.replyWindow = const Duration(days: 180),
   }) : _open = open ?? _openImap,
        _now = now ?? DateTime.now {
     invitations.onHandled = _mark;
@@ -96,11 +100,16 @@ class InboxWatcher {
 
   final Accounts accounts;
   final Invitations invitations;
+  final Replies replies;
   final OpenInbox _open;
   final DateTime Function() _now;
 
-  /// How far back an inbox is read.
+  /// How far back an inbox is read for invitations.
   final Duration window;
+
+  /// How far back an inbox is read for answers to the user's meetings,
+  /// which can be months before the meeting.
+  final Duration replyWindow;
 
   /// The inboxes being watched.
   List<WatchedInbox> watching = const [];
@@ -215,12 +224,17 @@ class InboxWatcher {
       _ => (box.uidValidity, <int>{}),
     };
     _read[account] = (validity, read);
+    final now = _now().toUtc();
     final unhandled = (await session.searchUids(
-      '$_unanswered SINCE ${_imapDate(_now().toUtc().subtract(window))}',
+      '$_unanswered SINCE ${_imapDate(now.subtract(window))}',
+    )).toSet();
+    final recent = (await session.searchUids(
+      'SINCE ${_imapDate(now.subtract(replyWindow))}',
     )).toSet();
     invitations.keepOnly(account, validity, unhandled);
+    replies.keepOnly(account, validity, recent);
     final fresh = [
-      for (final uid in unhandled)
+      for (final uid in {...unhandled, ...recent})
         if (!read.contains(uid)) uid,
     ]..sort();
     final parts = await session.calendarParts(fresh);
@@ -229,6 +243,14 @@ class InboxWatcher {
       final part = parts[uid];
       if (part == null) continue;
       final text = await session.fetchPart(uid, part);
+      final from = (account: account, uidValidity: validity, uid: uid);
+      try {
+        replies.receive(text, from: from);
+        continue;
+      } on FormatException {
+        // Not a reply.
+      }
+      if (!unhandled.contains(uid)) continue;
       final ReceivedInvitation invitation;
       try {
         invitation = ReceivedInvitation.parse(text);
@@ -238,10 +260,7 @@ class InboxWatcher {
       if (!invitation.repeats && invitation.endUtc.isBefore(_now())) {
         continue;
       }
-      await invitations.receive(
-        text,
-        from: (account: account, uidValidity: validity, uid: uid),
-      );
+      await invitations.receive(text, from: from);
     }
     await _markQueued(session, account, validity);
   }

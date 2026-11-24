@@ -19,6 +19,9 @@ final class CalendarEvent {
     required this.accountId,
     required this.calendarId,
     this.seriesId,
+    this.uid,
+    this.sequence = 0,
+    this.recurrenceId,
     required this.title,
     required this.startUtc,
     required this.endUtc,
@@ -46,6 +49,12 @@ final class CalendarEvent {
 
   /// Set on an occurrence of a series.
   final String? seriesId;
+
+  /// The iCalendar UID and SEQUENCE, and the original start of an
+  /// occurrence, on events of an iCloud or CalDAV calendar.
+  final String? uid;
+  final int sequence;
+  final DateTime? recurrenceId;
   final String title;
   final DateTime startUtc, endUtc;
 
@@ -104,6 +113,9 @@ final class CalendarEvent {
     accountId: accountId,
     calendarId: calendarId,
     seriesId: seriesId,
+    uid: uid,
+    sequence: sequence,
+    recurrenceId: recurrenceId,
     title: title ?? this.title,
     startUtc: startUtc ?? this.startUtc,
     endUtc: endUtc ?? this.endUtc,

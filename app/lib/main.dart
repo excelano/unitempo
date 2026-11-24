@@ -15,6 +15,7 @@ import 'sample/sample_provider.dart';
 import 'state/calendar_store.dart';
 import 'state/inbox_watcher.dart';
 import 'state/invitations.dart';
+import 'state/replies.dart';
 import 'ui/open_invitation.dart';
 import 'state/settings.dart';
 
@@ -76,7 +77,11 @@ Future<void> main() async {
       child: const UnitempoApp(),
     ),
   );
-  final inboxes = InboxWatcher(accounts: accounts, invitations: invitations);
+  final inboxes = InboxWatcher(
+    accounts: accounts,
+    invitations: invitations,
+    replies: Replies(store),
+  );
   void watchAgain() {
     inboxes.stop();
     unawaited(inboxes.start());

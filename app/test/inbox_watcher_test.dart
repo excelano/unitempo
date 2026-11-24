@@ -7,6 +7,7 @@ import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/inbox_watcher.dart';
 import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/state/replies.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import 'invitations_test.dart' show CopyKeeper, invitation;
@@ -21,6 +22,10 @@ class FakeInbox implements InboxSession {
   /// Arrives in the inbox while the first part is being read.
   MapEntry<int, String>? late;
   final searches = <String>[];
+
+  /// Older than the invitations' 30 days, found only by the search that
+  /// reaches 180 days back.
+  var recentOnly = <int>{};
   var opened = 0;
   var closed = 0;
 
@@ -31,9 +36,11 @@ class FakeInbox implements InboxSession {
   @override
   Future<List<int>> searchUids(String criteria) async {
     searches.add(criteria);
+    final unanswered = criteria.contains('UNKEYWORD');
     return [
       for (final uid in messages.keys)
-        if (!marked.contains(uid)) uid,
+        if (!(unanswered && (marked.contains(uid) || recentOnly.contains(uid))))
+          uid,
     ];
   }
 
@@ -67,8 +74,48 @@ class FakeInbox implements InboxSession {
   Future<void> close() async => closed++;
 }
 
+/// A CalDAV account holding the user's meeting with Ann, unanswered.
+class Meetings implements CalendarProvider {
+  @override
+  String get accountId => 'me@example.org';
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    Calendar(id: 'work', accountId: accountId, name: 'Work', writable: true),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async => [
+    CalendarEvent(
+      providerId: 'work/plan.ics',
+      accountId: accountId,
+      calendarId: 'work',
+      uid: 'plan-1',
+      title: 'Plan',
+      startUtc: DateTime.utc(2026, 12, 3, 17),
+      endUtc: DateTime.utc(2026, 12, 3, 17, 30),
+      userIsOrganizer: true,
+      answersByMailMayBeMissing: true,
+      attendees: const [
+        Attendee(email: 'ann@example.com', status: AttendeeStatus.needsAction),
+      ],
+    ),
+  ];
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// Ann's acceptance of the meeting, as Exchange mails it.
+const acceptance =
+    'BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\n'
+    'ATTENDEE;PARTSTAT=ACCEPTED:mailto:ann@example.com\r\nUID:plan-1\r\n'
+    'DTSTART:20261203T170000Z\r\nDTSTAMP:20261123T231446Z\r\n'
+    'SEQUENCE:0\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+
 void main() {
   late CopyKeeper icloud;
+  late CalendarStore store;
   late Invitations invitations;
   late FakeInbox inbox;
   late InboxWatcher watcher;
@@ -85,7 +132,8 @@ void main() {
 
   Future<void> setUpWith(Map<int, String> messages) async {
     icloud = CopyKeeper();
-    final store = CalendarStore([icloud]);
+    store = CalendarStore([icloud, Meetings()]);
+    await store.show(DateTime.utc(2026, 12), DateTime.utc(2027));
     invitations = Invitations(store: store, kept: MemoryPendingStore());
     await invitations.load();
     inbox = FakeInbox(messages);
@@ -96,6 +144,7 @@ void main() {
         openBrowser: (_) async {},
       ),
       invitations: invitations,
+      replies: Replies(store),
       open: (_) async {
         inbox.opened++;
         return inbox;
@@ -109,10 +158,10 @@ void main() {
     await watcher.scan(watched);
     expect(invitations.pending.single.uid, 'k65@google.com');
     expect(inbox.marked, isEmpty);
-    expect(
-      inbox.searches.single,
+    expect(inbox.searches, [
       r'UNKEYWORD $UnitempoAnswered SINCE 24-Oct-2026',
-    );
+      'SINCE 27-May-2026',
+    ]);
     expect(inbox.closed, 1);
   });
 
@@ -176,6 +225,33 @@ void main() {
     await watcher.scan(watched);
     expect(invitations.pending, isEmpty);
     expect(inbox.marked, isEmpty);
+  });
+
+  group("an answer to the user's meeting", () {
+    AttendeeStatus ann() => store.events.single.attendees.single.status;
+
+    test('is shown on the meeting, and its message left alone', () async {
+      await setUpWith({50: acceptance});
+      await watcher.scan(watched);
+      expect(ann(), AttendeeStatus.accepted);
+      expect(inbox.marked, isEmpty);
+      expect(invitations.pending, isEmpty);
+    });
+
+    test('leaves the meeting when its message leaves the inbox', () async {
+      await setUpWith({50: acceptance});
+      await watcher.scan(watched);
+      inbox.messages.remove(50);
+      await watcher.scan(watched);
+      expect(ann(), AttendeeStatus.needsAction);
+    });
+
+    test('is read up to 180 days back, past the 30 of invitations', () async {
+      await setUpWith({50: acceptance});
+      inbox.recentOnly = {50};
+      await watcher.scan(watched);
+      expect(ann(), AttendeeStatus.accepted);
+    });
   });
 
   test('watches the inboxes switched on, never Google or Microsoft', () {

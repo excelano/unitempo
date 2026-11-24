@@ -30,15 +30,21 @@ class CalendarStore extends ChangeNotifier {
   ];
   List<CalendarEvent> _pending = const [];
 
-  /// The events in the range on screen, with the pending invitations.
-  List<CalendarEvent> get events => switch ((_fromUtc, _toUtc)) {
-    (final from?, final to?) when _pending.isNotEmpty => _sorted([
-      ..._events,
-      for (final p in _pending)
-        if (p.endUtc.isAfter(from) && p.startUtc.isBefore(to)) p,
-    ]),
-    _ => _events,
-  };
+  Map<String, List<MailedAnswer>> _answers = const {};
+
+  /// The events in the range on screen, with the pending invitations and
+  /// the answers that came by mail.
+  List<CalendarEvent> get events {
+    final events = _answers.isEmpty ? _events : _events.map(_answered).toList();
+    return switch ((_fromUtc, _toUtc)) {
+      (final from?, final to?) when _pending.isNotEmpty => _sorted([
+        ...events,
+        for (final p in _pending)
+          if (p.endUtc.isAfter(from) && p.startUtc.isBefore(to)) p,
+      ]),
+      _ => events,
+    };
+  }
 
   /// Writable calendars that can keep the copy of an invitation received
   /// by mail.
@@ -55,6 +61,24 @@ class CalendarStore extends ChangeNotifier {
     _pending = pending;
     notifyListeners();
   }
+
+  /// Shows [answers], read from the inboxes, on the user's meetings
+  /// (SPEC §7.6).
+  void showAnswers(List<MailedAnswer> answers) {
+    _answers = {};
+    for (final a in answers) {
+      (_answers[a.uid] ??= []).add(a);
+    }
+    notifyListeners();
+  }
+
+  CalendarEvent _answered(CalendarEvent event) => switch (event.uid) {
+    final uid? when _answers.containsKey(uid) => withMailedAnswers(
+      event,
+      _answers[uid]!,
+    ),
+    _ => event,
+  };
 
   /// True when the calendars come from more than one account.
   bool get manyAccounts => {for (final c in _calendars) c.accountId}.length > 1;
@@ -83,7 +107,7 @@ class CalendarStore extends ChangeNotifier {
       for (final p in _providers)
         p.listEvents(fromUtc, toUtc).catchError((_) => <CalendarEvent>[]),
     ]);
-    return _sorted([for (final l in lists) ...l]);
+    return _sorted([for (final l in lists) ...l.map(_answered)]);
   }
 
   Future<void> create(NewEvent event) async {
@@ -178,11 +202,11 @@ class CalendarStore extends ChangeNotifier {
   }
 
   /// The series [occurrence] belongs to.
-  Future<CalendarEvent> series(CalendarEvent occurrence) =>
-      _provider(occurrence).getEvent(occurrence.seriesId!);
+  Future<CalendarEvent> series(CalendarEvent occurrence) async =>
+      _answered(await _provider(occurrence).getEvent(occurrence.seriesId!));
 
-  Future<CalendarEvent> refresh(CalendarEvent event) =>
-      _provider(event).getEvent(event.providerId);
+  Future<CalendarEvent> refresh(CalendarEvent event) async =>
+      _answered(await _provider(event).getEvent(event.providerId));
 
   Future<void> cancel(CalendarEvent event) async {
     await _provider(event).cancelEvent(event.providerId);

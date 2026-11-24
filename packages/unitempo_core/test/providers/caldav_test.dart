@@ -151,6 +151,26 @@ void main() {
     expect(report.body, isNot(contains('expand')));
   });
 
+  test('an event carries its UID, SEQUENCE and the occurrence it is, '
+      'which answers by mail are matched by', () async {
+    final server = FakeServer(schedules: true);
+    server.stored[_meetingPath] = _meeting;
+    final caldav = server.provider();
+    final meeting = await caldav.getEvent(_meetingId);
+    expect(
+      (meeting.uid, meeting.sequence, meeting.recurrenceId),
+      ('plan-1', 2, null),
+    );
+    final first = (await caldav.listEvents(
+      DateTime.utc(2026, 10, 1),
+      DateTime.utc(2026, 11, 1),
+    )).first;
+    expect(
+      (first.uid, first.sequence, first.recurrenceId),
+      ('weekly', 0, DateTime.utc(2026, 10, 12, 7)),
+    );
+  });
+
   test('a server that does not schedule takes no invitations', () async {
     final server = FakeServer();
     final caldav = server.provider();
