@@ -94,8 +94,7 @@ class InboxWatcher {
     required this.replies,
     OpenInbox? open,
     DateTime Function()? now,
-    this.window = const Duration(days: 30),
-    this.replyWindow = const Duration(days: 180),
+    this.window = const Duration(days: 180),
   }) : _open = open ?? _openImap,
        _now = now ?? DateTime.now {
     invitations.onHandled = _mark;
@@ -107,12 +106,9 @@ class InboxWatcher {
   final OpenInbox _open;
   final DateTime Function() _now;
 
-  /// How far back an inbox is read for invitations.
+  /// How far back an inbox is read for invitations and for answers to the
+  /// user's meetings, which can come months before the meeting.
   final Duration window;
-
-  /// How far back an inbox is read for answers to the user's meetings,
-  /// which can be months before the meeting.
-  final Duration replyWindow;
 
   /// The inboxes being watched.
   List<WatchedInbox> watching = const [];
@@ -248,13 +244,10 @@ class InboxWatcher {
       _ => (box.uidValidity, <int>{}),
     };
     _read[account] = (validity, read);
-    final now = _now().toUtc();
-    final unhandled = (await session.searchUids(
-      '$_unanswered SINCE ${_imapDate(now.subtract(window))}',
-    )).toSet();
-    final recent = (await session.searchUids(
-      'SINCE ${_imapDate(now.subtract(replyWindow))}',
-    )).toSet();
+    final since = _imapDate(_now().toUtc().subtract(window));
+    final unhandled = (await session.searchUids('$_unanswered SINCE $since'))
+        .toSet();
+    final recent = (await session.searchUids('SINCE $since')).toSet();
     invitations.keepOnly(account, validity, unhandled);
     replies.keepOnly(account, validity, recent);
     final fresh = [

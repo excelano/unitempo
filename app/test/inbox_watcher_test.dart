@@ -25,9 +25,8 @@ class FakeInbox implements InboxSession {
   MapEntry<int, String>? late;
   final searches = <String>[];
 
-  /// Older than the invitations' 30 days, found only by the search that
-  /// reaches 180 days back.
-  var recentOnly = <int>{};
+  /// When messages arrived; one not listed arrived on the day of the test.
+  var arrived = <int, DateTime>{};
   var opened = 0;
   var closed = 0;
   var aborted = 0;
@@ -48,9 +47,11 @@ class FakeInbox implements InboxSession {
   Future<List<int>> searchUids(String criteria) async {
     searches.add(criteria);
     final unanswered = criteria.contains('UNKEYWORD');
+    final since = _imapDay(RegExp(r'SINCE (\S+)').firstMatch(criteria)![1]!);
     return [
       for (final uid in messages.keys)
-        if (!(unanswered && (marked.contains(uid) || recentOnly.contains(uid))))
+        if (!(unanswered && marked.contains(uid)) &&
+            !(arrived[uid] ?? _today).isBefore(since))
           uid,
     ];
   }
@@ -96,6 +97,19 @@ class FakeInbox implements InboxSession {
 
   @override
   Future<void> close() async => closed++;
+}
+
+final _today = DateTime.utc(2026, 11, 23);
+
+/// `24-Oct-2026` as a day.
+DateTime _imapDay(String date) {
+  const months = 'JanFebMarAprMayJunJulAugSepOctNovDec';
+  final [day, month, year] = date.split('-');
+  return DateTime.utc(
+    int.parse(year),
+    months.indexOf(month) ~/ 3 + 1,
+    int.parse(day),
+  );
 }
 
 /// A CalDAV account holding the user's meeting with Ann, unanswered.
@@ -191,7 +205,7 @@ void main() {
     expect(invitations.pending.single.uid, 'k65@google.com');
     expect(inbox.marked, isEmpty);
     expect(inbox.searches, [
-      r'UNKEYWORD $UnitempoAnswered SINCE 24-Oct-2026',
+      r'UNKEYWORD $UnitempoAnswered SINCE 27-May-2026',
       'SINCE 27-May-2026',
     ]);
     expect(inbox.closed, 1);
@@ -250,6 +264,22 @@ void main() {
     await watcher.flushed;
     expect(inbox.marked, [40]);
     expect(inbox.opened, 2);
+  });
+
+  test('an invitation stays pending until answered, however long ago it '
+      'came, up to 180 days', () async {
+    await setUpWith({
+      40: invitation(),
+      41: invitation(uid: 'older@google.com'),
+    });
+    inbox.arrived = {
+      40: DateTime.utc(2026, 9, 1),
+      41: DateTime.utc(2026, 5, 1),
+    };
+    await watcher.scan(watched);
+    expect([for (final p in invitations.pending) p.uid], ['k65@google.com']);
+    await watcher.scan(watched);
+    expect([for (final p in invitations.pending) p.uid], ['k65@google.com']);
   });
 
   test('an invitation that has ended is skipped and left alone', () async {
@@ -344,11 +374,17 @@ void main() {
       expect(ann(), AttendeeStatus.needsAction);
     });
 
-    test('is read up to 180 days back, past the 30 of invitations', () async {
-      await setUpWith({50: acceptance});
-      inbox.recentOnly = {50};
+    test('is read up to 180 days back', () async {
+      await setUpWith({50: acceptance, 51: acceptance});
+      inbox.arrived = {
+        50: DateTime.utc(2026, 6, 1),
+        51: DateTime.utc(2026, 5, 1),
+      };
       await watcher.scan(watched);
       expect(ann(), AttendeeStatus.accepted);
+      inbox.messages.remove(50);
+      await watcher.scan(watched);
+      expect(ann(), AttendeeStatus.needsAction);
     });
   });
 
