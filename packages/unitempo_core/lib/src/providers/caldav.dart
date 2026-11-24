@@ -266,10 +266,15 @@ class CalDavCalendarProvider
     final (data, etag) = await _get(account, ref);
     final ics = IcalComponent.parse(data);
     final master = _master(ics);
+    final times = _times(master, ics);
     _writeContent(master, content);
     master.removeAll('DURATION');
     _writeAttendees(master, account, content.attendeeEmails);
-    _bumpSequence(master);
+    if (_times(master, ics) == times) {
+      master.set('DTSTAMP', icalUtc(_now()));
+    } else {
+      _bumpSequence(master);
+    }
     await _put(account, ref, ics, etag);
     return getEvent(id);
   }
@@ -637,6 +642,8 @@ class CalDavCalendarProvider
     }
   }
 
+  /// Marks a change attendees must answer again (RFC 5546 §2.1.4): a new
+  /// time, or an occurrence taken out of the series.
   void _bumpSequence(IcalComponent vevent) {
     final sequence =
         int.tryParse(vevent.property('SEQUENCE')?.value ?? '') ?? 0;

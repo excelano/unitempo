@@ -255,6 +255,27 @@ void main() {
     expect(calendar.canInvite, isTrue);
   });
 
+  test('an edit raises the SEQUENCE only when the time changes, so answers '
+      'given before a new title still count', () async {
+    final server = FakeServer(schedules: true);
+    server.stored[_meetingPath] = _meeting;
+    final caldav = server.provider();
+    String sequence() => IcalComponent.parse(
+      server.stored[_meetingPath]!,
+    ).components.single.text('SEQUENCE')!;
+    EventContent plan(String title, int hour) => EventContent(
+      title: title,
+      startUtc: DateTime.utc(2026, 12, 3, hour),
+      endUtc: DateTime.utc(2026, 12, 3, hour, 30),
+      description: 'Bring the numbers',
+      attendeeEmails: ['ann@example.com', 'bob@example.com'],
+    );
+    await caldav.updateEvent(_meetingId, plan('Plan, renamed', 17));
+    expect(sequence(), '2');
+    await caldav.updateEvent(_meetingId, plan('Plan, renamed', 18));
+    expect(sequence(), '3');
+  });
+
   group('a meeting cancelled on cPanel, which schedules but sends no '
       'cancellations', () {
     FakeServer cpanel() => FakeServer(schedules: true, product: 'cPanel');
