@@ -10,6 +10,7 @@ import '../app.dart';
 import '../state/invitations.dart';
 import '../state/settings.dart';
 import 'accounts_page.dart';
+import 'calendars_dialog.dart';
 import 'invitation_page.dart';
 import 'open_invitation.dart';
 import 'days.dart';
@@ -211,20 +212,22 @@ class _HomePageState extends State<HomePage> {
             },
           ),
           if (phone)
-            PopupMenuButton<Widget?>(
+            PopupMenuButton<_More>(
               tooltip: l.more,
-              onSelected: (page) =>
-                  page == null ? pickInvitationFile() : openPage(page),
+              onSelected: (choice) => switch (choice) {
+                _More.calendars => showCalendarsDialog(context),
+                _More.openInvitation => pickInvitationFile(),
+                _More.accounts => openPage(const AccountsPage()),
+                _More.settings => openPage(const SettingsPage()),
+              },
               itemBuilder: (_) => [
-                PopupMenuItem(value: null, child: Text(l.openInvitation)),
-                PopupMenuItem(
-                  value: const AccountsPage(),
-                  child: Text(l.accounts),
-                ),
-                PopupMenuItem(
-                  value: const SettingsPage(),
-                  child: Text(l.settings),
-                ),
+                for (final (choice, label) in [
+                  (_More.calendars, l.calendars),
+                  (_More.openInvitation, l.openInvitation),
+                  (_More.accounts, l.accounts),
+                  (_More.settings, l.settings),
+                ])
+                  PopupMenuItem(value: choice, child: Text(label)),
               ],
             )
           else ...[
@@ -232,6 +235,11 @@ class _HomePageState extends State<HomePage> {
               tooltip: l.next,
               icon: const Icon(Icons.chevron_right),
               onPressed: () => _step(1),
+            ),
+            IconButton(
+              tooltip: l.calendars,
+              icon: const Icon(Icons.layers_outlined),
+              onPressed: () => showCalendarsDialog(context),
             ),
             IconButton(
               tooltip: l.openInvitation,
@@ -286,7 +294,10 @@ class _HomePageState extends State<HomePage> {
                   final velocity = details.primaryVelocity ?? 0;
                   if (velocity.abs() > 300) _step(velocity < 0 ? 1 : -1);
                 },
-                child: _body(scope.store.events),
+                child: _body([
+                  for (final e in scope.store.events)
+                    if (scope.settings.shows(e.accountId, e.calendarId)) e,
+                ]),
               ),
             ),
           ],
@@ -338,3 +349,6 @@ int _isoWeek(DateTime monday) {
       .add(const Duration(days: 3));
   return thursday.difference(firstThursday).inDays ~/ 7 + 1;
 }
+
+/// The entries of the phone's overflow menu.
+enum _More { calendars, openInvitation, accounts, settings }

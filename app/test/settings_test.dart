@@ -17,7 +17,8 @@ void main() {
       ..invitationLocale = TimeLocale.en
       ..courtesyLine = false
       ..firstDayOfWeek = DateTime.sunday
-      ..showLocalTime = false;
+      ..showLocalTime = false
+      ..showCalendar('me@example.com', 'family', false);
     await settings.saved;
     final again = Settings(kept: kept);
     await again.load();
@@ -26,6 +27,9 @@ void main() {
     expect(again.courtesyLine, isFalse);
     expect(again.firstDayOfWeek, DateTime.sunday);
     expect(again.showLocalTime, isFalse);
+    expect(again.shows('me@example.com', 'family'), isFalse);
+    expect(again.shows('me@example.com', 'work'), isTrue);
+    expect(again.shows('other@example.com', 'family'), isTrue);
   });
 
   test('nothing kept yet gives the defaults', () async {
@@ -34,5 +38,18 @@ void main() {
     expect(settings.appLocale, isNull);
     expect(settings.courtesyLine, isTrue);
     expect(settings.showLocalTime, isTrue);
+    expect(settings.shows('me@example.com', 'family'), isTrue);
   });
+
+  test(
+    'a calendar hidden and shown again is no longer kept as hidden',
+    () async {
+      final kept = MemorySettingsStore();
+      final settings = Settings(kept: kept)
+        ..showCalendar('me@example.com', 'family', false)
+        ..showCalendar('me@example.com', 'family', true);
+      await settings.saved;
+      expect(kept.values['hiddenCalendars'], isEmpty);
+    },
+  );
 }

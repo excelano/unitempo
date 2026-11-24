@@ -197,5 +197,7 @@
   "calDavHelp": "Ein Kalenderserver wie Nextcloud, Fastmail oder Radicale. Die Adresse des Servers genügt; Unitempo findet die Kalender darüber.",
   "calDavServer": "Serveradresse",
   "calDavUser": "Benutzername",
-  "calDavRefused": "Der Server hat diesen Benutzernamen und dieses Passwort nicht angenommen."
+  "calDavRefused": "Der Server hat diesen Benutzernamen und dieses Passwort nicht angenommen.",
+  "calendars": "Kalender",
+  "done": "Fertig"
 }

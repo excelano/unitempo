@@ -63,9 +63,13 @@ class _EventEditorPageState extends State<EventEditorPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final settings = AppScope.of(context).settings;
+    final writable = AppScope.of(context).store.writableCalendars;
     _calendarId ??=
         widget.editing?.calendarId ??
-        AppScope.of(context).store.writableCalendars.firstOrNull?.id;
+        (writable.where((c) => settings.shows(c.accountId, c.id)).firstOrNull ??
+                writable.firstOrNull)
+            ?.id;
     _invitationLocale ??= context.invitationLocale;
     if (_conflictCheck == 0) _checkConflicts();
   }
@@ -221,14 +225,17 @@ class _EventEditorPageState extends State<EventEditorPage> {
 
   Future<void> _checkConflicts() async {
     final check = ++_conflictCheck;
-    final store = AppScope.of(context).store;
+    final AppScope(:store, :settings) = AppScope.of(context);
     final length = Duration(minutes: _minutes);
     final starts = _occurrences(_conflictWindow);
     final events = await store.fetch(starts.first, starts.last.add(length));
     if (!mounted || check != _conflictCheck) return;
     setState(() {
       _conflicts = conflictsWith(
-        events,
+        [
+          for (final e in events)
+            if (settings.shows(e.accountId, e.calendarId)) e,
+        ],
         starts,
         length,
         editingId: widget.editing?.providerId,

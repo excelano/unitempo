@@ -182,6 +182,40 @@ void main() {
     );
   });
 
+  testWidgets('a hidden calendar leaves the views, the conflict check and '
+      'the editor\'s first choice', (tester) async {
+    final scope = await _pump(
+      tester,
+      store: CalendarStore([
+        _TwoCalendars([
+          _event('Family dinner', 'family', _now.add(const Duration(hours: 1))),
+          _event('Work standup', 'work', _now.add(const Duration(hours: 3))),
+        ]),
+      ]),
+    );
+    expect(find.text('Family dinner'), findsOneWidget);
+    await tester.tap(find.byTooltip('Calendars'));
+    await tester.pumpAndSettle();
+    expect(find.text('me@example.com'), findsOneWidget);
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Family'));
+    await tester.pumpAndSettle();
+    expect(scope.settings.shows('me@example.com', 'family'), isFalse);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(find.text('Family dinner'), findsNothing);
+    expect(find.text('Work standup'), findsOneWidget);
+    await tester.tap(find.text('New event'));
+    await tester.pumpAndSettle();
+    expect(find.text('None in your calendars'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(DropdownButtonFormField<String>),
+        matching: find.text('Work'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('the editor converts a pasted time and flags the local day', (
     tester,
   ) async {
@@ -1053,6 +1087,40 @@ class _LateKeeper extends _Keeper {
 }
 
 /// A provider with [events], on one calendar.
+/// A provider with two calendars, Family listed first.
+class _TwoCalendars implements CalendarProvider {
+  _TwoCalendars(this.events);
+
+  final List<CalendarEvent> events;
+
+  @override
+  String get accountId => 'me@example.com';
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    for (final (id, name) in [('family', 'Family'), ('work', 'Work')])
+      Calendar(id: id, accountId: accountId, name: name, writable: true),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async =>
+      events;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+CalendarEvent _event(String title, String calendarId, DateTime start) =>
+    CalendarEvent(
+      providerId: title,
+      accountId: 'me@example.com',
+      calendarId: calendarId,
+      title: title,
+      startUtc: start,
+      endUtc: start.add(const Duration(hours: 1)),
+      userIsOrganizer: true,
+    );
+
 class _Events implements CalendarProvider {
   _Events(this.events, {this.canInvite = true});
 

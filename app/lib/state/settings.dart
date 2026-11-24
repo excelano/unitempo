@@ -56,6 +56,7 @@ class Settings extends ChangeNotifier {
   bool _courtesyLine = true;
   int? _firstDayOfWeek;
   bool _showLocalTime = true;
+  Set<String> _hiddenCalendars = {};
 
   /// Completes when the latest change is written.
   Future<void> saved = Future.value();
@@ -72,6 +73,9 @@ class Settings extends ChangeNotifier {
     _courtesyLine = values['courtesyLine'] != false;
     _firstDayOfWeek = values['firstDayOfWeek'] as int?;
     _showLocalTime = values['showLocalTime'] != false;
+    _hiddenCalendars = {
+      ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
+    };
     notifyListeners();
   }
 
@@ -95,6 +99,19 @@ class Settings extends ChangeNotifier {
   bool get showLocalTime => _showLocalTime;
   set showLocalTime(bool value) => _set(() => _showLocalTime = value);
 
+  /// Whether the views and the conflict check include a calendar.
+  bool shows(String accountId, String calendarId) =>
+      !_hiddenCalendars.contains(_calendarKey(accountId, calendarId));
+
+  void showCalendar(String accountId, String calendarId, bool shown) => _set(
+    () => shown
+        ? _hiddenCalendars.remove(_calendarKey(accountId, calendarId))
+        : _hiddenCalendars.add(_calendarKey(accountId, calendarId)),
+  );
+
+  static String _calendarKey(String accountId, String calendarId) =>
+      '$accountId $calendarId';
+
   void _set(VoidCallback change) {
     change();
     notifyListeners();
@@ -104,6 +121,7 @@ class Settings extends ChangeNotifier {
       'courtesyLine': _courtesyLine,
       'firstDayOfWeek': ?_firstDayOfWeek,
       'showLocalTime': _showLocalTime,
+      'hiddenCalendars': [..._hiddenCalendars]..sort(),
     });
   }
 }
