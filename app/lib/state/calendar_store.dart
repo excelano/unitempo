@@ -218,9 +218,13 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
+  /// Cancels [occurrence] by its original start, which a moved occurrence
+  /// keeps as its RECURRENCE-ID.
   Future<void> cancelOccurrence(CalendarEvent occurrence) async {
-    await _provider(occurrence)
-        .cancelOccurrence(occurrence.seriesId!, occurrence.startUtc);
+    await _provider(occurrence).cancelOccurrence(
+      occurrence.seriesId!,
+      occurrence.recurrenceId ?? occurrence.startUtc,
+    );
     await _reload();
   }
 

@@ -116,4 +116,51 @@ void main() {
       }
     },
   );
+
+  test('an occurrence moved from its place in the series is cancelled by '
+      'the place it was moved from', () async {
+    final provider = _Occurrences();
+    final store = CalendarStore([provider]);
+    await store.cancelOccurrence(
+      CalendarEvent(
+        providerId: 'work/weekly.ics@20261214T170000Z',
+        accountId: provider.accountId,
+        calendarId: 'work',
+        seriesId: 'work/weekly.ics',
+        recurrenceId: DateTime.utc(2026, 12, 14, 17),
+        title: 'Weekly, moved an hour later',
+        startUtc: DateTime.utc(2026, 12, 14, 18),
+        endUtc: DateTime.utc(2026, 12, 14, 18, 30),
+        userIsOrganizer: true,
+      ),
+    );
+    expect(provider.cancelled, [
+      ('work/weekly.ics', DateTime.utc(2026, 12, 14, 17)),
+    ]);
+  });
+}
+
+/// Keeps the occurrences it is asked to cancel.
+class _Occurrences implements CalendarProvider {
+  @override
+  final accountId = 'me';
+  final cancelled = <(String, DateTime)>[];
+
+  @override
+  Future<List<Calendar>> listCalendars() async => const [];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) async => const [];
+
+  @override
+  Future<void> cancelOccurrence(
+    String seriesId,
+    DateTime occurrenceStartUtc,
+  ) async => cancelled.add((seriesId, occurrenceStartUtc));
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
