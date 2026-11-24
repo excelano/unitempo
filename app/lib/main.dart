@@ -88,7 +88,13 @@ Future<void> main() async {
   }
 
   accounts.addListener(watchAgain);
-  AppLifecycleListener(onResume: () => unawaited(inboxes.refresh()));
+  AppLifecycleListener(
+    onResume: () {
+      unawaited(inboxes.refresh());
+      unawaited(store.reload());
+    },
+  );
+  Timer.periodic(const Duration(minutes: 15), (_) => store.reload());
   WidgetsBinding.instance.addPostFrameCallback((_) {
     listenForInvitationFiles();
     watchAgain();

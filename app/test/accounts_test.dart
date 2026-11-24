@@ -287,6 +287,54 @@ void main() {
     });
   });
 
+  group('subscribed calendars', () {
+    const feed =
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Holidays\r\n'
+        'BEGIN:VEVENT\r\nUID:xmas@example.org\r\n'
+        'DTSTART;VALUE=DATE:20261225\r\nDTEND;VALUE=DATE:20261226\r\n'
+        'SUMMARY:Christmas Day\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+    final server = MockClient(
+      (r) async => r.url.path == '/holidays.ics'
+          ? http.Response(feed, 200)
+          : http.Response('<html>Sign in</html>', 200),
+    );
+    Accounts open(SecretStore secrets) => Accounts(
+      secrets: secrets,
+      clients: const {},
+      openBrowser: (_) async {},
+      httpClient: server,
+    );
+
+    test('a feed is checked, named by itself, kept and read again', () async {
+      final secrets = MemorySecretStore();
+      final accounts = open(secrets);
+      await accounts.subscribe(' webcal://feeds.example.org/holidays.ics ');
+      final account = accounts.accounts.single;
+      expect(account.kind, AccountKind.subscription);
+      expect(account.email, 'https://feeds.example.org/holidays.ics');
+      expect(account.name, 'Holidays');
+      final again = open(secrets);
+      await again.load();
+      expect(again.accounts.single.name, 'Holidays');
+      final events = await again.providers.single.listEvents(
+        DateTime.utc(2026, 12),
+        DateTime.utc(2027),
+      );
+      expect(events.single.title, 'Christmas Day');
+    });
+
+    test('an address that holds no calendar is not kept', () async {
+      final secrets = MemorySecretStore();
+      final accounts = open(secrets);
+      await expectLater(
+        accounts.subscribe('https://feeds.example.org/login'),
+        throwsA(isA<ProviderException>()),
+      );
+      expect(accounts.accounts, isEmpty);
+      expect(secrets.values, isEmpty);
+    });
+  });
+
   group('mail accounts', () {
     final anderix = ServerMailAccount(
       address: 'me@example.org',

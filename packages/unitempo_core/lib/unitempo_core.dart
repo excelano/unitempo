@@ -24,3 +24,4 @@ export 'src/providers/caldav.dart';
 export 'src/providers/google.dart';
 export 'src/providers/icloud.dart';
 export 'src/providers/microsoft.dart';
+export 'src/providers/subscribed.dart';

@@ -9,7 +9,9 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import 'secret_store.dart';
 
-enum AccountKind { google, microsoft, icloud, caldav }
+/// A calendar account, or for [subscription] a calendar subscribed to by
+/// URL, whose [ConnectedAccount.email] is the feed's address.
+enum AccountKind { google, microsoft, icloud, caldav, subscription }
 
 class ConnectedAccount {
   ConnectedAccount(
@@ -19,6 +21,7 @@ class ConnectedAccount {
     this.tokens,
     this.password,
     this.server,
+    this.name,
   });
 
   final AccountKind kind;
@@ -33,6 +36,9 @@ class ConnectedAccount {
 
   /// A CalDAV account's server address.
   final String? server;
+
+  /// A subscribed calendar's name, as its feed gives it.
+  final String? name;
 }
 
 /// An address Unitempo can send mail from, with its password.
@@ -217,6 +223,10 @@ class Accounts extends ChangeNotifier {
             entry['password']! as String,
             mailCancellations: entry['mailCancellations'] as bool?,
           ),
+          AccountKind.subscription => _subscription(
+            entry['email']! as String,
+            entry['name'] as String?,
+          ),
           final kind? when clients.containsKey(kind) => _account(
             kind,
             entry['email']! as String,
@@ -245,8 +255,8 @@ class Accounts extends ChangeNotifier {
     );
     Future<String> token() async => tokens.accessToken;
     final email = await switch (kind) {
-      AccountKind.icloud ||
-      AccountKind.caldav => throw ArgumentError('signs in by password'),
+      AccountKind.icloud || AccountKind.caldav || AccountKind.subscription =>
+        throw ArgumentError('not signed in through the browser'),
       AccountKind.google => GoogleCalendarProvider(
         accountId: '',
         accessToken: token,
@@ -326,6 +336,31 @@ class Accounts extends ChangeNotifier {
       if (!(a.kind == account.kind && a.email == account.email)) a,
     account,
   ];
+
+  /// Subscribes to the iCalendar feed at [address] (`webcal://` or
+  /// `https://`), and keeps it only once it holds a calendar.
+  Future<void> subscribe(String address) async {
+    final feed = SubscribedCalendarProvider(
+      url: address,
+      httpClient: httpClient,
+    );
+    await feed.verify();
+    final name = (await feed.listCalendars()).single.name;
+    _replace(_subscription(feed.accountId, name, provider: feed));
+    await _save();
+    notifyListeners();
+  }
+
+  ConnectedAccount _subscription(
+    String url,
+    String? name, {
+    SubscribedCalendarProvider? provider,
+  }) => ConnectedAccount(
+    AccountKind.subscription,
+    url,
+    provider ?? SubscribedCalendarProvider(url: url, httpClient: httpClient),
+    name: name,
+  );
 
   ConnectedAccount _icloud(String appleId, String password) => ConnectedAccount(
     AccountKind.icloud,
@@ -457,8 +492,8 @@ class Accounts extends ChangeNotifier {
         accountId: email,
         accessToken: session.accessToken,
       ),
-      AccountKind.icloud ||
-      AccountKind.caldav => throw ArgumentError('signs in by password'),
+      AccountKind.icloud || AccountKind.caldav || AccountKind.subscription =>
+        throw ArgumentError('not signed in through the browser'),
     }, tokens: tokens);
   }
 
@@ -473,6 +508,7 @@ class Accounts extends ChangeNotifier {
             if (a.tokens case final tokens?) 'tokens': tokens.toJson(),
             'password': ?a.password,
             'server': ?a.server,
+            'name': ?a.name,
             if (a.kind == AccountKind.caldav)
               'mailCancellations':
                   ?(a.provider as CalDavCalendarProvider).mailCancellations,

@@ -4,6 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../app.dart';
+import 'calendar_label.dart';
 import 'event_style.dart';
 
 /// Every connected calendar under its account, each with a checkbox that
@@ -30,7 +31,7 @@ Future<void> showCalendarsDialog(BuildContext context) => showDialog<void>(
                   Padding(
                     padding: const EdgeInsets.fromLTRB(24, 8, 24, 4),
                     child: Text(
-                      account,
+                      accountLabel(account),
                       style: Theme.of(context).textTheme.titleSmall,
                     ),
                   ),

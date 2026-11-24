@@ -386,6 +386,57 @@ void main() {
     expect(secrets.values, isEmpty);
   });
 
+  testWidgets('a calendar is subscribed to by its address, shown by its '
+      'name, and unsubscribed', (tester) async {
+    const feed =
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-WR-CALNAME:Holidays\r\n'
+        'END:VCALENDAR\r\n';
+    final accounts = Accounts(
+      secrets: MemorySecretStore(),
+      clients: const {},
+      openBrowser: (_) async {},
+      httpClient: MockClient(
+        (r) async => r.url.path == '/holidays.ics'
+            ? http.Response(feed, 200)
+            : http.Response('', 404),
+      ),
+    );
+    await _pump(tester, accounts: accounts);
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Subscribe to a calendar'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Calendar address'),
+      'webcal://feeds.example.org/missing.ics',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Subscribe'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('There is no calendar at this address.'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Calendar address'),
+      'webcal://feeds.example.org/holidays.ics',
+    );
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Subscribe'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Holidays'), findsOneWidget);
+    expect(find.text('Subscribed · feeds.example.org'), findsOneWidget);
+    await tester.tap(find.text('Unsubscribe'));
+    await tester.pumpAndSettle();
+    expect(find.text('Unsubscribe from Holidays?'), findsOneWidget);
+    await tester.tap(find.widgetWithText(FilledButton, 'Unsubscribe'));
+    await tester.pumpAndSettle();
+    expect(accounts.accounts, isEmpty);
+  });
+
   group('mail accounts', () {
     Future<(Accounts, List<(MailAccount, String)>)> addOne(
       WidgetTester tester, {

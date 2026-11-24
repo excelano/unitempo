@@ -434,6 +434,37 @@
   },
   "noSeriesInvitationsHere": "This calendar's server sends invitations to a series as a single meeting, so a series here cannot have attendees.",
   "noInvitationsHere": "This calendar's server does not send invitations, so events here have no attendees.",
+  "subscribeCalendar": "Subscribe to a calendar",
+  "subscribeHelp": "The webcal:// or https:// address of a calendar feed, such as a list of holidays. Unitempo shows it read-only and fetches it again every hour, or as often as the feed asks.",
+  "calendarAddress": "Calendar address",
+  "subscribe": "Subscribe",
+  "noCalendarAtAddress": "There is no calendar at this address.",
+  "subscribeFailed": "Could not subscribe: {reason}",
+  "@subscribeFailed": {
+    "placeholders": {
+      "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "subscribedFrom": "Subscribed · {host}",
+  "@subscribedFrom": {
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "unsubscribe": "Unsubscribe",
+  "unsubscribeTitle": "Unsubscribe from {name}?",
+  "@unsubscribeTitle": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "unsubscribeBody": "Unitempo stops showing this calendar. You can subscribe to it again with its address.",
   "connectCalDav": "Connect a CalDAV account",
   "calDavTitle": "Connect CalDAV",
   "calDavHelp": "A calendar server such as Nextcloud, Fastmail or Radicale. The server's address is enough; Unitempo finds the calendars from it.",

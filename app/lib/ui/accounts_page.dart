@@ -13,6 +13,7 @@ import '../app.dart';
 import 'caldav_sign_in.dart';
 import 'icloud_sign_in.dart';
 import 'mail_account_dialog.dart';
+import 'subscribe_dialog.dart';
 import '../l10n/app_localizations.dart';
 
 const _returnLink = 'com.excelano.unitempo://signed-in';
@@ -90,11 +91,16 @@ class _AccountsPageState extends State<AccountsPage> {
 
   Future<void> _disconnect(ConnectedAccount account) async {
     final l = context.l10n;
+    final subscribed = account.kind == AccountKind.subscription;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(l.disconnectTitle(account.email)),
-        content: Text(l.disconnectBody),
+        title: Text(
+          subscribed
+              ? l.unsubscribeTitle(account.name ?? account.email)
+              : l.disconnectTitle(account.email),
+        ),
+        content: Text(subscribed ? l.unsubscribeBody : l.disconnectBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
@@ -102,7 +108,7 @@ class _AccountsPageState extends State<AccountsPage> {
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(l.disconnect),
+            child: Text(subscribed ? l.unsubscribe : l.disconnect),
           ),
         ],
       ),
@@ -132,13 +138,20 @@ class _AccountsPageState extends State<AccountsPage> {
             for (final a in accounts.accounts)
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.account_circle_outlined),
-                title: Text(a.email),
+                leading: Icon(
+                  a.kind == AccountKind.subscription
+                      ? Icons.rss_feed
+                      : Icons.account_circle_outlined,
+                ),
+                title: Text(a.name ?? a.email),
                 subtitle: Text(switch (a.kind) {
                   AccountKind.google => 'Google',
                   AccountKind.microsoft => 'Microsoft',
                   AccountKind.icloud => 'iCloud',
                   AccountKind.caldav => 'CalDAV · ${Uri.parse(a.server!).host}',
+                  AccountKind.subscription => l.subscribedFrom(
+                    Uri.parse(a.email).host,
+                  ),
                 }),
                 trailing: Wrap(
                   crossAxisAlignment: WrapCrossAlignment.center,
@@ -158,7 +171,11 @@ class _AccountsPageState extends State<AccountsPage> {
                       ),
                     TextButton(
                       onPressed: () => _disconnect(a),
-                      child: Text(l.disconnect),
+                      child: Text(
+                        a.kind == AccountKind.subscription
+                            ? l.unsubscribe
+                            : l.disconnect,
+                      ),
                     ),
                   ],
                 ),
@@ -199,6 +216,13 @@ class _AccountsPageState extends State<AccountsPage> {
                       : () => showCalDavSignIn(context),
                   icon: const Icon(Icons.add),
                   label: Text(l.connectCalDav),
+                ),
+                FilledButton.icon(
+                  onPressed: _connecting != null
+                      ? null
+                      : () => showSubscribeDialog(context),
+                  icon: const Icon(Icons.rss_feed),
+                  label: Text(l.subscribeCalendar),
                 ),
               ],
             ),

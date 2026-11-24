@@ -96,5 +96,24 @@ void main() {
       );
       expect(calendarLabel(gmail, manyAccounts: true), 'me@gmail.com');
     });
+
+    test('a subscribed calendar is named by the host of its feed, which '
+        'keeps a private address off the screen', () {
+      const feed = 'https://calendar.example.org/ical/private-3f9a2c/basic.ics';
+      expect(
+        calendarLabel(
+          Calendar(
+            id: feed,
+            accountId: feed,
+            name: 'Holidays',
+            writable: false,
+          ),
+          manyAccounts: true,
+        ),
+        'Holidays · calendar.example.org',
+      );
+      expect(accountLabel(feed), 'calendar.example.org');
+      expect(accountLabel('me@gmail.com'), 'me@gmail.com');
+    });
   });
 }
