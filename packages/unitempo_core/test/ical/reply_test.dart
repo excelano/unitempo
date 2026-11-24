@@ -37,6 +37,8 @@ String reply({
   int sequence = 1,
   String? stamp = '20261124T100000Z',
   String? recurrenceId,
+  String? start,
+  String? end,
 }) =>
     '''BEGIN:VCALENDAR
 METHOD:REPLY
@@ -52,7 +54,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:plan-1
-${recurrenceId == null ? '' : 'RECURRENCE-ID;TZID=Europe/Berlin:$recurrenceId\n'}${stamp == null ? '' : 'DTSTAMP:$stamp\n'}SEQUENCE:$sequence
+${recurrenceId == null ? '' : 'RECURRENCE-ID;TZID=Europe/Berlin:$recurrenceId\n'}${stamp == null ? '' : 'DTSTAMP:$stamp\n'}${start == null ? '' : 'DTSTART;TZID=Europe/Berlin:$start\n'}${end == null ? '' : 'DTEND;TZID=Europe/Berlin:$end\n'}SEQUENCE:$sequence
 ORGANIZER:mailto:me@example.org
 ATTENDEE;PARTSTAT=$partstat:mailto:$attendee
 END:VEVENT
@@ -156,6 +158,50 @@ void main() {
         answers([reply(sequence: 1)]),
       );
       expect(statuses(shown)['bob@example.org'], AttendeeStatus.accepted);
+    });
+
+    test('still stands for a meeting changed after it was given when the '
+        'time it names is the meeting\'s time', () {
+      AttendeeStatus bob(CalendarEvent meeting, String start, String end) =>
+          statuses(
+            withMailedAnswers(
+              meeting,
+              answers([reply(sequence: 1, start: start, end: end)]),
+            ),
+          )['bob@example.org']!;
+      final moved = meeting(sequence: 2);
+      expect(
+        bob(moved, '20261203T170000', '20261203T173000'),
+        AttendeeStatus.declined,
+      );
+      expect(
+        bob(moved, '20261203T180000', '20261203T183000'),
+        AttendeeStatus.accepted,
+      );
+      expect(
+        bob(moved, '20261203T170000', '20261203T180000'),
+        AttendeeStatus.accepted,
+      );
+      final tenth = DateTime.utc(2026, 12, 10, 16);
+      expect(
+        bob(
+          meeting(sequence: 2, recurrenceId: tenth),
+          '20261203T170000',
+          '20261203T173000',
+        ),
+        AttendeeStatus.declined,
+      );
+      expect(
+        bob(
+          meeting(
+            sequence: 2,
+            recurrenceId: tenth.add(const Duration(hours: 1)),
+          ),
+          '20261203T170000',
+          '20261203T173000',
+        ),
+        AttendeeStatus.accepted,
+      );
     });
 
     test('leaves other meetings, and meetings whose calendar receives '

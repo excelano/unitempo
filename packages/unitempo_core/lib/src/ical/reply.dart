@@ -14,6 +14,8 @@ final class MailedAnswer {
     required this.status,
     required this.sequence,
     this.stamp,
+    this.start,
+    this.end,
   });
 
   /// One answer for each event and attendee in [source]. Throws a
@@ -41,10 +43,9 @@ final class MailedAnswer {
                 _ => AttendeeStatus.needsAction,
               },
               sequence: int.tryParse(event.text('SEQUENCE') ?? '') ?? 0,
-              stamp: switch (event.property('DTSTAMP')) {
-                final stamp? => icalInstant(stamp, calendar),
-                null => null,
-              },
+              stamp: _instant(event, 'DTSTAMP', calendar),
+              start: _instant(event, 'DTSTART', calendar),
+              end: _instant(event, 'DTEND', calendar),
             ),
     ];
   }
@@ -59,12 +60,23 @@ final class MailedAnswer {
   final AttendeeStatus status;
   final int sequence;
   final DateTime? stamp;
+
+  /// The time of the meeting the answer was given to, when the reply
+  /// names it.
+  final DateTime? start, end;
 }
+
+DateTime? _instant(IcalComponent event, String name, IcalComponent calendar) =>
+    switch (event.property(name)) {
+      final p? => icalInstant(p, calendar),
+      null => null,
+    };
 
 /// [event] with the answers among [answers] that count for it: on the
 /// user's meeting whose answers can come by mail, for an attendee already
-/// on it, given to its present SEQUENCE or a later one and to this
-/// occurrence or the whole series. The latest answer of each attendee, by
+/// on it, given to this occurrence or the whole series, and given to its
+/// present SEQUENCE or a later one, or to an earlier one at the time the
+/// meeting still has. The latest answer of each attendee, by
 /// SEQUENCE and then DTSTAMP, replaces the status the calendar holds.
 CalendarEvent withMailedAnswers(
   CalendarEvent event,
@@ -74,8 +86,8 @@ CalendarEvent withMailedAnswers(
   final latest = <String, MailedAnswer>{};
   for (final a in answers) {
     if (a.uid != event.uid ||
-        a.sequence < event.sequence ||
-        (a.recurrenceId != null && a.recurrenceId != event.recurrenceId)) {
+        (a.recurrenceId != null && a.recurrenceId != event.recurrenceId) ||
+        (a.sequence < event.sequence && !_atTimeOf(a, event))) {
       continue;
     }
     final kept = latest[a.attendee];
@@ -100,6 +112,24 @@ CalendarEvent withMailedAnswers(
 /// Whether [a], read after [than], is the later answer: by SEQUENCE, then
 /// by DTSTAMP, an answer without one counting as the earliest, and on a tie
 /// the one read last.
+/// Whether [a] names the time [event] has: the same start and length, or
+/// for an answer to the whole series shown on one occurrence, the same
+/// time of day and length.
+bool _atTimeOf(MailedAnswer a, CalendarEvent event) {
+  final (start, end) = (a.start, a.end);
+  if (start == null) return false;
+  if (end != null &&
+      end.difference(start) != event.endUtc.difference(event.startUtc)) {
+    return false;
+  }
+  if (a.recurrenceId == null && event.recurrenceId != null) {
+    Duration timeOfDay(DateTime t) =>
+        t.difference(DateTime.utc(t.year, t.month, t.day));
+    return timeOfDay(start) == timeOfDay(event.startUtc);
+  }
+  return start == event.startUtc;
+}
+
 bool _later(MailedAnswer a, MailedAnswer than) {
   if (a.sequence != than.sequence) return a.sequence > than.sequence;
   final (stamp, thanStamp) = (a.stamp, than.stamp);
