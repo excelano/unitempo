@@ -203,10 +203,16 @@ class Invitations extends ChangeNotifier {
     required String attendee,
     required String calendarId,
   }) async {
-    await store.sendMail(message, sender.account, sender.password);
-    if (response != Response.declined) {
-      await store.saveCopy(calendarId, invitation, response, attendee);
-    }
+    await store.mailAnswer(
+      message,
+      sender.account,
+      sender.password,
+      keep: () async {
+        if (response != Response.declined) {
+          await store.saveCopy(calendarId, invitation, response, attendee);
+        }
+      },
+    );
     await dismiss(invitation);
   }
 

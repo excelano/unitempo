@@ -138,10 +138,84 @@ void main() {
       ('work/weekly.ics', DateTime.utc(2026, 12, 14, 17)),
     ]);
   });
+
+  test('an answer mailed for a copy that could not be saved is not mailed '
+      'again on the retry', () async {
+    final copy = _FailingCopy();
+    final sent = <MailMessage>[];
+    final store = CalendarStore([
+      copy,
+    ], sendMail: (m, _, _) async => sent.add(m));
+    final invitation = CalendarEvent(
+      providerId: 'home/k65.ics',
+      accountId: copy.accountId,
+      calendarId: 'home',
+      title: 'Roadmap',
+      startUtc: DateTime.utc(2026, 12, 4, 15),
+      endUtc: DateTime.utc(2026, 12, 4, 16),
+      userIsOrganizer: false,
+    );
+    MailMessage answer(int minute) => MailMessage(
+      from: 'me@example.org',
+      to: 'troop@gmail.example',
+      subject: 'Accepted: Roadmap',
+      text: 'Accepted',
+      calendar:
+          'BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:k65\r\n'
+          'DTSTAMP:20261123T09${minute}00Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+      calendarMethod: 'REPLY',
+      date: DateTime.utc(2026, 11, 23, 9, minute),
+      messageId: '<$minute@example.org>',
+    );
+    final account = MailAccount(
+      address: 'me@example.org',
+      server: MailServer(
+        host: 'mail.example.org',
+        port: 465,
+        security: MailSecurity.tls,
+      ),
+    );
+    await expectLater(
+      store.answerByMail(
+        invitation,
+        Response.accepted,
+        answer(10),
+        account,
+        'secret',
+      ),
+      throwsA(isA<ProviderException>()),
+    );
+    await store.answerByMail(
+      invitation,
+      Response.accepted,
+      answer(11),
+      account,
+      'secret',
+    );
+    expect(sent, hasLength(1));
+    expect(copy.saved, [Response.accepted]);
+  });
+}
+
+/// An invitation copy whose answer cannot be saved the first time.
+class _FailingCopy extends _Occurrences implements AnswersByMail {
+  var failSave = true;
+  final saved = <Response>[];
+
+  @override
+  Future<void> saveAnswer(String id, Response response) async {
+    if (failSave) {
+      failSave = false;
+      throw const ProviderException(503, 'try again later');
+    }
+    saved.add(response);
+  }
 }
 
 /// Keeps the occurrences it is asked to cancel.
 class _Occurrences implements CalendarProvider {
+  _Occurrences();
+
   @override
   final accountId = 'me';
   final cancelled = <(String, DateTime)>[];

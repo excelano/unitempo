@@ -39,6 +39,9 @@ class CopyKeeper implements CalendarProvider, KeepsInvitationCopies {
   final copies = <String, (ReceivedInvitation, Response?)>{};
   final log = <String>[];
 
+  /// Refuses the next copy.
+  var failSave = false;
+
   @override
   String get accountId => 'me@icloud.example';
 
@@ -65,6 +68,10 @@ class CopyKeeper implements CalendarProvider, KeepsInvitationCopies {
     Response response,
     String attendee,
   ) async {
+    if (failSave) {
+      failSave = false;
+      throw const ProviderException(503, 'try again later');
+    }
     log.add('save $calendarId ${invitation.uid} ${response.name} $attendee');
     copies[invitation.uid] = (invitation, response);
   }
@@ -134,11 +141,15 @@ void main() {
     'secret',
   );
 
-  MailMessage reply(ReceivedInvitation held, Response response) => imipReply(
+  MailMessage reply(
+    ReceivedInvitation held,
+    Response response, {
+    DateTime? now,
+  }) => imipReply(
     held.mailInvitation('me@example.org'),
     response,
     from: 'me@example.org',
-    now: DateTime.utc(2026, 11, 23),
+    now: now ?? DateTime.utc(2026, 11, 23),
   );
 
   setUp(() async {
@@ -217,6 +228,56 @@ void main() {
     expect(icloud.log, ['save work k65@google.com accepted me@example.org']);
     expect(invitations.pending, isEmpty);
     expect(kept.files, isEmpty);
+  });
+
+  test('when the copy cannot be saved, trying again saves it without '
+      'mailing the answer twice', () async {
+    await invitations.receive(invitation());
+    final held = invitations.pending.single;
+    icloud.failSave = true;
+    Future<void> accept(DateTime now) => invitations.answer(
+      held,
+      Response.accepted,
+      message: reply(held, Response.accepted, now: now),
+      sender: sender,
+      attendee: 'me@example.org',
+      calendarId: 'work',
+    );
+    await expectLater(
+      accept(DateTime.utc(2026, 11, 23, 9)),
+      throwsA(isA<ProviderException>()),
+    );
+    expect(invitations.pending, hasLength(1));
+    await accept(DateTime.utc(2026, 11, 23, 9, 1));
+    expect(sent, hasLength(1));
+    expect(icloud.log, ['save work k65@google.com accepted me@example.org']);
+    expect(invitations.pending, isEmpty);
+  });
+
+  test('a different answer after a failed copy is mailed', () async {
+    await invitations.receive(invitation());
+    final held = invitations.pending.single;
+    icloud.failSave = true;
+    await expectLater(
+      invitations.answer(
+        held,
+        Response.accepted,
+        message: reply(held, Response.accepted),
+        sender: sender,
+        attendee: 'me@example.org',
+        calendarId: 'work',
+      ),
+      throwsA(isA<ProviderException>()),
+    );
+    await invitations.answer(
+      held,
+      Response.declined,
+      message: reply(held, Response.declined),
+      sender: sender,
+      attendee: 'me@example.org',
+      calendarId: 'work',
+    );
+    expect(sent, hasLength(2));
   });
 
   test('declining sends the answer and saves nothing', () async {

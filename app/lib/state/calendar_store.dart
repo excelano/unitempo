@@ -14,6 +14,9 @@ class CalendarStore extends ChangeNotifier {
 
   final SendMail _sendMail;
 
+  /// Answers mailed whose keeping has not yet succeeded.
+  final _mailedAnswers = <String>{};
+
   List<CalendarProvider> _providers;
   List<Calendar> _calendars = const [];
   List<CalendarEvent> _events = const [];
@@ -125,11 +128,22 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
-  Future<void> sendMail(
+  /// Sends the answer [message] from [account], then [keep]s it. When
+  /// keeping failed, a retry with the same answer does not mail it again.
+  Future<void> mailAnswer(
     MailMessage message,
     MailAccount account,
-    String password,
-  ) => _sendMail(message, account, password);
+    String password, {
+    required Future<void> Function() keep,
+  }) async {
+    final key = _answerKey(message);
+    if (!_mailedAnswers.contains(key)) {
+      await _sendMail(message, account, password);
+      _mailedAnswers.add(key);
+    }
+    await keep();
+    _mailedAnswers.remove(key);
+  }
 
   /// The copy of the event with [uid] in any calendar, and its keeper.
   Future<(KeepsInvitationCopies, CopyRef)?> findCopy(String uid) async {
@@ -193,10 +207,14 @@ class CalendarStore extends ChangeNotifier {
     MailAccount account,
     String password,
   ) async {
-    await _sendMail(message, account, password);
-    await (_provider(invitation) as AnswersByMail).saveAnswer(
-      invitation.providerId,
-      response,
+    await mailAnswer(
+      message,
+      account,
+      password,
+      keep: () => (_provider(invitation) as AnswersByMail).saveAnswer(
+        invitation.providerId,
+        response,
+      ),
     );
     await _reload();
   }
@@ -265,3 +283,12 @@ class CalendarStore extends ChangeNotifier {
 
 List<CalendarEvent> _sorted(List<CalendarEvent> events) =>
     events..sort((a, b) => a.startUtc.compareTo(b.startUtc));
+
+/// The answer [message] carries, the same on every try: its addresses and
+/// its iCalendar part without the DTSTAMP of the moment it was made.
+String _answerKey(MailMessage message) => [
+  message.from,
+  message.to,
+  for (final line in (message.calendar ?? '').split(RegExp(r'\r?\n')))
+    if (!line.startsWith('DTSTAMP')) line,
+].join('\n');
