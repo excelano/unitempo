@@ -97,6 +97,12 @@ CalendarEvent withMailedAnswers(
   );
 }
 
-bool _later(MailedAnswer a, MailedAnswer than) => a.sequence != than.sequence
-    ? a.sequence > than.sequence
-    : (a.stamp?.isAfter(than.stamp ?? a.stamp!) ?? false);
+/// Whether [a], read after [than], is the later answer: by SEQUENCE, then
+/// by DTSTAMP, an answer without one counting as the earliest, and on a tie
+/// the one read last.
+bool _later(MailedAnswer a, MailedAnswer than) {
+  if (a.sequence != than.sequence) return a.sequence > than.sequence;
+  final (stamp, thanStamp) = (a.stamp, than.stamp);
+  if (stamp == null) return thanStamp == null;
+  return thanStamp == null || !stamp.isBefore(thanStamp);
+}

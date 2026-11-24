@@ -35,7 +35,7 @@ String reply({
   String partstat = 'DECLINED',
   String attendee = 'bob@example.org',
   int sequence = 1,
-  String stamp = '20261124T100000Z',
+  String? stamp = '20261124T100000Z',
   String? recurrenceId,
 }) =>
     '''BEGIN:VCALENDAR
@@ -52,8 +52,7 @@ END:STANDARD
 END:VTIMEZONE
 BEGIN:VEVENT
 UID:plan-1
-${recurrenceId == null ? '' : 'RECURRENCE-ID;TZID=Europe/Berlin:$recurrenceId\n'}DTSTAMP:$stamp
-SEQUENCE:$sequence
+${recurrenceId == null ? '' : 'RECURRENCE-ID;TZID=Europe/Berlin:$recurrenceId\n'}${stamp == null ? '' : 'DTSTAMP:$stamp\n'}SEQUENCE:$sequence
 ORGANIZER:mailto:me@example.org
 ATTENDEE;PARTSTAT=$partstat:mailto:$attendee
 END:VEVENT
@@ -186,6 +185,34 @@ void main() {
         ]),
       );
       expect(statuses(shown)['bob@example.org'], AttendeeStatus.declined);
+    });
+
+    test('without a DTSTAMP to tell, is the one read last, and one with a '
+        'DTSTAMP is later than one without', () {
+      AttendeeStatus bob(List<String> replies) => statuses(
+        withMailedAnswers(meeting(), answers(replies)),
+      )['bob@example.org']!;
+      expect(
+        bob([
+          reply(partstat: 'TENTATIVE', stamp: null),
+          reply(partstat: 'DECLINED', stamp: null),
+        ]),
+        AttendeeStatus.declined,
+      );
+      expect(
+        bob([
+          reply(partstat: 'TENTATIVE'),
+          reply(partstat: 'DECLINED', stamp: null),
+        ]),
+        AttendeeStatus.tentative,
+      );
+      expect(
+        bob([
+          reply(partstat: 'DECLINED', stamp: null),
+          reply(partstat: 'TENTATIVE'),
+        ]),
+        AttendeeStatus.tentative,
+      );
     });
 
     test('for one occurrence counts there only, and one for the series '
