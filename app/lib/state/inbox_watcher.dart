@@ -20,6 +20,9 @@ abstract interface class InboxSession {
   /// True when the inbox changed before [limit]; throws when the server
   /// has no IDLE.
   Future<bool> idle(Duration limit);
+
+  /// Drops the connection without logging out, ending an [idle].
+  Future<void> abort();
   Future<void> close();
 }
 
@@ -122,6 +125,7 @@ class InboxWatcher {
   final _scanning = <String>{};
   final _noIdle = <String>{};
   final _passes = <String, Future<void>>{};
+  final _sessions = <InboxSession>{};
   var _run = 0;
 
   /// Watches every inbox of the connected accounts until [stop], starting
@@ -138,12 +142,26 @@ class InboxWatcher {
             a.email,
       ],
     );
+    final addresses = {for (final i in watching) i.address};
+    for (final account in [..._read.keys]) {
+      if (addresses.contains(account)) continue;
+      _read.remove(account);
+      invitations.keepOnly(account, 0, const {});
+      replies.keepOnly(account, 0, const {});
+    }
     for (final inbox in watching) {
       unawaited(_watch(inbox, run));
     }
   }
 
-  void stop() => _run++;
+  /// Ends the watch, dropping the connections waiting in IDLE.
+  void stop() {
+    _run++;
+    for (final session in _sessions) {
+      unawaited(session.abort().catchError((Object _) {}));
+    }
+    _sessions.clear();
+  }
 
   /// One pass over every watched inbox now, beside the running watch.
   Future<void> refresh() async {
@@ -156,6 +174,11 @@ class InboxWatcher {
     while (run == _run) {
       try {
         final session = await _open(inbox);
+        if (run != _run) {
+          await session.close();
+          return;
+        }
+        _sessions.add(session);
         try {
           await _scanWith(session, inbox);
           if (!_noIdle.contains(inbox.address)) {
@@ -163,11 +186,12 @@ class InboxWatcher {
               await session.idle(const Duration(minutes: 25));
               continue;
             } on MailException {
+              if (run != _run) return;
               _noIdle.add(inbox.address);
             }
           }
         } finally {
-          await session.close();
+          if (_sessions.remove(session)) await session.close();
         }
         await Future<void>.delayed(const Duration(minutes: 3));
       } on Object {
@@ -239,30 +263,45 @@ class InboxWatcher {
     ]..sort();
     final parts = await session.calendarParts(fresh);
     for (final uid in fresh) {
-      read.add(uid);
-      final part = parts[uid];
-      if (part == null) continue;
-      final text = await session.fetchPart(uid, part);
-      final from = (account: account, uidValidity: validity, uid: uid);
       try {
-        replies.receive(text, from: from);
-        continue;
-      } on FormatException {
-        // Not a reply.
+        if (parts[uid] case final part?) {
+          await _readMessage(await session.fetchPart(uid, part), (
+            account: account,
+            uidValidity: validity,
+            uid: uid,
+          ), isUnhandled: unhandled.contains(uid));
+        }
+        read.add(uid);
+      } on Object {
+        // Read again on the next pass.
       }
-      if (!unhandled.contains(uid)) continue;
-      final ReceivedInvitation invitation;
-      try {
-        invitation = ReceivedInvitation.parse(text);
-      } on FormatException {
-        continue;
-      }
-      if (!invitation.repeats && invitation.endUtc.isBefore(_now())) {
-        continue;
-      }
-      await invitations.receive(text, from: from);
     }
     await _markQueued(session, account, validity);
+  }
+
+  /// Hands the calendar [text] that came in the message [from] to
+  /// [replies], or, when it is an invitation still [isUnhandled], to
+  /// [invitations].
+  Future<void> _readMessage(
+    String text,
+    InboxMessage from, {
+    required bool isUnhandled,
+  }) async {
+    try {
+      replies.receive(text, from: from);
+      return;
+    } on FormatException {
+      // Not a reply.
+    }
+    if (!isUnhandled) return;
+    final ReceivedInvitation invitation;
+    try {
+      invitation = ReceivedInvitation.parse(text);
+    } on FormatException {
+      return;
+    }
+    if (!invitation.repeats && invitation.endUtc.isBefore(_now())) return;
+    await invitations.receive(text, from: from);
   }
 
   void _mark(List<InboxMessage> messages) {
@@ -359,6 +398,9 @@ final class _Imap implements InboxSession {
 
   @override
   Future<bool> idle(Duration limit) => _session.idle(limit);
+
+  @override
+  Future<void> abort() => _session.abort();
 
   @override
   Future<void> close() => _session.close();

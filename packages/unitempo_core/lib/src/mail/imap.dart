@@ -4,9 +4,28 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'mail.dart';
+
+/// How many messages one FETCH of structures asks for, keeping the command
+/// line short.
+const _uidsPerFetch = 500;
+
+/// Ascending [uids] as an IMAP sequence set, each run written `first:last`.
+String _uidSet(List<int> uids) {
+  final runs = <String>[];
+  for (var i = 0; i < uids.length;) {
+    var j = i;
+    while (j + 1 < uids.length && uids[j + 1] == uids[j] + 1) {
+      j++;
+    }
+    runs.add(j == i ? '${uids[i]}' : '${uids[i]}:${uids[j]}');
+    i = j + 1;
+  }
+  return runs.join(',');
+}
 
 /// One connection to an IMAP server: lines, and the bytes of a literal.
 abstract interface class ImapChannel {
@@ -84,10 +103,22 @@ final class ImapSession {
   /// part, or else an `application/ics` attachment, which mail clients
   /// often add beside it with the same text.
   Future<Map<int, CalendarPart>> calendarParts(List<int> uids) async {
-    if (uids.isEmpty) return const {};
     final found = <int, CalendarPart>{};
+    final sorted = [...uids]..sort();
+    for (var i = 0; i < sorted.length; i += _uidsPerFetch) {
+      final end = min(i + _uidsPerFetch, sorted.length);
+      await _findCalendarParts(sorted.sublist(i, end), found);
+    }
+    return found;
+  }
+
+  /// Fills [found] with the calendar parts of [uids], given in order.
+  Future<void> _findCalendarParts(
+    List<int> uids,
+    Map<int, CalendarPart> found,
+  ) async {
     for (final line in await _command(
-      'UID FETCH ${uids.join(',')} (BODYSTRUCTURE)',
+      'UID FETCH ${_uidSet(uids)} (BODYSTRUCTURE)',
     )) {
       final items = _fetchItems(line);
       if (items == null) continue;
@@ -101,7 +132,6 @@ final class ImapSession {
           parts.firstOrNull;
       if (best != null) found[uid] = best.$2;
     }
-    return found;
   }
 
   /// The text of [part] of message [uid], read without marking it seen.
@@ -163,6 +193,10 @@ final class ImapSession {
     if (!line.startsWith('$tag OK')) throw MailException(0, line);
     return changed;
   }
+
+  /// Drops the connection at once, without logging out; an IDLE under way
+  /// ends with a [MailException].
+  Future<void> abort() => _channel.close();
 
   Future<void> close() async {
     try {

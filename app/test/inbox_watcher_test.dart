@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unitempo/accounts/accounts.dart';
 import 'package:unitempo/accounts/secret_store.dart';
@@ -28,6 +30,15 @@ class FakeInbox implements InboxSession {
   var recentOnly = <int>{};
   var opened = 0;
   var closed = 0;
+  var aborted = 0;
+
+  /// Fail to be read once each.
+  var failOnce = <int>{};
+
+  /// When set, IDLE waits until the connection is dropped.
+  var waitInIdle = false;
+  var idling = false;
+  final _dropped = Completer<bool>();
 
   @override
   Future<Inbox> selectInbox() async =>
@@ -54,6 +65,7 @@ class FakeInbox implements InboxSession {
   @override
   Future<String> fetchPart(int uid, CalendarPart part) async {
     await Future<void>.delayed(const Duration(milliseconds: 5));
+    if (failOnce.remove(uid)) throw const MailException(0, 'connection lost');
     if (late case final arriving?) {
       messages[arriving.key] = arriving.value;
       late = null;
@@ -68,7 +80,19 @@ class FakeInbox implements InboxSession {
   }
 
   @override
-  Future<bool> idle(Duration limit) async => false;
+  Future<bool> idle(Duration limit) async {
+    if (!waitInIdle) return false;
+    idling = true;
+    return _dropped.future;
+  }
+
+  @override
+  Future<void> abort() async {
+    aborted++;
+    if (!_dropped.isCompleted) {
+      _dropped.completeError(const MailException(0, 'connection closed'));
+    }
+  }
 
   @override
   Future<void> close() async => closed++;
@@ -130,19 +154,27 @@ void main() {
     password: 'secret',
   );
 
-  Future<void> setUpWith(Map<int, String> messages) async {
+  Future<void> setUpWith(
+    Map<int, String> messages, {
+    List<ServerMailAccount> mail = const [],
+  }) async {
     icloud = CopyKeeper();
     store = CalendarStore([icloud, Meetings()]);
     await store.show(DateTime.utc(2026, 12), DateTime.utc(2027));
     invitations = Invitations(store: store, kept: MemoryPendingStore());
     await invitations.load();
     inbox = FakeInbox(messages);
+    final accounts = Accounts(
+      secrets: MemorySecretStore(),
+      clients: const {},
+      openBrowser: (_) async {},
+      verifyMail: (_, _) async {},
+    );
+    for (final m in mail) {
+      await accounts.addMailAccount(m);
+    }
     watcher = InboxWatcher(
-      accounts: Accounts(
-        secrets: MemorySecretStore(),
-        clients: const {},
-        openBrowser: (_) async {},
-      ),
+      accounts: accounts,
       invitations: invitations,
       replies: Replies(store),
       open: (_) async {
@@ -225,6 +257,72 @@ void main() {
     await watcher.scan(watched);
     expect(invitations.pending, isEmpty);
     expect(inbox.marked, isEmpty);
+  });
+
+  test('a message that could not be read is read on the next pass, and '
+      'the messages after it on this one', () async {
+    await setUpWith({
+      40: invitation(),
+      41: invitation(uid: 'later@google.com'),
+    });
+    inbox.failOnce = {40};
+    await watcher.scan(watched);
+    expect([for (final p in invitations.pending) p.uid], ['later@google.com']);
+    await watcher.scan(watched);
+    expect([
+      for (final p in invitations.pending) p.uid,
+    ], unorderedEquals(['k65@google.com', 'later@google.com']));
+  });
+
+  test('a malformed calendar is passed over', () async {
+    await setUpWith({
+      40: invitation().replaceFirst(RegExp(r'DTSTART[^\r]*'), 'DTSTART:2026'),
+      41: invitation(uid: 'later@google.com'),
+    });
+    await watcher.scan(watched);
+    expect([for (final p in invitations.pending) p.uid], ['later@google.com']);
+  });
+
+  test('an inbox no longer watched takes its invitations and answers with '
+      'it', () async {
+    await setUpWith({40: invitation(), 50: acceptance});
+    await watcher.scan(watched);
+    expect(invitations.pending, hasLength(1));
+    await watcher.start();
+    expect(invitations.pending, isEmpty);
+    expect(
+      store.events
+          .where((e) => e.uid == 'plan-1')
+          .single
+          .attendees
+          .single
+          .status,
+      AttendeeStatus.needsAction,
+    );
+  });
+
+  test('stopping drops the connection of a watch waiting in IDLE', () async {
+    await setUpWith(
+      {},
+      mail: [
+        ServerMailAccount(
+          address: watched.address,
+          outgoing: watched.server,
+          incoming: watched.server,
+          password: 'secret',
+          watchInbox: true,
+        ),
+      ],
+    );
+    inbox.waitInIdle = true;
+    await watcher.start();
+    while (!inbox.idling) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+    watcher.stop();
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(inbox.aborted, 1);
+    expect(inbox.opened, 1);
   });
 
   group("an answer to the user's meeting", () {

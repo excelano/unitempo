@@ -180,4 +180,35 @@ void main() {
     expect(changed, isTrue);
     expect(fake.written.sublist(1), ['A2 IDLE\r\n', 'DONE\r\n']);
   });
+  test('the structures of many messages are asked for in runs of UIDs, '
+      'a few hundred messages at a time', () async {
+    final uids = [
+      for (var uid = 1; uid <= 1200; uid++)
+        if (uid % 100 != 0) uid,
+    ];
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      'A2 OK\r\n',
+      'A3 OK\r\n',
+      'A4 OK\r\n',
+    ]);
+    final session = await open(fake);
+    await session.calendarParts(uids);
+    expect(fake.written.sublist(1), [
+      'A2 UID FETCH 1:99,101:199,201:299,301:399,401:499,501:505 '
+          '(BODYSTRUCTURE)\r\n',
+      'A3 UID FETCH 506:599,601:699,701:799,801:899,901:999,1001:1010 '
+          '(BODYSTRUCTURE)\r\n',
+      'A4 UID FETCH 1011:1099,1101:1199 (BODYSTRUCTURE)\r\n',
+    ]);
+  });
+
+  test('aborting drops the connection without logging out', () async {
+    final fake = FakeImap(['* OK ready\r\n', 'A1 OK\r\n']);
+    final session = await open(fake);
+    await session.abort();
+    expect(fake.closed, isTrue);
+    expect(fake.written, hasLength(1));
+  });
 }
