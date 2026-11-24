@@ -152,45 +152,133 @@ bool isIcalDate(IcalProperty property) =>
 /// A DTSTART, DTEND, RECURRENCE-ID or EXDATE value as a UTC instant. A date
 /// is that date as a UTC day; a time in a named zone is converted, through
 /// [calendar]'s VTIMEZONE when the name is not an IANA zone; a floating
-/// time is read as UTC.
+/// time is read as UTC. Throws a [FormatException] for a malformed value.
 DateTime icalInstant(IcalProperty property, IcalComponent calendar) {
   final v = property.value.split(',').first;
-  int at(int from, int length) => int.parse(v.substring(from, from + length));
-  final wall = DateTime.utc(
-    at(0, 4),
-    at(4, 2),
-    at(6, 2),
-    v.length > 8 ? at(9, 2) : 0,
-    v.length > 8 ? at(11, 2) : 0,
-    v.length > 8 ? at(13, 2) : 0,
-  );
+  final wall = _wallClock(v);
   if (isIcalDate(property) || v.endsWith('Z')) return wall;
   final zone = property.params['TZID'];
   if (zone == null) return wall;
   try {
     return utcFromWallClock(wall, zone);
   } on ArgumentError {
-    return wall.subtract(_standardOffset(calendar, zone) ?? Duration.zero);
+    return wall.subtract(_vtimezoneOffset(calendar, zone, wall));
   }
 }
 
-/// The standard-time offset a VTIMEZONE gives for [zone]. Daylight saving
-/// is not applied; it serves only zones the IANA database does not name.
-Duration? _standardOffset(IcalComponent calendar, String zone) {
+final _dateTimeValue = RegExp(
+  r'^(\d{4})(\d\d)(\d\d)(?:T(\d\d)(\d\d)(\d\d)Z?)?$',
+);
+
+/// `20261203` or `20261203T160000`, with or without `Z`, as its date and
+/// time read in UTC.
+DateTime _wallClock(String value) {
+  final m = _dateTimeValue.firstMatch(value);
+  if (m == null) throw FormatException('not a date or time', value);
+  int at(int group) => int.parse(m.group(group) ?? '0');
+  return DateTime.utc(at(1), at(2), at(3), at(4), at(5), at(6));
+}
+
+DateTime? _tryWallClock(String? value) {
+  if (value == null) return null;
+  try {
+    return _wallClock(value);
+  } on FormatException {
+    return null;
+  }
+}
+
+/// The offset from UTC that [calendar]'s VTIMEZONE named [zone] gives at
+/// the wall clock time [wall]: that of its STANDARD or DAYLIGHT observance
+/// that began last, each begun on its DTSTART and again on each yearly
+/// RRULE date (BYMONTH and BYDAY, as `2SU` or `-1SU`). Zero when there is
+/// no such VTIMEZONE.
+Duration _vtimezoneOffset(IcalComponent calendar, String zone, DateTime wall) {
   final timezone = calendar.components
       .where((c) => c.name == 'VTIMEZONE' && c.text('TZID') == zone)
       .firstOrNull;
-  final standard =
-      timezone?.components.where((c) => c.name == 'STANDARD').firstOrNull ??
-      timezone?.components.firstOrNull;
-  final offset = standard?.text('TZOFFSETTO');
-  if (offset == null || offset.length < 5) return null;
-  final sign = offset.startsWith('-') ? -1 : 1;
-  return Duration(
-        hours: int.parse(offset.substring(1, 3)),
-        minutes: int.parse(offset.substring(3, 5)),
-      ) *
-      sign;
+  if (timezone == null) return Duration.zero;
+  final observances = [
+    for (final o in timezone.components)
+      if (o.name == 'STANDARD' || o.name == 'DAYLIGHT') o,
+  ];
+  DateTime? latest;
+  Duration? offset;
+  for (final o in observances) {
+    final to = _utcOffset(o.text('TZOFFSETTO'));
+    final first = _tryWallClock(o.text('DTSTART'));
+    if (to == null || first == null) continue;
+    for (final onset in _onsets(o, first, wall.year)) {
+      if (onset.isAfter(wall) || onset.isBefore(first)) continue;
+      if (latest == null || onset.isAfter(latest)) {
+        latest = onset;
+        offset = to;
+      }
+    }
+  }
+  return offset ??
+      _utcOffset(
+        (observances.where((o) => o.name == 'STANDARD').firstOrNull ??
+                observances.firstOrNull)
+            ?.text('TZOFFSETTO'),
+      ) ??
+      Duration.zero;
+}
+
+/// When observance [o], first begun at [first], begins in [year] and the
+/// year before.
+List<DateTime> _onsets(IcalComponent o, DateTime first, int year) {
+  final rule = o.text('RRULE');
+  if (rule == null) return [first];
+  final parts = {
+    for (final part in rule.split(';'))
+      if (part.split('=') case [final key, final value])
+        key.toUpperCase(): value,
+  };
+  final month = int.tryParse(parts['BYMONTH'] ?? '');
+  final byDay = RegExp(
+    r'^([+-]?\d+)?(SU|MO|TU|WE|TH|FR|SA)$',
+  ).firstMatch(parts['BYDAY']?.toUpperCase() ?? '');
+  if (parts['FREQ']?.toUpperCase() != 'YEARLY' || month == null) {
+    return [first];
+  }
+  final until = _tryWallClock(parts['UNTIL']);
+  return [
+    for (final y in [year - 1, year])
+      if (_yearlyOnset(y, month, byDay, first) case final onset?)
+        if (until == null || !onset.isAfter(until)) onset,
+  ];
+}
+
+DateTime? _yearlyOnset(
+  int year,
+  int month,
+  RegExpMatch? byDay,
+  DateTime first,
+) {
+  DateTime at(int day) =>
+      DateTime.utc(year, month, day, first.hour, first.minute, first.second);
+  if (byDay == null) return at(first.day);
+  const days = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
+  final weekday = days.indexOf(byDay.group(2)!) + 1;
+  final n = int.tryParse(byDay.group(1) ?? '') ?? 1;
+  final daysInMonth = DateTime.utc(year, month + 1, 0).day;
+  if (n > 0) {
+    final firstDay = DateTime.utc(year, month).weekday;
+    final day = 1 + (weekday - firstDay) % 7 + (n - 1) * 7;
+    return day > daysInMonth ? null : at(day);
+  }
+  final lastDay = DateTime.utc(year, month, daysInMonth).weekday;
+  final day = daysInMonth - (lastDay - weekday) % 7 + (n + 1) * 7;
+  return day < 1 ? null : at(day);
+}
+
+/// `-0500` or `+0530` as a duration.
+Duration? _utcOffset(String? offset) {
+  final m = RegExp(r'^([+-])(\d\d)(\d\d)').firstMatch(offset ?? '');
+  if (m == null) return null;
+  final d = Duration(hours: int.parse(m[2]!), minutes: int.parse(m[3]!));
+  return m[1] == '-' ? -d : d;
 }
 
 IcalProperty _parseLine(String line) {

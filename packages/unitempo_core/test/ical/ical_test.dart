@@ -82,6 +82,81 @@ void main() {
     },
   );
 
+  test('a zone the IANA database does not name follows its VTIMEZONE '
+      'rules, daylight saving included', () {
+    final outlook = IcalComponent.parse(
+      'BEGIN:VCALENDAR\r\n'
+      'METHOD:REQUEST\r\n'
+      'BEGIN:VTIMEZONE\r\n'
+      'TZID:Central Standard Time\r\n'
+      'BEGIN:STANDARD\r\n'
+      'DTSTART:16010101T020000\r\n'
+      'TZOFFSETFROM:-0500\r\n'
+      'TZOFFSETTO:-0600\r\n'
+      'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=1SU;BYMONTH=11\r\n'
+      'END:STANDARD\r\n'
+      'BEGIN:DAYLIGHT\r\n'
+      'DTSTART:16010101T020000\r\n'
+      'TZOFFSETFROM:-0600\r\n'
+      'TZOFFSETTO:-0500\r\n'
+      'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=2SU;BYMONTH=3\r\n'
+      'END:DAYLIGHT\r\n'
+      'END:VTIMEZONE\r\n'
+      'BEGIN:VTIMEZONE\r\n'
+      'TZID:W. Europe Standard Time\r\n'
+      'BEGIN:STANDARD\r\n'
+      'DTSTART:16010101T030000\r\n'
+      'TZOFFSETFROM:+0200\r\n'
+      'TZOFFSETTO:+0100\r\n'
+      'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=10\r\n'
+      'END:STANDARD\r\n'
+      'BEGIN:DAYLIGHT\r\n'
+      'DTSTART:16010101T020000\r\n'
+      'TZOFFSETFROM:+0100\r\n'
+      'TZOFFSETTO:+0200\r\n'
+      'RRULE:FREQ=YEARLY;INTERVAL=1;BYDAY=-1SU;BYMONTH=3\r\n'
+      'END:DAYLIGHT\r\n'
+      'END:VTIMEZONE\r\n'
+      'BEGIN:VTIMEZONE\r\n'
+      'TZID:Fixed\r\n'
+      'BEGIN:STANDARD\r\n'
+      'DTSTART:16010101T000000\r\n'
+      'TZOFFSETFROM:+0530\r\n'
+      'TZOFFSETTO:+0530\r\n'
+      'END:STANDARD\r\n'
+      'END:VTIMEZONE\r\n'
+      'END:VCALENDAR\r\n',
+    );
+    DateTime at(String zone, String wall) =>
+        icalInstant(IcalProperty('DTSTART', {'TZID': zone}, wall), outlook);
+    const central = 'Central Standard Time';
+    expect(at(central, '20260715T090000'), DateTime.utc(2026, 7, 15, 14));
+    expect(at(central, '20260115T090000'), DateTime.utc(2026, 1, 15, 15));
+    expect(at(central, '20260307T120000'), DateTime.utc(2026, 3, 7, 18));
+    expect(at(central, '20260308T120000'), DateTime.utc(2026, 3, 8, 17));
+    expect(at(central, '20261031T120000'), DateTime.utc(2026, 10, 31, 17));
+    expect(at(central, '20261101T120000'), DateTime.utc(2026, 11, 1, 18));
+    const berlin = 'W. Europe Standard Time';
+    expect(at(berlin, '20260328T120000'), DateTime.utc(2026, 3, 28, 11));
+    expect(at(berlin, '20260329T120000'), DateTime.utc(2026, 3, 29, 10));
+    expect(at(berlin, '20261024T120000'), DateTime.utc(2026, 10, 24, 10));
+    expect(at(berlin, '20261025T120000'), DateTime.utc(2026, 10, 25, 11));
+    expect(at('Fixed', '20260715T090000'), DateTime.utc(2026, 7, 15, 3, 30));
+  });
+
+  test('a malformed time is a format error', () {
+    for (final value in ['', '2026', '2026120', '20261203T1']) {
+      expect(
+        () => icalInstant(
+          IcalProperty('RECURRENCE-ID', const {}, value),
+          IcalComponent('VCALENDAR'),
+        ),
+        throwsFormatException,
+        reason: value,
+      );
+    }
+  });
+
   test('an untouched calendar encodes to the same lines', () {
     expect(IcalComponent.parse(calendar.encode()).encode(), calendar.encode());
     expect(

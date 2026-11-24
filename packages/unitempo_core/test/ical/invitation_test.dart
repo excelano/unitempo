@@ -153,6 +153,29 @@ void main() {
     expect(() => ReceivedInvitation.parse('hello'), throwsFormatException);
   });
 
+  test('an invitation whose times cannot be read is refused', () {
+    for (final (name, broken) in [
+      ('DTSTART', 'DTSTART:2026'),
+      ('DTEND', 'DTEND;TZID=America/Chicago:20261204T09'),
+    ]) {
+      expect(
+        () => ReceivedInvitation.parse(
+          _file('REQUEST', [
+            for (final line in _event) line.startsWith(name) ? broken : line,
+          ]),
+        ),
+        throwsFormatException,
+        reason: name,
+      );
+    }
+    expect(
+      () => ReceivedInvitation.parse(
+        _file('REQUEST', [..._event, 'RECURRENCE-ID:']),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('it encodes to what it read', () {
     final source = _file('REQUEST', _event);
     expect(

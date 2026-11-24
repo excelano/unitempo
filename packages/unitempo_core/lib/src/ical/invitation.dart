@@ -31,7 +31,13 @@ final class ReceivedInvitation {
     if (event.property('DTSTART') == null) {
       throw const FormatException('the event has no start');
     }
-    return ReceivedInvitation._(method, calendar, event);
+    final invitation = ReceivedInvitation._(method, calendar, event);
+    // Reading the times throws a FormatException for one that is malformed.
+    invitation
+      ..startUtc
+      ..endUtc
+      ..recurrenceId;
+    return invitation;
   }
 
   final InvitationMethod method;
