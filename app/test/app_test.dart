@@ -965,8 +965,8 @@ void main() {
     expect(
       find.text(
         'Some calendars, Microsoft 365 and Outlook.com among them, send their '
-        'answers by email to the organizer instead of to iCloud, so an answer '
-        'may not show here.',
+        "answers by email to the organizer's address. Those answers show here "
+        'when Unitempo looks for invitations in that inbox.',
       ),
       findsOneWidget,
     );

@@ -417,6 +417,7 @@
   "invitationCancelled": "The organizer cancelled this invitation, so it was dropped.",
   "unknownCancellation": "The organizer cancelled an event that is not in your calendar.",
   "removedByCalendar": "The organizer cancelled this event, and your calendar has already removed it.",
+  "mailCancellations": "Email a cancellation to each attendee when you cancel a meeting, from the mail account with your address. On for cPanel servers, which send none themselves. Turn it off if attendees get two.",
   "watchInbox": "Look for invitations",
   "watchInboxHelp": "Unitempo reads this inbox for invitations, updates, cancellations and answers to your meetings, and marks the invitations it handled.",
   "firstDayOfWeek": "First day of the week",

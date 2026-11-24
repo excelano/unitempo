@@ -184,6 +184,7 @@
   "invitationCancelled": "Der Organisator hat diese Einladung abgesagt; sie wurde verworfen.",
   "unknownCancellation": "Der Organisator hat einen Termin abgesagt, der nicht in Ihrem Kalender steht.",
   "removedByCalendar": "Der Organisator hat diesen Termin abgesagt, und Ihr Kalender hat ihn bereits entfernt.",
+  "mailCancellations": "Beim Absagen eines Termins jedem Teilnehmer eine Absage per E-Mail senden, vom E-Mail-Konto mit Ihrer Adresse. Bei cPanel-Servern eingeschaltet, die selbst keine senden. Schalten Sie es aus, wenn Teilnehmer zwei erhalten.",
   "watchInbox": "Nach Einladungen suchen",
   "watchInboxHelp": "Unitempo liest diesen Posteingang nach Einladungen, Änderungen und Absagen und nach Antworten auf Ihre Termine und markiert die Einladungen, die es bearbeitet hat.",
   "firstDayOfWeek": "Erster Tag der Woche",

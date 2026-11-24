@@ -32,9 +32,9 @@ const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
 /// [CalendarEvent.answersByMailMayBeMissing]. A server that does not
 /// schedule takes events without attendees only ([Calendar.canInvite]).
 /// Some servers that schedule send no cancellation, cPanel's among them, so
-/// with an [outbox] that sends from the organizer's address a meeting the
-/// user cancels is also cancelled by mail to each attendee before it is
-/// removed.
+/// when [mailsCancellations], and with an [outbox] that sends from the
+/// organizer's address, a meeting the user cancels is also cancelled by
+/// mail to each attendee before it is removed.
 /// Invitations from outside organizers are kept as copies whose user's
 /// attendee is marked `SCHEDULE-AGENT=NONE`, answered by mail
 /// ([CalendarEvent.answerByMail]), with the answer saved on the copy.
@@ -55,6 +55,7 @@ class CalDavCalendarProvider
     String Function()? newUid,
     DateTime Function()? now,
     MailOutbox? outbox,
+    this.mailCancellations,
   }) : _authorization =
            'Basic ${base64.encode(utf8.encode('$accountId:$password'))}',
        _http = httpClient ?? http.Client(),
@@ -77,7 +78,17 @@ class CalDavCalendarProvider
   final DateTime Function() _now;
   final MailOutbox? _outbox;
 
+  /// The user's choice of whether a cancelled meeting is mailed to its
+  /// attendees; null leaves it to [mailsCancellations].
+  bool? mailCancellations;
+
   Future<_Account>? _account;
+
+  /// Whether a meeting the user cancels is mailed to its attendees: as the
+  /// user chose, or else when the server names itself cPanel, whose
+  /// servers have been seen to send no cancellations.
+  Future<bool> mailsCancellations() async =>
+      mailCancellations ?? (await _discover()).isCpanel;
 
   /// Signs in and finds the calendars, so a wrong password fails here.
   Future<void> verify() => listCalendars();
@@ -493,7 +504,10 @@ class CalDavCalendarProvider
     final outbox = _outbox;
     final master = _master(ics);
     final organizer = master.property('ORGANIZER');
-    if (outbox == null || organizer == null || !account.isUser(organizer)) {
+    if (outbox == null ||
+        organizer == null ||
+        !account.isUser(organizer) ||
+        !await mailsCancellations()) {
       return;
     }
     final from = icalAddress(organizer);
@@ -775,6 +789,8 @@ class CalDavCalendarProvider
                 _caldavNs,
               )?.findAllElements('href', namespaceUri: _davNs).isNotEmpty ??
               false,
+          isCpanel:
+              root.headers['server']?.toLowerCase().contains('cpanel') ?? false,
         );
       }().catchError((Object e) {
         _account = null;
@@ -896,7 +912,13 @@ class CalDavCalendarProvider
 }
 
 final class _Account {
-  _Account(this.home, this.addresses, this.emails, {required this.schedules});
+  _Account(
+    this.home,
+    this.addresses,
+    this.emails, {
+    required this.schedules,
+    required this.isCpanel,
+  });
 
   /// The calendar home, on the account's partition host.
   final Uri home;
@@ -909,6 +931,9 @@ final class _Account {
 
   /// Whether the server schedules (RFC 6638), sending invitations itself.
   final bool schedules;
+
+  /// Whether the server names itself cPanel in its Server header.
+  final bool isCpanel;
 
   bool isUser(IcalProperty p) =>
       addresses.contains(_normal(p.value)) ||

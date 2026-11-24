@@ -140,9 +140,27 @@ class _AccountsPageState extends State<AccountsPage> {
                   AccountKind.icloud => 'iCloud',
                   AccountKind.caldav => 'CalDAV · ${Uri.parse(a.server!).host}',
                 }),
-                trailing: TextButton(
-                  onPressed: () => _disconnect(a),
-                  child: Text(l.disconnect),
+                trailing: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    if (a.kind == AccountKind.caldav)
+                      FutureBuilder(
+                        future: accounts.mailsCancellations(a),
+                        builder: (context, mails) => Tooltip(
+                          message: l.mailCancellations,
+                          child: Switch(
+                            value: mails.data ?? false,
+                            onChanged: mails.hasData
+                                ? (on) => accounts.setMailCancellations(a, on)
+                                : null,
+                          ),
+                        ),
+                      ),
+                    TextButton(
+                      onPressed: () => _disconnect(a),
+                      child: Text(l.disconnect),
+                    ),
+                  ],
                 ),
               ),
             const SizedBox(height: 16),

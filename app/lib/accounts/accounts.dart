@@ -215,6 +215,7 @@ class Accounts extends ChangeNotifier {
             entry['server']! as String,
             entry['email']! as String,
             entry['password']! as String,
+            mailCancellations: entry['mailCancellations'] as bool?,
           ),
           final kind? when clients.containsKey(kind) => _account(
             kind,
@@ -290,20 +291,25 @@ class Accounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  ConnectedAccount _caldav(String server, String username, String password) =>
-      ConnectedAccount(
-        AccountKind.caldav,
-        username,
-        CalDavCalendarProvider(
-          accountId: username,
-          password: password,
-          server: Uri.parse(server),
-          httpClient: httpClient,
-          outbox: _MailAccountsOutbox(this),
-        ),
-        password: password,
-        server: server,
-      );
+  ConnectedAccount _caldav(
+    String server,
+    String username,
+    String password, {
+    bool? mailCancellations,
+  }) => ConnectedAccount(
+    AccountKind.caldav,
+    username,
+    CalDavCalendarProvider(
+      accountId: username,
+      password: password,
+      server: Uri.parse(server),
+      httpClient: httpClient,
+      outbox: _MailAccountsOutbox(this),
+      mailCancellations: mailCancellations,
+    ),
+    password: password,
+    server: server,
+  );
 
   void _replace(ConnectedAccount account) => _accounts = [
     for (final a in _accounts)
@@ -363,6 +369,17 @@ class Accounts extends ChangeNotifier {
           if (a != address) a,
       };
     }
+    await _save();
+    notifyListeners();
+  }
+
+  /// Whether a meeting cancelled in the CalDAV [account] is also mailed to
+  /// its attendees.
+  Future<bool> mailsCancellations(ConnectedAccount account) =>
+      (account.provider as CalDavCalendarProvider).mailsCancellations();
+
+  Future<void> setMailCancellations(ConnectedAccount account, bool on) async {
+    (account.provider as CalDavCalendarProvider).mailCancellations = on;
     await _save();
     notifyListeners();
   }
@@ -446,6 +463,9 @@ class Accounts extends ChangeNotifier {
             if (a.tokens case final tokens?) 'tokens': tokens.toJson(),
             'password': ?a.password,
             'server': ?a.server,
+            if (a.kind == AccountKind.caldav)
+              'mailCancellations':
+                  ?(a.provider as CalDavCalendarProvider).mailCancellations,
           },
       ],
       'mail': [for (final m in _mail) m.toJson()],

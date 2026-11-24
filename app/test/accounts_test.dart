@@ -230,6 +230,46 @@ void main() {
       expect(again.accounts.single.server, 'https://dav.example.org/');
     });
 
+    test('whether a CalDAV account mails cancellations is left to the '
+        'server until the user chooses, and the choice is kept', () async {
+      final secrets = MemorySecretStore();
+      final server = MockClient(
+        (r) async => switch (r.url.path) {
+          '/.well-known/caldav' => http.Response('', 404),
+          '/' => http.Response(
+            '$_multistatus<response><href>/</href><propstat><prop>'
+            '<current-user-principal><href>/me/</href>'
+            '</current-user-principal></prop></propstat></response></multistatus>',
+            207,
+            headers: {'server': 'cPanel'},
+          ),
+          '/me/' => http.Response(
+            '$_multistatus<response><href>/me/</href><propstat><prop>'
+            '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav">'
+            '<href xmlns="DAV:">/me/</href></calendar-home-set>'
+            '</prop></propstat></response></multistatus>',
+            207,
+          ),
+          _ => http.Response('$_multistatus</multistatus>', 207),
+        },
+      );
+      Accounts open() => Accounts(
+        secrets: secrets,
+        clients: const {},
+        openBrowser: (_) async {},
+        httpClient: server,
+      );
+      final accounts = open();
+      await accounts.connectCalDav('dav.example.org', 'me', 'secret');
+      final account = accounts.accounts.single;
+      expect(await accounts.mailsCancellations(account), isTrue);
+      await accounts.setMailCancellations(account, false);
+      expect(await accounts.mailsCancellations(account), isFalse);
+      final again = open();
+      await again.load();
+      expect(await again.mailsCancellations(again.accounts.single), isFalse);
+    });
+
     test('a refused password is not kept', () async {
       final secrets = MemorySecretStore();
       final accounts = icloudAccounts(secrets);
@@ -288,6 +328,7 @@ void main() {
             '<current-user-principal><href>/me/</href>'
             '</current-user-principal></prop></propstat></response></multistatus>',
             207,
+            headers: {'server': 'cPanel'},
           ),
           ('PROPFIND', '/me/', '0') => http.Response(
             '$_multistatus<response><href>/me/</href><propstat><prop>'

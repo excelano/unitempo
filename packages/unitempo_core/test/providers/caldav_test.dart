@@ -17,15 +17,26 @@ String _response(String href, String props) =>
     '<status>HTTP/1.1 200 OK</status></propstat></response>';
 
 /// A CalDAV server like Radicale: found through `/.well-known/caldav`, its
-/// calendar home under the user, and no scheduling unless [schedules].
+/// calendar home under the user, and no scheduling unless [schedules]. It
+/// names itself [product] in the Server header.
 class FakeServer {
-  FakeServer({this.schedules = false});
+  FakeServer({this.schedules = false, this.product});
 
   final bool schedules;
+  final String? product;
   final requests = <http.Request>[];
   final stored = <String, String>{};
 
   late final client = MockClient((r) async {
+    final response = _respond(r);
+    return http.Response(
+      response.body,
+      response.statusCode,
+      headers: {...response.headers, 'server': ?product},
+    );
+  });
+
+  http.Response _respond(http.Request r) {
     requests.add(r);
     final key = '${r.method} ${r.url.path} ${r.headers['depth'] ?? ''}';
     return switch (key) {
@@ -67,18 +78,21 @@ class FakeServer {
         http.Response(stored[r.url.path]!, 200, headers: {'etag': '"n1"'}),
       _ => http.Response('', 404),
     };
-  });
+  }
 
-  CalDavCalendarProvider provider({MailOutbox? outbox}) =>
-      CalDavCalendarProvider(
-        accountId: 'me',
-        password: 'secret',
-        server: Uri.parse('http://dav.example.org/'),
-        httpClient: client,
-        newUid: () => 'new-uid',
-        now: () => DateTime.utc(2026, 11, 24, 12),
-        outbox: outbox,
-      );
+  CalDavCalendarProvider provider({
+    MailOutbox? outbox,
+    bool? mailCancellations,
+  }) => CalDavCalendarProvider(
+    accountId: 'me',
+    password: 'secret',
+    server: Uri.parse('http://dav.example.org/'),
+    httpClient: client,
+    newUid: () => 'new-uid',
+    now: () => DateTime.utc(2026, 11, 24, 12),
+    outbox: outbox,
+    mailCancellations: mailCancellations,
+  );
 }
 
 /// Sends from the addresses it is given, keeping what it sent.
@@ -207,10 +221,13 @@ void main() {
     expect(calendar.canInvite, isTrue);
   });
 
-  group('a meeting cancelled on a server that schedules', () {
+  group('a meeting cancelled on cPanel, which schedules but sends no '
+      'cancellations', () {
+    FakeServer cpanel() => FakeServer(schedules: true, product: 'cPanel');
+
     test('is cancelled by mail to each attendee from the organizer\'s '
         'address, then removed', () async {
-      final server = FakeServer(schedules: true);
+      final server = cpanel();
       server.stored[_meetingPath] = _meeting;
       final outbox = FakeOutbox(['me@example.org']);
       await server.provider(outbox: outbox).cancelEvent(_meetingId);
@@ -229,7 +246,7 @@ void main() {
     });
 
     test('with no mail account for its organizer, is only removed', () async {
-      final server = FakeServer(schedules: true);
+      final server = cpanel();
       server.stored[_meetingPath] = _meeting;
       final outbox = FakeOutbox(['other@example.org']);
       await server.provider(outbox: outbox).cancelEvent(_meetingId);
@@ -238,7 +255,7 @@ void main() {
     });
 
     test('stays when the cancellation cannot be sent', () async {
-      final server = FakeServer(schedules: true);
+      final server = cpanel();
       server.stored[_meetingPath] = _meeting;
       await expectLater(
         server
@@ -250,7 +267,7 @@ void main() {
     });
 
     test('sends nothing for an event without attendees', () async {
-      final server = FakeServer(schedules: true);
+      final server = cpanel();
       server.stored['/dav/me/work/lunch.ics'] = _meeting.replaceAll(
         RegExp(r'(ORGANIZER|ATTENDEE)[^\r]*\r\n'),
         '',
@@ -261,6 +278,49 @@ void main() {
           .cancelEvent('${Uri.encodeComponent('/dav/me/work/')}/lunch.ics');
       expect(outbox.sent, isEmpty);
       expect(server.stored, isEmpty);
+    });
+  });
+
+  group('whether a cancelled meeting is mailed', () {
+    Future<List<MailMessage>> cancelled(
+      FakeServer server, {
+      bool? mailCancellations,
+    }) async {
+      server.stored[_meetingPath] = _meeting;
+      final outbox = FakeOutbox(['me@example.org']);
+      final caldav = server.provider(
+        outbox: outbox,
+        mailCancellations: mailCancellations,
+      );
+      await caldav.cancelEvent(_meetingId);
+      expect(server.stored, isEmpty);
+      return outbox.sent;
+    }
+
+    test('a server that sends its own cancellations gets none by mail, so '
+        'attendees get one', () async {
+      final server = FakeServer(schedules: true, product: 'Apache');
+      expect(await server.provider().mailsCancellations(), isFalse);
+      expect(await cancelled(server), isEmpty);
+    });
+
+    test('cPanel is known by its Server header', () async {
+      final server = FakeServer(schedules: true, product: 'cPanel');
+      expect(await server.provider().mailsCancellations(), isTrue);
+    });
+
+    test('the user\'s choice comes before the server\'s', () async {
+      expect(
+        await cancelled(
+          FakeServer(schedules: true, product: 'cPanel'),
+          mailCancellations: false,
+        ),
+        isEmpty,
+      );
+      expect(
+        await cancelled(FakeServer(schedules: true), mailCancellations: true),
+        hasLength(2),
+      );
     });
   });
 }
