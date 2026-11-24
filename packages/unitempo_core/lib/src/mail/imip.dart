@@ -85,6 +85,65 @@ MailMessage imipReply(
   );
 }
 
+/// The iTIP CANCEL (RFC 6047) of [vevent], from its organizer [from] to
+/// the attendee [to], for a server that sends invitations but not their
+/// cancellation. The event keeps its own start, zone and series rule, with
+/// the zones [calendar] defines, and its SEQUENCE is raised by one.
+MailMessage imipCancel(
+  IcalComponent vevent,
+  IcalComponent calendar, {
+  required String from,
+  required String to,
+  required DateTime now,
+  TimeLocale locale = TimeLocale.en,
+  String? messageId,
+}) {
+  final sequence = int.tryParse(vevent.text('SEQUENCE') ?? '') ?? 0;
+  final event = IcalComponent('VEVENT')
+    ..set('UID', vevent.text('UID') ?? '')
+    ..set('DTSTAMP', icalUtc(now))
+    ..set('SEQUENCE', '${sequence + 1}');
+  for (final name in const [
+    'RECURRENCE-ID',
+    'DTSTART',
+    'DTEND',
+    'DURATION',
+    'RRULE',
+    'RDATE',
+    'EXDATE',
+    'SUMMARY',
+    'ORGANIZER',
+  ]) {
+    event.properties.addAll(vevent.all(name));
+  }
+  event
+    ..set('ATTENDEE', 'mailto:$to')
+    ..set('STATUS', 'CANCELLED');
+  final cancel = IcalComponent('VCALENDAR')
+    ..set('VERSION', '2.0')
+    ..set('PRODID', '-//Excelano//Unitempo//EN')
+    ..set('METHOD', 'CANCEL');
+  cancel.components
+    ..addAll(calendar.components.where((c) => c.name == 'VTIMEZONE'))
+    ..add(event);
+  final title = vevent.text('SUMMARY') ?? '';
+  final start = icalInstant(vevent.property('DTSTART')!, calendar);
+  final word = switch (locale) {
+    TimeLocale.en => 'Cancelled',
+    TimeLocale.de => 'Abgesagt',
+  };
+  return MailMessage(
+    from: from,
+    to: to,
+    subject: '$word: $title',
+    text: '$word: $title\n${formatLong(start, locale: locale)}',
+    calendar: cancel.encode(),
+    calendarMethod: 'CANCEL',
+    date: now,
+    messageId: messageId ?? newMessageId(from),
+  );
+}
+
 String _partstat(Response response) => switch (response) {
   Response.accepted => 'ACCEPTED',
   Response.tentative => 'TENTATIVE',

@@ -122,6 +122,13 @@ typedef VerifyMail = Future<void> Function(
   String password,
 );
 
+/// Sends one message from [account].
+typedef SendMail = Future<void> Function(
+  MailMessage message,
+  MailAccount account,
+  String password,
+);
+
 /// The connected calendar accounts, the mail accounts and the default reply
 /// address. Everything is kept under one key of the secret store and
 /// written whole on every change: the Linux keyring plugin keeps only the
@@ -133,9 +140,15 @@ class Accounts extends ChangeNotifier {
     required this.openBrowser,
     this.httpClient,
     VerifyMail? verifyMail,
-  }) : _verifyMail = verifyMail ?? SmtpSender().verify;
+    SendMail? sendMail,
+    TimeLocale Function()? invitationLocale,
+  }) : _verifyMail = verifyMail ?? SmtpSender().verify,
+       _sendMail = sendMail ?? SmtpSender().send,
+       _invitationLocale = invitationLocale ?? (() => TimeLocale.en);
 
   final VerifyMail _verifyMail;
+  final SendMail _sendMail;
+  final TimeLocale Function() _invitationLocale;
 
   final SecretStore secrets;
 
@@ -286,6 +299,7 @@ class Accounts extends ChangeNotifier {
           password: password,
           server: Uri.parse(server),
           httpClient: httpClient,
+          outbox: _MailAccountsOutbox(this),
         ),
         password: password,
         server: server,
@@ -442,3 +456,27 @@ class Accounts extends ChangeNotifier {
 }
 
 const _key = 'accounts';
+
+/// Sends a CalDAV server's cancellations from the mail account with the
+/// organizer's address.
+class _MailAccountsOutbox implements MailOutbox {
+  _MailAccountsOutbox(this._accounts);
+
+  final Accounts _accounts;
+
+  ServerMailAccount? _account(String address) => _accounts._mail
+      .where((m) => m.address.toLowerCase() == address.toLowerCase())
+      .firstOrNull;
+
+  @override
+  bool sendsFrom(String address) => _account(address) != null;
+
+  @override
+  Future<void> send(MailMessage message) {
+    final account = _account(message.from)!;
+    return _accounts._sendMail(message, account.sending, account.password);
+  }
+
+  @override
+  TimeLocale get locale => _accounts._invitationLocale();
+}

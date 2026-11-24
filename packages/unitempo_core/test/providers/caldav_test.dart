@@ -59,19 +59,47 @@ class FakeServer {
         stored[r.url.path] = r.body;
         return http.Response('', 201);
       }(),
+      _ when r.method == 'DELETE' && stored.containsKey(r.url.path) => () {
+        stored.remove(r.url.path);
+        return http.Response('', 204);
+      }(),
       _ when r.method == 'GET' && stored.containsKey(r.url.path) =>
         http.Response(stored[r.url.path]!, 200, headers: {'etag': '"n1"'}),
       _ => http.Response('', 404),
     };
   });
 
-  CalDavCalendarProvider provider() => CalDavCalendarProvider(
-    accountId: 'me',
-    password: 'secret',
-    server: Uri.parse('http://dav.example.org/'),
-    httpClient: client,
-    newUid: () => 'new-uid',
-  );
+  CalDavCalendarProvider provider({MailOutbox? outbox}) =>
+      CalDavCalendarProvider(
+        accountId: 'me',
+        password: 'secret',
+        server: Uri.parse('http://dav.example.org/'),
+        httpClient: client,
+        newUid: () => 'new-uid',
+        now: () => DateTime.utc(2026, 11, 24, 12),
+        outbox: outbox,
+      );
+}
+
+/// Sends from the addresses it is given, keeping what it sent.
+class FakeOutbox implements MailOutbox {
+  FakeOutbox(this.addresses, {this.fails = false});
+
+  final List<String> addresses;
+  final bool fails;
+  final sent = <MailMessage>[];
+
+  @override
+  TimeLocale get locale => TimeLocale.en;
+
+  @override
+  bool sendsFrom(String address) => addresses.contains(address);
+
+  @override
+  Future<void> send(MailMessage message) async {
+    if (fails) throw const MailException(554, 'refused');
+    sent.add(message);
+  }
 }
 
 const _weekly =
@@ -79,6 +107,18 @@ const _weekly =
     'SUMMARY:Standup\r\nDTSTART;TZID=Europe/Berlin:20261012T090000\r\n'
     'DTEND;TZID=Europe/Berlin:20261012T091500\r\n'
     'RRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+
+const _meeting =
+    'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:plan-1\r\n'
+    'SEQUENCE:2\r\nSUMMARY:Plan\r\nDTSTART:20261203T170000Z\r\n'
+    'DTEND:20261203T173000Z\r\nORGANIZER:mailto:me@example.org\r\n'
+    'ATTENDEE;PARTSTAT=ACCEPTED;ROLE=CHAIR:mailto:me@example.org\r\n'
+    'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ann@example.com\r\n'
+    'ATTENDEE;PARTSTAT=ACCEPTED:mailto:bob@example.com\r\n'
+    'END:VEVENT\r\nEND:VCALENDAR\r\n';
+
+const _meetingPath = '/dav/me/work/plan-1.ics';
+final _meetingId = '${Uri.encodeComponent('/dav/me/work/')}/plan-1.ics';
 
 void main() {
   test('found through .well-known, its calendars in the home', () async {
@@ -145,5 +185,62 @@ void main() {
       schedules: true,
     ).provider().listCalendars()).single;
     expect(calendar.canInvite, isTrue);
+  });
+
+  group('a meeting cancelled on a server that schedules', () {
+    test('is cancelled by mail to each attendee from the organizer\'s '
+        'address, then removed', () async {
+      final server = FakeServer(schedules: true);
+      server.stored[_meetingPath] = _meeting;
+      final outbox = FakeOutbox(['me@example.org']);
+      await server.provider(outbox: outbox).cancelEvent(_meetingId);
+      expect(
+        [for (final m in outbox.sent) m.to],
+        ['ann@example.com', 'bob@example.com'],
+      );
+      expect({for (final m in outbox.sent) m.from}, {'me@example.org'});
+      expect({for (final m in outbox.sent) m.calendarMethod}, {'CANCEL'});
+      final event = IcalComponent.parse(
+        outbox.sent.first.calendar!,
+      ).components.single;
+      expect(event.text('UID'), 'plan-1');
+      expect(event.text('SEQUENCE'), '3');
+      expect(server.stored, isEmpty);
+    });
+
+    test('with no mail account for its organizer, is only removed', () async {
+      final server = FakeServer(schedules: true);
+      server.stored[_meetingPath] = _meeting;
+      final outbox = FakeOutbox(['other@example.org']);
+      await server.provider(outbox: outbox).cancelEvent(_meetingId);
+      expect(outbox.sent, isEmpty);
+      expect(server.stored, isEmpty);
+    });
+
+    test('stays when the cancellation cannot be sent', () async {
+      final server = FakeServer(schedules: true);
+      server.stored[_meetingPath] = _meeting;
+      await expectLater(
+        server
+            .provider(outbox: FakeOutbox(['me@example.org'], fails: true))
+            .cancelEvent(_meetingId),
+        throwsA(isA<MailException>()),
+      );
+      expect(server.stored, contains(_meetingPath));
+    });
+
+    test('sends nothing for an event without attendees', () async {
+      final server = FakeServer(schedules: true);
+      server.stored['/dav/me/work/lunch.ics'] = _meeting.replaceAll(
+        RegExp(r'(ORGANIZER|ATTENDEE)[^\r]*\r\n'),
+        '',
+      );
+      final outbox = FakeOutbox(['me@example.org']);
+      await server
+          .provider(outbox: outbox)
+          .cancelEvent('${Uri.encodeComponent('/dav/me/work/')}/lunch.ics');
+      expect(outbox.sent, isEmpty);
+      expect(server.stored, isEmpty);
+    });
   });
 }

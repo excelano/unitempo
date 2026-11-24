@@ -11,6 +11,7 @@ import '../ical/expand.dart';
 import '../ical/ical.dart';
 import '../ical/invitation.dart';
 import '../mail/imip.dart';
+import '../mail/mail.dart';
 import '../model/calendar.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
@@ -30,6 +31,10 @@ const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
 /// them, so the user's meetings carry
 /// [CalendarEvent.answersByMailMayBeMissing]. A server that does not
 /// schedule takes events without attendees only ([Calendar.canInvite]).
+/// Some servers that schedule send no cancellation, cPanel's among them, so
+/// with an [outbox] that sends from the organizer's address a meeting the
+/// user cancels is also cancelled by mail to each attendee before it is
+/// removed.
 /// Invitations from outside organizers are kept as copies whose user's
 /// attendee is marked `SCHEDULE-AGENT=NONE`, answered by mail
 /// ([CalendarEvent.answerByMail]), with the answer saved on the copy.
@@ -49,12 +54,14 @@ class CalDavCalendarProvider
     http.Client? httpClient,
     String Function()? newUid,
     DateTime Function()? now,
+    MailOutbox? outbox,
   }) : _authorization =
            'Basic ${base64.encode(utf8.encode('$accountId:$password'))}',
        _http = httpClient ?? http.Client(),
        _server = server,
        _newUid = newUid ?? _randomUid,
-       _now = now ?? DateTime.now;
+       _now = now ?? DateTime.now,
+       _outbox = outbox;
 
   /// The user name the server signs in.
   @override
@@ -68,6 +75,7 @@ class CalDavCalendarProvider
   final Uri _server;
   final String Function() _newUid;
   final DateTime Function() _now;
+  final MailOutbox? _outbox;
 
   Future<_Account>? _account;
 
@@ -470,12 +478,39 @@ class CalDavCalendarProvider
       return cancelOccurrence(_Ref(ref.calendarPath, ref.resource).id, rid);
     }
     final account = await _discover();
-    final (_, etag) = await _get(account, ref);
+    final (data, etag) = await _get(account, ref);
+    await _mailCancellation(account, IcalComponent.parse(data));
     await _send(
       'DELETE',
       account.home.resolve(ref.path),
       headers: {'if-match': ?etag},
     );
+  }
+
+  /// Sends each attendee of the user's meeting in [ics] its cancellation,
+  /// when the outbox sends from the organizer's address.
+  Future<void> _mailCancellation(_Account account, IcalComponent ics) async {
+    final outbox = _outbox;
+    final master = _master(ics);
+    final organizer = master.property('ORGANIZER');
+    if (outbox == null || organizer == null || !account.isUser(organizer)) {
+      return;
+    }
+    final from = icalAddress(organizer);
+    if (!outbox.sendsFrom(from)) return;
+    for (final attendee in master.all('ATTENDEE')) {
+      if (account.isUser(attendee)) continue;
+      await outbox.send(
+        imipCancel(
+          master,
+          ics,
+          from: from,
+          to: icalAddress(attendee),
+          now: _now(),
+          locale: outbox.locale,
+        ),
+      );
+    }
   }
 
   @override

@@ -4,6 +4,8 @@
 import 'dart:convert';
 import 'dart:math';
 
+import '../time/time_locale.dart';
+
 enum MailSecurity {
   /// TLS from the first byte, usually port 465.
   tls,
@@ -65,6 +67,17 @@ final class MailException implements Exception {
 
   @override
   String toString() => 'MailException($code): $message';
+}
+
+/// Sends mail as one of the user's own addresses.
+abstract interface class MailOutbox {
+  /// Whether mail can be sent from [address].
+  bool sendsFrom(String address);
+
+  Future<void> send(MailMessage message);
+
+  /// The language of the text that goes with an invitation.
+  TimeLocale get locale;
 }
 
 /// A plain-text message, optionally with an iCalendar alternative.

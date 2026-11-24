@@ -97,4 +97,50 @@ void main() {
       'Montag, 14. Dezember · 17:00 UTC',
     );
   });
+
+  test('a cancellation names the attendee, raises SEQUENCE and keeps the '
+      'series rule', () {
+    final calendar = IcalComponent.parse(
+      'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:plan-1\r\n'
+      'SEQUENCE:2\r\nSUMMARY:Plan\r\n'
+      'DTSTART;TZID=Europe/Berlin:20261203T180000\r\n'
+      'DTEND;TZID=Europe/Berlin:20261203T183000\r\n'
+      'RRULE:FREQ=WEEKLY;COUNT=4\r\nORGANIZER:mailto:me@example.org\r\n'
+      'ATTENDEE;PARTSTAT=ACCEPTED:mailto:ann@example.com\r\n'
+      'END:VEVENT\r\nEND:VCALENDAR\r\n',
+    );
+    final message = imipCancel(
+      calendar.components.single,
+      calendar,
+      from: 'me@example.org',
+      to: 'ann@example.com',
+      now: now,
+    );
+    expect(message.subject, 'Cancelled: Plan');
+    expect(message.text, 'Cancelled: Plan\nThursday, December 3 · 17:00 UTC');
+    expect(message.calendarMethod, 'CANCEL');
+    final ics = IcalComponent.parse(message.calendar!);
+    expect(ics.text('METHOD'), 'CANCEL');
+    final event = ics.components.single;
+    expect(event.text('UID'), 'plan-1');
+    expect(event.text('SEQUENCE'), '3');
+    expect(event.text('STATUS'), 'CANCELLED');
+    expect(event.property('DTSTART')!.value, '20261203T180000');
+    expect(event.property('DTSTART')!.params['TZID'], 'Europe/Berlin');
+    expect(event.text('RRULE'), 'FREQ=WEEKLY;COUNT=4');
+    expect(event.text('ORGANIZER'), 'mailto:me@example.org');
+    expect(
+      [for (final a in event.all('ATTENDEE')) a.value],
+      ['mailto:ann@example.com'],
+    );
+    final german = imipCancel(
+      calendar.components.single,
+      calendar,
+      from: 'me@example.org',
+      to: 'ann@example.com',
+      now: now,
+      locale: TimeLocale.de,
+    );
+    expect(german.subject, 'Abgesagt: Plan');
+  });
 }

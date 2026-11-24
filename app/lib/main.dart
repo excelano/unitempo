@@ -27,8 +27,18 @@ const _microsoftClientId = '87d275b0-c7ea-49db-81ad-119f0c7937d2';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final zone = await _deviceZone();
+  final settings = Settings(kept: FileSettingsStore());
+  await settings.load();
   final accounts = Accounts(
     secrets: const PlatformSecretStore(),
+    invitationLocale: () =>
+        settings.invitationLocale ??
+        ((settings.appLocale ??
+                        WidgetsBinding.instance.platformDispatcher.locale)
+                    .languageCode ==
+                'de'
+            ? TimeLocale.de
+            : TimeLocale.en),
     clients: {
       if (_googleClientId.isNotEmpty)
         AccountKind.google: GoogleCalendarProvider.oauthClient(
@@ -53,8 +63,6 @@ Future<void> main() async {
       accounts.providers.isEmpty ? [sample] : accounts.providers,
     ),
   );
-  final settings = Settings(kept: FileSettingsStore());
-  await settings.load();
   final invitations = Invitations(store: store, kept: FilePendingStore());
   await invitations.load();
   runApp(

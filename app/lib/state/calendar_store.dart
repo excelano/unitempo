@@ -4,15 +4,10 @@
 import 'package:flutter/foundation.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
+import '../accounts/accounts.dart';
+
 /// The events of every connected account for the range on screen, held in
 /// memory only.
-/// Sends one message from [account].
-typedef SendMail = Future<void> Function(
-  MailMessage message,
-  MailAccount account,
-  String password,
-);
-
 class CalendarStore extends ChangeNotifier {
   CalendarStore(this._providers, {SendMail? sendMail})
     : _sendMail = sendMail ?? SmtpSender().send;
