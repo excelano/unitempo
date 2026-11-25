@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(512 512) scale(.68) translate(-512 -512)">
+  <circle cx="512" cy="512" r="330" fill="none" stroke="#F3F6FA" stroke-width="34"/>
+  <ellipse cx="512" cy="512" rx="160" ry="330" fill="none" stroke="#F3F6FA" stroke-width="24" opacity=".7"/>
+  <line x1="182" y1="512" x2="842" y2="512" stroke="#F3F6FA" stroke-width="24" opacity=".7"/>
+  <line x1="226" y1="347" x2="798" y2="347" stroke="#F3F6FA" stroke-width="24" opacity=".45"/>
+  <line x1="226" y1="677" x2="798" y2="677" stroke="#F3F6FA" stroke-width="24" opacity=".45"/>
+  <line x1="512" y1="160" x2="512" y2="864" stroke="#F5B841" stroke-width="48" stroke-linecap="round"/>
+  </g>
+</svg>

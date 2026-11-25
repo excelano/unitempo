@@ -117,6 +117,16 @@ static void my_application_activate(GApplication* application) {
   self->window = window;
   gtk_window_set_default_size(window, 1280, 720);
   gtk_window_set_title(window, "Unitempo");
+  g_autofree gchar* exe = g_file_read_link("/proc/self/exe", nullptr);
+  g_autofree gchar* dir = exe != nullptr ? g_path_get_dirname(exe) : nullptr;
+  g_autofree gchar* icon =
+      dir != nullptr
+          ? g_build_filename(dir, "data", "com.excelano.unitempo.png", nullptr)
+          : nullptr;
+  if (icon == nullptr ||
+      !gtk_window_set_icon_from_file(window, icon, nullptr)) {
+    gtk_window_set_icon_name(window, "com.excelano.unitempo");
+  }
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   FlView* view = fl_view_new(project);
