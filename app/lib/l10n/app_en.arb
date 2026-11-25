@@ -422,6 +422,8 @@
   "watchInboxHelp": "Unitempo reads this inbox for invitations, updates, cancellations and answers to your meetings, and marks the invitations it handled.",
   "firstDayOfWeek": "First day of the week",
   "followLanguage": "As the language has it",
+  "localDays": "Start each day at local midnight",
+  "localDaysHelp": "Off, days run from 00:00 to 24:00 UTC",
   "showLocalTime": "Show local times",
   "showLocalTimeHelp": "Beside UTC, in this device's time zone",
   "nowUtc": "Now {utc} UTC",

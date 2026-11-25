@@ -13,6 +13,7 @@ import 'l10n/app_localizations.dart';
 import 'state/calendar_store.dart';
 import 'state/invitations.dart';
 import 'state/settings.dart';
+import 'ui/days.dart';
 import 'ui/home_page.dart';
 
 const appName = 'Unitempo';
@@ -117,6 +118,14 @@ extension AppContext on BuildContext {
 
   /// Whether local times are shown beside UTC.
   bool get showLocalTime => AppScope.of(this).settings.showLocalTime;
+
+  /// The views' days: local ones in the device's zone, or UTC days.
+  DayFrame get dayFrame {
+    final scope = AppScope.of(this);
+    return scope.settings.localDays
+        ? DayFrame.local(scope.deviceZone)
+        : const DayFrame.utc();
+  }
 
   /// A window narrower than 600 logical pixels, laid out for a phone.
   bool get isPhone => MediaQuery.sizeOf(this).width < 600;

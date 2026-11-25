@@ -189,6 +189,8 @@
   "watchInboxHelp": "Unitempo liest diesen Posteingang nach Einladungen, Änderungen und Absagen und nach Antworten auf Ihre Termine und markiert die Einladungen, die es bearbeitet hat.",
   "firstDayOfWeek": "Erster Tag der Woche",
   "followLanguage": "Wie in der Sprache üblich",
+  "localDays": "Tag um Mitternacht Ortszeit beginnen",
+  "localDaysHelp": "Aus: Tage laufen von 00:00 bis 24:00 UTC",
   "showLocalTime": "Ortszeiten anzeigen",
   "showLocalTimeHelp": "Neben UTC, in der Zeitzone dieses Geräts",
   "nowUtc": "Jetzt {utc} UTC",

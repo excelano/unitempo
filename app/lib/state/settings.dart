@@ -56,6 +56,7 @@ class Settings extends ChangeNotifier {
   bool _courtesyLine = true;
   int? _firstDayOfWeek;
   bool _showLocalTime = true;
+  bool _localDays = true;
   Set<String> _hiddenCalendars = {};
 
   /// Completes when the latest change is written.
@@ -73,6 +74,7 @@ class Settings extends ChangeNotifier {
     _courtesyLine = values['courtesyLine'] != false;
     _firstDayOfWeek = values['firstDayOfWeek'] as int?;
     _showLocalTime = values['showLocalTime'] != false;
+    _localDays = values['localDays'] != false;
     _hiddenCalendars = {
       ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
     };
@@ -99,6 +101,10 @@ class Settings extends ChangeNotifier {
   bool get showLocalTime => _showLocalTime;
   set showLocalTime(bool value) => _set(() => _showLocalTime = value);
 
+  /// Whether the views' days run from local midnight rather than 00:00 UTC.
+  bool get localDays => _localDays;
+  set localDays(bool value) => _set(() => _localDays = value);
+
   /// Whether the views and the conflict check include a calendar.
   bool shows(String accountId, String calendarId) =>
       !_hiddenCalendars.contains(_calendarKey(accountId, calendarId));
@@ -121,6 +127,7 @@ class Settings extends ChangeNotifier {
       'courtesyLine': _courtesyLine,
       'firstDayOfWeek': ?_firstDayOfWeek,
       'showLocalTime': _showLocalTime,
+      'localDays': _localDays,
       'hiddenCalendars': [..._hiddenCalendars]..sort(),
     });
   }

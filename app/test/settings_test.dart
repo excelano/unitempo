@@ -18,6 +18,7 @@ void main() {
       ..courtesyLine = false
       ..firstDayOfWeek = DateTime.sunday
       ..showLocalTime = false
+      ..localDays = false
       ..showCalendar('me@example.com', 'family', false);
     await settings.saved;
     final again = Settings(kept: kept);
@@ -27,6 +28,7 @@ void main() {
     expect(again.courtesyLine, isFalse);
     expect(again.firstDayOfWeek, DateTime.sunday);
     expect(again.showLocalTime, isFalse);
+    expect(again.localDays, isFalse);
     expect(again.shows('me@example.com', 'family'), isFalse);
     expect(again.shows('me@example.com', 'work'), isTrue);
     expect(again.shows('other@example.com', 'family'), isTrue);
@@ -38,6 +40,7 @@ void main() {
     expect(settings.appLocale, isNull);
     expect(settings.courtesyLine, isTrue);
     expect(settings.showLocalTime, isTrue);
+    expect(settings.localDays, isTrue);
     expect(settings.shows('me@example.com', 'family'), isTrue);
   });
 

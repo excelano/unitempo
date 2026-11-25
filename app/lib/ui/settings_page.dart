@@ -81,6 +81,13 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: Text(l.localDays),
+              subtitle: Text(l.localDaysHelp),
+              value: settings.localDays,
+              onChanged: (on) => settings.localDays = on,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l.showLocalTime),
               subtitle: Text(l.showLocalTimeHelp),
               value: settings.showLocalTime,
