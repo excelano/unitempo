@@ -8,7 +8,6 @@ id_fallback = "excelano-unitempo"
 [consent]
 app_name = "Unitempo"
 audience = "External"
-publishing_status = "Testing"
 home_page = "https://excelano.com/unitempo/"
 privacy_policy = "https://excelano.com/legal/#unitempo"
 terms_of_service = "https://excelano.com/legal/#terms"
