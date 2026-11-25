@@ -30,6 +30,8 @@ Future<AppScope> _pump(
   Accounts? accounts,
   CalendarStore? store,
   PendingStore? pending,
+  bool localDays = false,
+  DateTime? now,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -41,7 +43,9 @@ Future<AppScope> _pump(
   );
   await invitations.load();
   final scope = AppScope(
-    settings: Settings()..appLocale = locale,
+    settings: Settings()
+      ..appLocale = locale
+      ..localDays = localDays,
     accounts:
         accounts ??
         Accounts(
@@ -52,7 +56,7 @@ Future<AppScope> _pump(
     store: calendarStore,
     invitations: invitations,
     deviceZone: 'America/Chicago',
-    clock: () => _now,
+    clock: () => now ?? _now,
     child: const UnitempoApp(),
   );
   await tester.pumpWidget(scope);
@@ -117,6 +121,23 @@ void main() {
     expect(find.text('Lunch with Lena'), findsOneWidget);
     expect(find.text('19:00 −1d'), findsOneWidget);
     expect(find.text('CDT'), findsOneWidget);
+  });
+
+  testWidgets('with local days the week follows Chicago\'s dates and the UTC '
+      'scale starts at local midnight', (tester) async {
+    await _pump(tester, localDays: true);
+    expect(find.text('Wed 11'), findsOneWidget);
+    expect(find.text('05:00'), findsNWidgets(2));
+    expect(find.text('00:00 +1d'), findsOneWidget);
+    expect(find.text('00:00'), findsOneWidget);
+    expect(find.text('23:00'), findsNWidgets(2));
+    expect(find.textContaining('−1d'), findsNothing);
+    expect(find.text('Release window'), findsOneWidget);
+    final column = tester.getCenter(find.text('Wed 11')).dx;
+    final row = tester.getTopLeft(find.text('06:00').last).dy;
+    await tester.tapAt(Offset(column, row + 10));
+    await tester.pumpAndSettle();
+    expect(find.text('Wednesday, March 11 · 11:00 UTC'), findsWidgets);
   });
 
   testWidgets('every view renders in German', (tester) async {

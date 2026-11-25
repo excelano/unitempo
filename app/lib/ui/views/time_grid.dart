@@ -15,8 +15,9 @@ const _utcGutter = 52.0;
 const _localGutter = 72.0;
 const _slotMinutes = 30;
 
-/// The day and week views: UTC days side by side on a UTC hour scale, with
-/// the device's local time beside it as a guide.
+/// The day and week views: days side by side on a UTC hour scale, with the
+/// device's local time beside it as a guide. A day runs from its start in
+/// the app's [DayFrame], and both scales follow the middle day shown.
 class TimeGrid extends StatefulWidget {
   const TimeGrid({
     super.key,
@@ -27,7 +28,7 @@ class TimeGrid extends StatefulWidget {
     required this.onDay,
   });
 
-  /// 00:00 UTC of each day shown.
+  /// The dates shown.
   final List<DateTime> days;
   final List<CalendarEvent> events;
   final ValueChanged<DateTime> onSlot;
@@ -52,8 +53,11 @@ class _TimeGridState extends State<TimeGrid> {
     final scope = AppScope.of(context);
     final theme = Theme.of(context);
     final muted = theme.colorScheme.onSurfaceVariant;
-    final today = utcDay(scope.nowUtc());
+    final frame = context.dayFrame;
+    final today = frame.dayOf(scope.nowUtc());
     final locale = context.timeLocale;
+    final middle = widget.days[widget.days.length ~/ 2];
+    final hours = (widget.days.map(frame.minutes).reduce(max) / 60).ceil();
 
     return Column(
       children: [
@@ -74,7 +78,7 @@ class _TimeGridState extends State<TimeGrid> {
                     child: Text(
                       zoneAbbreviation(
                         scope.deviceZone,
-                        widget.days.first.add(const Duration(hours: 12)),
+                        frame.start(middle).add(const Duration(hours: 12)),
                       ),
                       style: theme.textTheme.labelSmall?.copyWith(color: muted),
                       overflow: TextOverflow.ellipsis,
@@ -118,17 +122,30 @@ class _TimeGridState extends State<TimeGrid> {
           child: SingleChildScrollView(
             controller: _scroll,
             child: SizedBox(
-              height: 24 * _hourHeight,
+              height: hours * _hourHeight,
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _UtcScale(),
+                  _Scale(
+                    start: frame.start(middle),
+                    day: middle,
+                    hours: hours,
+                    width: _utcGutter,
+                  ),
                   if (context.showLocalTime)
-                    _LocalScale(day: widget.days.first, zone: scope.deviceZone),
+                    _Scale(
+                      start: frame.start(middle),
+                      day: middle,
+                      hours: hours,
+                      width: _localGutter,
+                      zone: scope.deviceZone,
+                    ),
                   for (final day in widget.days)
                     Expanded(
                       child: _DayColumn(
-                        day: day,
+                        start: frame.start(day),
+                        end: frame.end(day),
+                        hours: hours,
                         now: scope.nowUtc(),
                         events: widget.events,
                         onSlot: widget.onSlot,
@@ -145,53 +162,44 @@ class _TimeGridState extends State<TimeGrid> {
   }
 }
 
-class _UtcScale extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) {
-    final style = Theme.of(context).textTheme.labelMedium;
-    return SizedBox(
-      width: _utcGutter,
-      child: Column(
-        children: [
-          for (var h = 0; h < 24; h++)
-            SizedBox(
-              height: _hourHeight,
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Text('${h.toString().padLeft(2, '0')}:00', style: style),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
+/// The clock at each hour from [start], in [zone] or else in UTC, with the
+/// day flag where that clock's date is not [day].
+class _Scale extends StatelessWidget {
+  const _Scale({
+    required this.start,
+    required this.day,
+    required this.hours,
+    required this.width,
+    this.zone,
+  });
 
-/// The local wall clock at each UTC hour of [day], with the day flag where
-/// the local date is not the UTC date.
-class _LocalScale extends StatelessWidget {
-  const _LocalScale({required this.day, required this.zone});
-
-  final DateTime day;
-  final String zone;
+  final DateTime start, day;
+  final int hours;
+  final double width;
+  final String? zone;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final style = theme.textTheme.labelSmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
+    final style = zone == null
+        ? theme.textTheme.labelMedium
+        : theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          );
     return Container(
-      width: _localGutter,
-      color: theme.colorScheme.surfaceContainerLow,
+      width: width,
+      color: zone == null ? null : theme.colorScheme.surfaceContainerLow,
       child: Column(
         children: [
-          for (var h = 0; h < 24; h++)
+          for (var h = 0; h < hours; h++)
             SizedBox(
               height: _hourHeight,
               child: Align(
                 alignment: Alignment.topCenter,
-                child: Text(_label(day.add(Duration(hours: h))), style: style),
+                child: Text(
+                  _label(start.add(Duration(hours: h))),
+                  style: style,
+                ),
               ),
             ),
         ],
@@ -200,24 +208,42 @@ class _LocalScale extends StatelessWidget {
   }
 
   String _label(DateTime instant) {
-    final local = localTime(instant, zone);
-    final clock =
-        '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
-    final flag = formatDayOffset(local.dayOffset);
-    return flag.isEmpty ? clock : '$clock $flag';
+    final (date, hour, minute) = switch (zone) {
+      final zone? => () {
+        final local = localTime(instant, zone);
+        return (
+          DateTime.utc(local.year, local.month, local.day),
+          local.hour,
+          local.minute,
+        );
+      }(),
+      null => (utcDay(instant), instant.hour, instant.minute),
+    };
+    String two(int n) => n.toString().padLeft(2, '0');
+    final flag = formatDayOffset(date.difference(day).inDays);
+    return flag.isEmpty
+        ? '${two(hour)}:${two(minute)}'
+        : '${two(hour)}:${two(minute)} $flag';
   }
 }
 
 class _DayColumn extends StatelessWidget {
   const _DayColumn({
-    required this.day,
+    required this.start,
+    required this.end,
+    required this.hours,
     required this.now,
     required this.events,
     required this.onSlot,
     required this.onEvent,
   });
 
-  final DateTime day, now;
+  /// The instants the day begins and ends.
+  final DateTime start, end;
+
+  /// The hours the grid is tall, which a shorter day leaves shaded.
+  final int hours;
+  final DateTime now;
   final List<CalendarEvent> events;
   final ValueChanged<DateTime> onSlot;
   final ValueChanged<CalendarEvent> onEvent;
@@ -225,8 +251,9 @@ class _DayColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final placed = layoutDay(events, day);
-    final nowMinutes = now.difference(day).inMinutes;
+    final placed = layoutDay(events, start, end);
+    final dayMinutes = end.difference(start).inMinutes;
+    final nowMinutes = now.difference(start).inMinutes;
 
     return LayoutBuilder(
       builder: (context, size) {
@@ -241,16 +268,31 @@ class _DayColumn extends StatelessWidget {
                       (details.localPosition.dy / _hourHeight * 60) ~/
                       _slotMinutes *
                       _slotMinutes;
-                  onSlot(day.add(Duration(minutes: minutes)));
+                  if (minutes < dayMinutes) {
+                    onSlot(start.add(Duration(minutes: minutes)));
+                  }
                 },
                 child: CustomPaint(
                   painter: _HourLines(
                     line: theme.dividerColor,
                     halfLine: theme.dividerColor.withValues(alpha: 0.35),
+                    hours: hours,
                   ),
                 ),
               ),
             ),
+            if (dayMinutes < hours * 60)
+              Positioned(
+                top: dayMinutes / 60 * _hourHeight,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: theme.colorScheme.surfaceContainerLow,
+                  ),
+                ),
+              ),
             for (final p in placed)
               Positioned(
                 top: p.startMinutes / 60 * _hourHeight,
@@ -259,7 +301,7 @@ class _DayColumn extends StatelessWidget {
                 width: width / p.columns - 2,
                 child: EventBlock(p.event, onTap: () => onEvent(p.event)),
               ),
-            if (nowMinutes >= 0 && nowMinutes < 24 * 60)
+            if (nowMinutes >= 0 && nowMinutes < dayMinutes)
               Positioned(
                 top: nowMinutes / 60 * _hourHeight - 1,
                 left: 0,
@@ -276,15 +318,16 @@ class _DayColumn extends StatelessWidget {
 }
 
 class _HourLines extends CustomPainter {
-  _HourLines({required this.line, required this.halfLine});
+  _HourLines({required this.line, required this.halfLine, required this.hours});
 
   final Color line, halfLine;
+  final int hours;
 
   @override
   void paint(Canvas canvas, Size size) {
     final full = Paint()..color = line;
     final half = Paint()..color = halfLine;
-    for (var h = 0; h < 24; h++) {
+    for (var h = 0; h < hours; h++) {
       final y = h * _hourHeight;
       canvas.drawLine(Offset(0, y), Offset(size.width, y), full);
       canvas.drawLine(
@@ -298,7 +341,7 @@ class _HourLines extends CustomPainter {
 
   @override
   bool shouldRepaint(_HourLines old) =>
-      old.line != line || old.halfLine != halfLine;
+      old.line != line || old.halfLine != halfLine || old.hours != hours;
 }
 
 class PlacedEvent {
@@ -311,19 +354,22 @@ class PlacedEvent {
   int columns = 1;
 }
 
-/// The part of each event that falls on UTC [day], in side-by-side columns
-/// where events overlap.
-List<PlacedEvent> layoutDay(List<CalendarEvent> events, DateTime day) {
-  const dayMinutes = 24 * 60;
+/// The part of each timed event that falls in the day from [start] to
+/// [end], in minutes from [start], in side-by-side columns where events
+/// overlap.
+List<PlacedEvent> layoutDay(
+  List<CalendarEvent> events,
+  DateTime start,
+  DateTime end,
+) {
+  final dayMinutes = end.difference(start).inMinutes;
   final segments = [
     for (final e in events)
-      if (!e.allDay &&
-          e.startUtc.isBefore(day.add(const Duration(days: 1))) &&
-          e.endUtc.isAfter(day))
+      if (!e.allDay && e.startUtc.isBefore(end) && e.endUtc.isAfter(start))
         (
           e,
-          max(0, e.startUtc.difference(day).inMinutes),
-          min(dayMinutes, e.endUtc.difference(day).inMinutes),
+          max(0, e.startUtc.difference(start).inMinutes),
+          min(dayMinutes, e.endUtc.difference(start).inMinutes),
         ),
   ]..sort((a, b) => a.$2 != b.$2 ? a.$2 - b.$2 : b.$3 - a.$3);
 
