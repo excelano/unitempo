@@ -134,6 +134,12 @@ List<String> zonesMatching(String query) {
   ];
 }
 
+/// The first instant at which [zone]'s local date is [date]'s year, month
+/// and day: local midnight, or the offset change where a zone's clocks
+/// skip midnight.
+DateTime localDayStart(DateTime date, String zone) =>
+    utcFromWallClock(DateTime.utc(date.year, date.month, date.day), zone);
+
 /// Every IANA zone name, sorted.
 /// The UTC instant at which the wall clock in [zone] reads [wallClock]'s
 /// date and time; [wallClock]'s own zone is ignored.

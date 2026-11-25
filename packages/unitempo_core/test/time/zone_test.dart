@@ -6,6 +6,36 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
   group('zone names', zoneNames);
+  group('localDayStart', () {
+    test('midnight in Chicago, with the offset of the day', () {
+      expect(
+        localDayStart(DateTime.utc(2026, 3, 11), 'America/Chicago'),
+        DateTime.utc(2026, 3, 11, 5),
+      );
+      expect(
+        localDayStart(DateTime.utc(2026, 3, 7), 'America/Chicago'),
+        DateTime.utc(2026, 3, 7, 6),
+      );
+    });
+
+    test('east of UTC the day starts the evening before', () {
+      expect(
+        localDayStart(DateTime.utc(2026, 3, 11), 'Pacific/Auckland'),
+        DateTime.utc(2026, 3, 10, 11),
+      );
+    });
+
+    test('a day whose midnight does not exist starts at the change', () {
+      const zone = 'America/Havana';
+      final start = localDayStart(DateTime.utc(2026, 3, 8), zone);
+      final local = localTime(start, zone);
+      expect((local.year, local.month, local.day), (2026, 3, 8));
+      expect(
+        localTime(start.subtract(const Duration(minutes: 1)), zone).day,
+        7,
+      );
+    });
+  });
   group('wall clock to UTC', () {
     test('a Houston morning in December is 15:00 UTC', () {
       expect(
