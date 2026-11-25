@@ -23,5 +23,7 @@ delegated = ["Calendars.ReadWrite", "offline_access"]
 remove = ["User.Read"]
 
 [branding]
-home_page = "https://excelano.com/unitempo"
+home_page = "https://excelano.com/unitempo/"
+terms_of_service = "https://excelano.com/legal/#terms"
+privacy_statement = "https://excelano.com/legal/#unitempo"
 publisher_domain = "excelano.com"
