@@ -28,6 +28,7 @@ Run from the repo root unless noted.
 | Build for Linux | `cd app && flutter build linux --dart-define-from-file=google_oauth.json` |
 | Render the icons | `packaging/icon/render.sh` (needs `rsvg-convert` and `magick`) |
 | Build the Debian package | `packaging/debian/build-deb.sh` (builds the Linux release, writes `dist/unitempo_<version>_<arch>.deb`) |
+| Build the MSIX (on Windows) | `packaging\windows\build-msix.ps1` with `STORE_PUBLISHER` set (builds the Windows release, writes `dist\Unitempo-<version>.0-x64.msix`; `-SelfSign` to install it locally) |
 
 Releases go through `build-release` and `ship-apt` with the repo's kind `flutter`; the version is the one in `app/pubspec.yaml`, and `packaging/debian/changelog` gets each release's entry.
 

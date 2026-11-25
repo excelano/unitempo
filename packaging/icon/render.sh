@@ -44,3 +44,25 @@ square unitempo-foreground.svg 432 "$res/drawable-nodpi/ic_launcher_foreground.p
 sed 's/#F5B841/#F3F6FA/' "$here/unitempo-foreground.svg" > "$tmp/mono.svg"
 rsvg-convert -w 432 -h 432 "$tmp/mono.svg" -o "$res/drawable-nodpi/ic_launcher_monochrome.png"
 
+win="$here/../windows/assets"
+rm -rf "$win"
+mkdir -p "$win"
+placed() {
+  desktop "$1" "$2" "$tmp/placed.png"
+  magick "$tmp/placed.png" -background none -gravity center -extent "${3}x${4}" -define png:exclude-chunks=date,time "PNG32:$5"
+}
+for scale in 100 125 150 200 400; do
+  s() { echo $(( ($1 * scale + 50) / 100 )); }
+  placed unitempo.svg "$(s 44)" "$(s 44)" "$(s 44)" "$win/Square44x44Logo.scale-$scale.png"
+  placed unitempo.svg "$(s 100)" "$(s 150)" "$(s 150)" "$win/Square150x150Logo.scale-$scale.png"
+  placed unitempo.svg "$(s 100)" "$(s 310)" "$(s 150)" "$win/Wide310x150Logo.scale-$scale.png"
+  placed unitempo.svg "$(s 50)" "$(s 50)" "$(s 50)" "$win/StoreLogo.scale-$scale.png"
+  square unitempo-ics.svg "$(s 64)" "$win/ics.scale-$scale.png"
+done
+for size in 16 24 32 48 256; do
+  drawing=unitempo.svg
+  [ "$size" -gt 24 ] || drawing=unitempo-small.svg
+  for form in "" _altform-unplated _altform-lightunplated; do
+    desktop "$drawing" "$size" "$win/Square44x44Logo.targetsize-$size$form.png"
+  done
+done
