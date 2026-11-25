@@ -41,6 +41,6 @@ Every user-facing string in the app goes through `gen_l10n`: `app/lib/l10n/app_e
 
 ## Rules for the time core
 
-Every instant the core returns is a UTC `DateTime`, and every day it reasons about is a UTC day. A time zone appears only as a parameter to a display helper and is never stored. Formatters and parsers take a `TimeLocale` (`en` by default, `de`); month and weekday names live in `TimeLocale`, not in `intl`. The §4.5 vectors in the spec are tests and must stay green.
+Every instant the core returns is a UTC `DateTime`, and every day it reasons about is a UTC day. The app's views divide days by the `localDays` setting through `DayFrame` (`app/lib/ui/days.dart`): a day is named by its date, and the frame gives the instant it starts, at local midnight in the device zone or at 00:00 UTC. A time zone appears only as a parameter to a display helper and is never stored. Formatters and parsers take a `TimeLocale` (`en` by default, `de`); month and weekday names live in `TimeLocale`, not in `intl`. The §4.5 vectors in the spec are tests and must stay green.
 
 Tests are written before the code they cover.
