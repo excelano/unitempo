@@ -66,6 +66,12 @@
   },
   "disconnect": "Disconnect",
   "disconnectBody": "Unitempo forgets this account's sign-in. Your calendar and its events stay as they are.",
+  "revokeFailed": "Google could not be reached, so Unitempo's access to {email} still stands. You can remove it at myaccount.google.com/permissions.",
+  "@revokeFailed": {
+    "placeholders": {
+      "email": {"type": "String"}
+    }
+  },
   "disconnectTitle": "Disconnect {email}?",
   "@disconnectTitle": {
     "placeholders": {

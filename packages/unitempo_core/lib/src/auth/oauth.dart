@@ -14,6 +14,7 @@ final class OAuthClient {
   const OAuthClient({
     required this.authorizationEndpoint,
     required this.tokenEndpoint,
+    this.revocationEndpoint,
     required this.clientId,
     this.clientSecret,
     required this.scopes,
@@ -22,6 +23,10 @@ final class OAuthClient {
   });
 
   final Uri authorizationEndpoint, tokenEndpoint;
+
+  /// Where a token is revoked (RFC 7009); null for a provider that has no
+  /// such endpoint for public clients.
+  final Uri? revocationEndpoint;
   final String clientId;
 
   /// Google's desktop clients have one; it ships inside every copy of the
@@ -149,6 +154,38 @@ Future<OAuthTokens> refreshOAuthTokens(
   'grant_type': 'refresh_token',
   'refresh_token': refreshToken,
 }, previousRefreshToken: refreshToken);
+
+/// Revokes [token] and the grant it belongs to at [client]'s revocation
+/// endpoint. A token the provider no longer knows is already revoked.
+Future<void> revokeOAuthToken(
+  OAuthClient client,
+  String token, {
+  http.Client? httpClient,
+}) async {
+  final transport = httpClient ?? http.Client();
+  try {
+    final response = await transport.post(
+      client.revocationEndpoint!,
+      body: {'token': token},
+    );
+    if (response.statusCode == 200) return;
+    final error = switch (_jsonOrNull(response.body)) {
+      {'error': final String error} => error,
+      _ => 'transport${response.statusCode}',
+    };
+    if (error != 'invalid_token') throw OAuthException(error);
+  } finally {
+    if (httpClient == null) transport.close();
+  }
+}
+
+Object? _jsonOrNull(String body) {
+  try {
+    return jsonDecode(body);
+  } on FormatException {
+    return null;
+  }
+}
 
 /// The query of the first request to reach [server] that carries a code or
 /// an error; anything else, such as a favicon request, gets a 404.

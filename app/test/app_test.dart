@@ -2,6 +2,7 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -514,6 +515,52 @@ void main() {
       findsOneWidget,
     );
     expect(secrets.values, isEmpty);
+  });
+
+  testWidgets('a Google account disconnected while Google cannot be reached '
+      'says its access still stands', (tester) async {
+    final secrets = MemorySecretStore()
+      ..values['accounts'] = jsonEncode([
+        {
+          'kind': 'google',
+          'email': 'me@example.com',
+          'tokens': OAuthTokens(
+            accessToken: 'a',
+            refreshToken: 'r',
+            expiresAt: DateTime.utc(2030),
+          ).toJson(),
+        },
+      ]);
+    final accounts = Accounts(
+      secrets: secrets,
+      clients: {
+        AccountKind.google: GoogleCalendarProvider.oauthClient(
+          clientId: 'id',
+          clientSecret: 's',
+        ),
+      },
+      openBrowser: (_) async {},
+      httpClient: MockClient((_) async => throw http.ClientException('off')),
+    );
+    await accounts.load();
+    await _pump(tester, accounts: accounts);
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Disconnect'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 50)),
+    );
+    await tester.pumpAndSettle();
+    expect(accounts.accounts, isEmpty);
+    expect(
+      find.text(
+        "Google could not be reached, so Unitempo's access to me@example.com "
+        'still stands. You can remove it at myaccount.google.com/permissions.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a calendar is subscribed to by its address, shown by its '

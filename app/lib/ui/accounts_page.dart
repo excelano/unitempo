@@ -114,7 +114,16 @@ class _AccountsPageState extends State<AccountsPage> {
       ),
     );
     if (confirmed == true && mounted) {
-      await AppScope.of(context).accounts.disconnect(account);
+      final messenger = ScaffoldMessenger.of(context);
+      final revoked = await AppScope.of(context).accounts.disconnect(account);
+      if (!revoked) {
+        messenger.showSnackBar(
+          SnackBar(
+            duration: const Duration(seconds: 10),
+            content: Text(l.revokeFailed(account.email)),
+          ),
+        );
+      }
     }
   }
 

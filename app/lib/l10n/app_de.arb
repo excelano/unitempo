@@ -31,6 +31,7 @@
   "deviceZone": "Zeitzone dieses Geräts: {zone}. Unitempo nutzt sie nur, um Ortszeiten anzuzeigen.",
   "disconnect": "Trennen",
   "disconnectBody": "Unitempo vergisst die Anmeldung dieses Kontos. Ihr Kalender und seine Termine bleiben unverändert.",
+  "revokeFailed": "Google war nicht erreichbar, daher besteht der Zugriff von Unitempo auf {email} weiterhin. Sie können ihn unter myaccount.google.com/permissions entfernen.",
   "disconnectTitle": "{email} trennen?",
   "dstNote": "Ab {date} erscheint der Termin um {newTime} {newZone} statt um {oldTime} {oldZone}.",
   "duration": "Dauer",

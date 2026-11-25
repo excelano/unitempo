@@ -34,6 +34,7 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
       'https://accounts.google.com/o/oauth2/v2/auth',
     ),
     tokenEndpoint: Uri.parse('https://oauth2.googleapis.com/token'),
+    revocationEndpoint: Uri.parse('https://oauth2.googleapis.com/revoke'),
     clientId: clientId,
     clientSecret: clientSecret,
     scopes: scopes,

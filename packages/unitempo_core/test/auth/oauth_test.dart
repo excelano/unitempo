@@ -244,6 +244,70 @@ void main() {
     expect(back.isExpired(now.subtract(const Duration(minutes: 2))), isTrue);
     expect(back.isExpired(now.subtract(const Duration(minutes: 10))), isFalse);
   });
+
+  group('revocation', () {
+    final revocable = OAuthClient(
+      authorizationEndpoint: client.authorizationEndpoint,
+      tokenEndpoint: client.tokenEndpoint,
+      revocationEndpoint: Uri.parse('https://auth.example/revoke'),
+      clientId: 'client-1',
+      scopes: const ['s'],
+    );
+
+    test('posts the token to the revocation endpoint', () async {
+      late http.Request sent;
+      await revokeOAuthToken(
+        revocable,
+        'refresh-1',
+        httpClient: MockClient((request) async {
+          sent = request;
+          return http.Response('{}', 200);
+        }),
+      );
+      expect(sent.method, 'POST');
+      expect(sent.url, revocable.revocationEndpoint);
+      expect(Uri.splitQueryString(sent.body), {'token': 'refresh-1'});
+    });
+
+    test('a token the provider no longer knows counts as revoked', () async {
+      await revokeOAuthToken(
+        revocable,
+        'refresh-1',
+        httpClient: MockClient(
+          (_) async => http.Response('{"error":"invalid_token"}', 400),
+        ),
+      );
+    });
+
+    test('a refusal for any other reason throws', () async {
+      await expectLater(
+        revokeOAuthToken(
+          revocable,
+          'refresh-1',
+          httpClient: MockClient((_) async => http.Response('', 503)),
+        ),
+        throwsA(
+          isA<OAuthException>().having((e) => e.code, 'code', 'transport503'),
+        ),
+      );
+    });
+
+    test('Google can revoke and Microsoft has nowhere to', () {
+      expect(
+        GoogleCalendarProvider.oauthClient(
+          clientId: 'id',
+          clientSecret: 's',
+        ).revocationEndpoint,
+        Uri.parse('https://oauth2.googleapis.com/revoke'),
+      );
+      expect(
+        MicrosoftCalendarProvider.oauthClient(
+          clientId: 'id',
+        ).revocationEndpoint,
+        isNull,
+      );
+    });
+  });
 }
 
 void sessionTests() {

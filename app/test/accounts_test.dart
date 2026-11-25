@@ -35,11 +35,14 @@ void main() {
   Future<Accounts> loaded(
     SecretStore secrets, {
     Map<AccountKind, OAuthClient> clients = const {},
+    http.Client? httpClient,
   }) async {
     final accounts = Accounts(
       secrets: secrets,
       clients: clients,
       openBrowser: (_) async {},
+      httpClient:
+          httpClient ?? MockClient((_) async => http.Response('{}', 200)),
     );
     await accounts.load();
     return accounts;
@@ -585,6 +588,53 @@ void main() {
       await again.load();
       expect(again.mailAccounts, isEmpty);
     });
+  });
+
+  test('disconnecting a Google account revokes its grant at Google', () async {
+    final sent = <http.Request>[];
+    final accounts = await loaded(
+      stored(),
+      clients: clients,
+      httpClient: MockClient((request) async {
+        sent.add(request);
+        return http.Response('{}', 200);
+      }),
+    );
+    expect(await accounts.disconnect(accounts.accounts.first), isTrue);
+    expect(sent.single.url, Uri.parse('https://oauth2.googleapis.com/revoke'));
+    expect(Uri.splitQueryString(sent.single.body), {'token': 'r'});
+  });
+
+  test(
+    'a Google account is forgotten even when Google cannot be reached',
+    () async {
+      final secrets = stored();
+      final accounts = await loaded(
+        secrets,
+        clients: clients,
+        httpClient: MockClient(
+          (_) async => throw http.ClientException('offline'),
+        ),
+      );
+      expect(await accounts.disconnect(accounts.accounts.first), isFalse);
+      expect(
+        [
+          for (final a in (await loaded(secrets, clients: clients)).accounts)
+            a.email,
+        ],
+        ['me@contoso.com'],
+      );
+    },
+  );
+
+  test('disconnecting a Microsoft account asks nothing of Microsoft', () async {
+    final accounts = await loaded(
+      stored(),
+      clients: clients,
+      httpClient: MockClient((request) async => fail('sent ${request.url}')),
+    );
+    expect(await accounts.disconnect(accounts.accounts.last), isTrue);
+    expect(accounts.accounts.single.email, 'me@example.com');
   });
 
   test(
