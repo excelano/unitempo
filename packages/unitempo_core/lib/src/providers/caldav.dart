@@ -59,13 +59,15 @@ class CalDavCalendarProvider
     DateTime Function()? now,
     MailOutbox? outbox,
     this.mailCancellations,
+    List<String> Function()? otherAddresses,
   }) : _authorization =
            'Basic ${base64.encode(utf8.encode('$accountId:$password'))}',
        _http = httpClient ?? http.Client(),
        _server = server,
        _newUid = newUid ?? _randomUid,
        _now = now ?? DateTime.now,
-       _outbox = outbox;
+       _outbox = outbox,
+       _otherAddresses = otherAddresses ?? (() => const []);
 
   /// The user name the server signs in.
   @override
@@ -80,6 +82,10 @@ class CalDavCalendarProvider
   final String Function() _newUid;
   final DateTime Function() _now;
   final MailOutbox? _outbox;
+
+  /// The user's addresses the server does not list, such as those of the
+  /// connected mail accounts.
+  final List<String> Function() _otherAddresses;
 
   /// The user's choice of whether a cancelled meeting is mailed to its
   /// attendees; null leaves it to [mailsCancellations].
@@ -291,7 +297,7 @@ class CalDavCalendarProvider
     final ics = IcalComponent.parse(data);
     final rid = ref.recurrenceId;
     final vevent = (rid == null ? null : _override(ics, rid)) ?? _master(ics);
-    final own = _ownAttendee(account, vevent);
+    final own = _ownAttendee(account, vevent, _otherAddresses());
     final organizer = vevent.property('ORGANIZER');
     if (own == null || organizer == null) {
       throw const ProviderException(400, 'This event is not an invitation');
@@ -318,7 +324,7 @@ class CalDavCalendarProvider
     if (ref.recurrenceId case final rid?) {
       vevent = _override(ics, rid) ?? _newOverride(ics, master, rid);
     }
-    final own = _ownAttendee(account, vevent);
+    final own = _ownAttendee(account, vevent, _otherAddresses());
     if (own == null) {
       throw const ProviderException(400, 'This event is not an invitation');
     }
@@ -425,14 +431,18 @@ class CalDavCalendarProvider
     final (data, etag) = await _get(account, ref);
     final ics = IcalComponent.parse(data);
     final old = _master(ics);
-    final own = _ownAttendee(account, old);
+    final own = _ownAttendee(account, old, _otherAddresses());
     final attendee = own == null ? accountId : icalAddress(own);
     final rid = update.recurrenceId;
     final replaced =
         (rid == null ? old : _override(ics, rid)) ??
         _newOverride(ics, old, rid!);
     final fresh = IcalComponent.parse(update.event.encode());
-    final kept = _ownAttendee(account, replaced)?.params['PARTSTAT'];
+    final kept = _ownAttendee(
+      account,
+      replaced,
+      _otherAddresses(),
+    )?.params['PARTSTAT'];
     final sameTime =
         _sameTimes(replaced, ics, fresh, update.calendar) &&
         replaced.text('RRULE') == fresh.text('RRULE');
@@ -720,7 +730,9 @@ class CalDavCalendarProvider
       account,
       userIsOrganizer: userIsOrganizer,
     );
-    final own = userIsOrganizer ? null : _ownAttendee(account, vevent);
+    final own = userIsOrganizer
+        ? null
+        : _ownAttendee(account, vevent, _otherAddresses());
     final answerByMail =
         own != null && own.params['SCHEDULE-AGENT']?.toUpperCase() == 'NONE';
     final base = _Ref(calendar.path, resource);
@@ -1100,15 +1112,25 @@ bool _sameTimes(
   IcalComponent bCalendar,
 ) => _times(a, aCalendar) == _times(b, bCalendar);
 
-/// The user's attendee on an invitation: one with the user's address, or
-/// else the one Apple's apps marked as the invited one, which may be an
-/// address the server does not list.
-IcalProperty? _ownAttendee(_Account account, IcalComponent vevent) {
+/// The user's attendee on an invitation: one with an address of the
+/// account, else one with another of the user's [others], else the only
+/// attendee Apple's apps marked, whose address the user may not have
+/// connected. Apple's apps mark every attendee of a copy they made, so
+/// with several marked and none of them the user's, there is none.
+IcalProperty? _ownAttendee(
+  _Account account,
+  IcalComponent vevent,
+  List<String> others,
+) {
   final attendees = vevent.all('ATTENDEE');
+  final mine = {for (final o in others) o.toLowerCase()};
+  final marked = [
+    for (final a in attendees)
+      if (a.params['SCHEDULE-AGENT']?.toUpperCase() == 'NONE') a,
+  ];
   return attendees.where(account.isUser).firstOrNull ??
-      attendees
-          .where((a) => a.params['SCHEDULE-AGENT']?.toUpperCase() == 'NONE')
-          .firstOrNull;
+      attendees.where((a) => mine.contains(icalAddress(a))).firstOrNull ??
+      (marked.length == 1 ? marked.single : null);
 }
 
 IcalComponent? _override(IcalComponent ics, DateTime rid) =>

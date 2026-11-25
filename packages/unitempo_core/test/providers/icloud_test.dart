@@ -32,13 +32,15 @@ class FakeDav {
     return http.Response(body, status, headers: headers);
   });
 
-  ICloudCalendarProvider provider() => ICloudCalendarProvider(
-    accountId: _me,
-    password: 'app-password',
-    httpClient: client,
-    newUid: () => 'new-uid',
-    now: () => DateTime.utc(2026, 11, 23, 12),
-  );
+  ICloudCalendarProvider provider({List<String> otherAddresses = const []}) =>
+      ICloudCalendarProvider(
+        accountId: _me,
+        password: 'app-password',
+        httpClient: client,
+        newUid: () => 'new-uid',
+        now: () => DateTime.utc(2026, 11, 23, 12),
+        otherAddresses: () => otherAddresses,
+      );
 
   http.Request last(String method) =>
       requests.lastWhere((r) => r.method == method);
@@ -706,12 +708,29 @@ void main() {
         'ATTENDEE;PARTSTAT=NEEDS-ACTION;SCHEDULE-AGENT=NONE:mailto:me@icloud.example',
         'END:VEVENT',
       ]);
+      final shared = _ics([
+        'BEGIN:VEVENT',
+        'UID:shared@exchange.example',
+        'SUMMARY:Interview',
+        'DTSTART:20261204T150000Z',
+        'DTEND:20261204T160000Z',
+        'ORGANIZER;SCHEDULE-AGENT=NONE:mailto:jonas@uni.example',
+        'ATTENDEE;CN=Marten;PARTSTAT=ACCEPTED;SCHEDULE-AGENT=NONE:'
+            'mailto:marten@uni.example',
+        'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;SCHEDULE-AGENT=NONE:'
+            'mailto:me@mail.example',
+        'END:VEVENT',
+      ]);
       final href = '$_home${Uri.encodeComponent('k65@google.com')}.ics';
       final id = '$_homeId/${Uri.encodeComponent('k65@google.com.ics')}';
+      final sharedId = '$_homeId/shared.ics';
       late FakeDav dav;
       setUp(() {
         dav = FakeDav(
           withHome({
+            'GET ${_home}shared.ics': (_) =>
+                (200, shared, const {'etag': '"s1"'}),
+            'PUT ${_home}shared.ics': (_) => (204, '', const {}),
             'GET $href': (_) => (200, invitation, const {'etag': '"i1"'}),
             'PUT $href': (_) => (204, '', const {}),
             'GET ${_home}weekly.ics': (_) =>
@@ -730,6 +749,38 @@ void main() {
         expect(mail.startUtc, DateTime.utc(2026, 12, 4, 15));
         expect(mail.recurrenceId, isNull);
         expect(mail.invitedAddress, _me);
+      });
+
+      test('on a copy where Apple\'s apps marked every attendee, the user is '
+          'the attendee with one of the user\'s other addresses', () async {
+        final icloud = dav.provider(otherAddresses: ['Me@Mail.example']);
+        final mail = await icloud.mailInvitation(sharedId);
+        expect(mail.invitedAddress, 'me@mail.example');
+        await icloud.saveAnswer(sharedId, Response.accepted);
+        final event = IcalComponent.parse(
+          dav.last('PUT').body,
+        ).components.single;
+        expect(
+          {
+            for (final a in event.all('ATTENDEE'))
+              icalAddress(a): a.params['PARTSTAT'],
+          },
+          {'marten@uni.example': 'ACCEPTED', 'me@mail.example': 'ACCEPTED'},
+        );
+        expect(event.all('ATTENDEE').last.params.containsKey('RSVP'), isFalse);
+      });
+
+      test('a copy with several marked attendees and none of the user\'s '
+          'addresses is not the user\'s to answer', () async {
+        await expectLater(
+          dav.provider().mailInvitation(sharedId),
+          throwsA(isA<ProviderException>()),
+        );
+        await expectLater(
+          dav.provider().saveAnswer(sharedId, Response.accepted),
+          throwsA(isA<ProviderException>()),
+        );
+        expect(dav.requests.where((r) => r.method == 'PUT'), isEmpty);
       });
 
       test('one occurrence carries its RECURRENCE-ID', () async {

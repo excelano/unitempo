@@ -326,6 +326,7 @@ class Accounts extends ChangeNotifier {
       httpClient: httpClient,
       outbox: _MailAccountsOutbox(this),
       mailCancellations: mailCancellations,
+      otherAddresses: _addresses,
     ),
     password: password,
     server: server,
@@ -362,6 +363,12 @@ class Accounts extends ChangeNotifier {
     name: name,
   );
 
+  /// Every address of the user's mail and calendar accounts.
+  List<String> _addresses() => [
+    for (final m in _mail) m.address,
+    for (final a in _accounts) a.email,
+  ];
+
   ConnectedAccount _icloud(String appleId, String password) => ConnectedAccount(
     AccountKind.icloud,
     appleId,
@@ -369,6 +376,7 @@ class Accounts extends ChangeNotifier {
       accountId: appleId,
       password: password,
       httpClient: httpClient,
+      otherAddresses: _addresses,
     ),
     password: password,
   );

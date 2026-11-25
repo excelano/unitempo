@@ -125,6 +125,25 @@ void main() {
           '</prop></propstat></response></multistatus>',
           207,
         ),
+        '/1/calendars/home/shared.ics' => http.Response(
+          [
+            'BEGIN:VCALENDAR',
+            'VERSION:2.0',
+            'BEGIN:VEVENT',
+            'UID:shared@exchange.example',
+            'SUMMARY:Interview',
+            'DTSTART:20261204T150000Z',
+            'DTEND:20261204T160000Z',
+            'ORGANIZER;SCHEDULE-AGENT=NONE:mailto:jonas@uni.example',
+            'ATTENDEE;PARTSTAT=ACCEPTED;SCHEDULE-AGENT=NONE:'
+                'mailto:marten@uni.example',
+            'ATTENDEE;PARTSTAT=NEEDS-ACTION;SCHEDULE-AGENT=NONE:'
+                'mailto:me@example.org',
+            'END:VEVENT',
+            'END:VCALENDAR',
+          ].join('\r\n'),
+          200,
+        ),
         _ => http.Response('$_multistatus</multistatus>', 207),
       };
     });
@@ -149,6 +168,44 @@ void main() {
       await accounts.load();
       expect(accounts.providers.single, isA<ICloudCalendarProvider>());
       expect(accounts.accounts.single.kind, AccountKind.icloud);
+    });
+
+    test('a copy Apple\'s apps made answers as the user\'s mail account '
+        'among its attendees', () async {
+      final secrets = MemorySecretStore()
+        ..values['accounts'] = jsonEncode({
+          'calendars': [
+            {
+              'kind': 'icloud',
+              'email': 'me@icloud.example',
+              'password': 'abcd-efgh-ijkl-mnop',
+            },
+          ],
+          'mail': [
+            {
+              'address': 'me@example.org',
+              'outgoing': {
+                'host': 'mail.example.org',
+                'port': 465,
+                'security': 'tls',
+              },
+              'incoming': {
+                'host': 'mail.example.org',
+                'port': 993,
+                'security': 'tls',
+              },
+              'username': 'me@example.org',
+              'password': 'secret',
+            },
+          ],
+        });
+      final accounts = icloudAccounts(secrets);
+      await accounts.load();
+      final mail = await (accounts.providers.single as AnswersByMail)
+          .mailInvitation(
+            '${Uri.encodeComponent('/1/calendars/home/')}/shared.ics',
+          );
+      expect(mail.invitedAddress, 'me@example.org');
     });
 
     test('connecting checks the password with iCloud, then keeps it', () async {

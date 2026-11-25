@@ -13,6 +13,7 @@ class ICloudCalendarProvider extends CalDavCalendarProvider {
     Uri? server,
     super.newUid,
     super.now,
+    super.otherAddresses,
   }) : super(
          server: server ?? Uri.parse('https://caldav.icloud.com/'),
          expandOnServer: true,
