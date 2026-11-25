@@ -1,3 +1,9 @@
+unitempo (0.1.2) unstable; urgency=medium
+
+  * Disconnecting a Google account revokes its grant at Google, and says so when Google cannot be reached
+
+ -- David M. Anderson <david.anderson@excelano.com>  Wed, 25 Nov 2026 11:43:23 -0600
+
 unitempo (0.1.1) unstable; urgency=medium
 
   * Show each account as it answers, and name one that does not answer within 30 seconds instead of waiting on it
