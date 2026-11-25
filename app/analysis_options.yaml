@@ -6,3 +6,4 @@ analyzer:
     - linux/**
     - lib/l10n/app_localizations*.dart
     - android/**
+    - windows/**

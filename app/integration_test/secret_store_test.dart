@@ -40,4 +40,32 @@ void main() {
       }
     }
   });
+
+  testWidgets('a record of several accounts, larger than one Windows '
+      'credential holds, survives', (tester) async {
+    const store = PlatformSecretStore();
+    final saved = await store.read('accounts');
+    final record = jsonEncode([
+      for (var i = 0; i < 5; i++)
+        {
+          'kind': 'microsoft',
+          'email': 'probe$i@example.com',
+          'tokens': {
+            'accessToken': 'eyJ${'c' * 2000}',
+            'refreshToken': '0.A${'d' * 1000}',
+            'expiresAt': '2030-01-01T00:00:00.000Z',
+          },
+        },
+    ]);
+    try {
+      await store.write('accounts', record);
+      expect(await store.read('accounts'), record);
+    } finally {
+      if (saved == null) {
+        await store.delete('accounts');
+      } else {
+        await store.write('accounts', saved);
+      }
+    }
+  });
 }
