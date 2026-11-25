@@ -9,7 +9,10 @@ id_fallback = "excelano-unitempo"
 app_name = "Unitempo"
 audience = "External"
 publishing_status = "Testing"
-home_page = "https://excelano.com/unitempo"
+home_page = "https://excelano.com/unitempo/"
+privacy_policy = "https://excelano.com/legal/#unitempo"
+terms_of_service = "https://excelano.com/legal/#terms"
+demo_video = "https://youtu.be/jWvOZz_lV_c"
 authorized_domain = "excelano.com"
 
 [api]
@@ -19,10 +22,14 @@ service = "calendar-json.googleapis.com"
 [[scopes]]
 scope = "https://www.googleapis.com/auth/calendar.events"
 purpose = "Read, create, edit and answer events"
+justification = """
+Unitempo is a desktop calendar app for Linux and Windows that shows the user's own Google Calendar in UTC beside their local time, so people in different time zones can agree on one meeting time. It uses this scope to read the events on the calendars the user chooses to show, for the weeks they view; to create, edit and delete events when the user does so in the app; and to record the user's reply to an invitation. A read-only scope would not let the user schedule or answer meetings, which is the app's purpose. calendar.events.owned is not enough, because users also view, check clashes against and create events on calendars other people share with them. Event data is held only in memory on the user's device. The app has no server, and nothing is sent to the developer or any third party."""
 
 [[scopes]]
 scope = "https://www.googleapis.com/auth/calendar.calendarlist.readonly"
 purpose = "List the user's calendars"
+justification = """
+Unitempo lists the user's calendars so it can show events from each of them, let the user hide a calendar they do not want to see, and let them choose which calendar a new event goes into, offering only calendars they can write to. It reads each calendar's ID, name, whether it is the primary calendar, and the user's access role. This is the narrowest scope that provides the calendar list, and it gives no access to events or settings. The list is held only in memory on the device, and the IDs of hidden calendars are kept in a local settings file. Nothing is sent to the developer or any third party."""
 fallback = "https://www.googleapis.com/auth/calendar.readonly"
 
 [[clients]]
