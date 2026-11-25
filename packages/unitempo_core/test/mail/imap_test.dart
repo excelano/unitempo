@@ -222,10 +222,7 @@ void main() {
           'A2 OK\r\n',
     ]);
     final session = await open(fake);
-    expect(
-      await session.withKeyword([4, 9, 10], r'$UnitempoAnswered'),
-      {4},
-    );
+    expect(await session.withKeyword([4, 9, 10], r'$UnitempoAnswered'), {4});
     expect(fake.written.last, 'A2 UID FETCH 4,9:10 (FLAGS)\r\n');
     expect(await session.withKeyword([], r'$UnitempoAnswered'), isEmpty);
   });
