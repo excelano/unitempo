@@ -7,7 +7,7 @@ Unitempo is a Flutter calendar over the user's own Google, Microsoft or iCloud c
 The root `pubspec.yaml` is a pub workspace, with one `pubspec.lock` for every member.
 
 - `packages/unitempo_core/` is pure Dart with no Flutter dependency: the time core in `lib/src/time/`, the domain model and the `CalendarProvider` interface in `lib/src/model/`, OAuth with PKCE and a loopback redirect in `lib/src/auth/`, an iCalendar reader and writer in `lib/src/ical/`, and one provider per service in `lib/src/providers/` (Google Calendar API, Microsoft Graph, iCloud over CalDAV). Its public API is exported from `lib/unitempo_core.dart`.
-- `app/` is the Flutter app, identifier `com.excelano.unitempo`. `lib/state/` holds the settings and the `CalendarStore` over every connected provider, `lib/sample/` an in-memory provider with sample events, and `lib/ui/` the screens. The display name is the `appName` constant in `lib/app.dart`; the Linux window title in `linux/runner/my_application.cc` repeats it.
+- `app/` is the Flutter app, identifier `com.excelano.unitempo`. `lib/state/` holds the settings and the `CalendarStore` over every connected provider, `lib/sample/` an in-memory provider with sample events, and `lib/ui/` the screens. The icon is drawn in `packaging/icon/` and every platform's icon file is rendered from those SVGs, never edited by hand. The display name is the `appName` constant in `lib/app.dart`; the Linux window title in `linux/runner/my_application.cc` repeats it.
 
 ## Toolchain
 
@@ -26,6 +26,7 @@ Run from the repo root unless noted.
 | Format | `dart format packages app/lib app/test` |
 | Run on Linux | `cd app && flutter run -d linux --dart-define-from-file=google_oauth.json` |
 | Build for Linux | `cd app && flutter build linux --dart-define-from-file=google_oauth.json` |
+| Render the icons | `packaging/icon/render.sh` (needs `rsvg-convert` and `magick`) |
 
 `app/google_oauth.json` is gitignored and holds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the Desktop OAuth client in Google Cloud project `unitempo` (the registration is recorded in `packaging/google-oauth.toml`). It is built from the client JSON the console downloads, keeping only those two values. Google treats an installed app's client secret as non-confidential, since it ships inside every binary; it stays out of the repo so GitHub secret scanning has nothing to flag.
 
