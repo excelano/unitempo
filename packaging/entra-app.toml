@@ -27,3 +27,7 @@ home_page = "https://excelano.com/unitempo/"
 terms_of_service = "https://excelano.com/legal/#terms"
 privacy_statement = "https://excelano.com/legal/#unitempo"
 publisher_domain = "excelano.com"
+
+[publisher_verification]
+# The Microsoft AI Cloud Partner Program (MPN) ID of Excelano LLC.
+mpn_id = "7100145"
