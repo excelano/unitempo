@@ -471,6 +471,10 @@ class Accounts extends ChangeNotifier {
   /// Forgets [account], and revokes its grant where the provider has a
   /// revocation endpoint. False when that revocation failed: the account is
   /// forgotten here, but its grant stands at the provider.
+  bool revokesOnDisconnect(ConnectedAccount account) =>
+      clients[account.kind]?.revocationEndpoint != null &&
+      account.tokens != null;
+
   Future<bool> disconnect(ConnectedAccount account) async {
     _accounts = [
       for (final a in _accounts)
@@ -478,13 +482,11 @@ class Accounts extends ChangeNotifier {
     ];
     await _save();
     notifyListeners();
-    final client = clients[account.kind];
-    final tokens = account.tokens;
-    if (client?.revocationEndpoint == null || tokens == null) return true;
+    if (!revokesOnDisconnect(account)) return true;
     try {
       await revokeOAuthToken(
-        client!,
-        tokens.refreshToken,
+        clients[account.kind]!,
+        account.tokens!.refreshToken,
         httpClient: httpClient,
       );
       return true;

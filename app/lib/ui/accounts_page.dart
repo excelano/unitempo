@@ -100,7 +100,13 @@ class _AccountsPageState extends State<AccountsPage> {
               ? l.unsubscribeTitle(account.name ?? account.email)
               : l.disconnectTitle(account.email),
         ),
-        content: Text(subscribed ? l.unsubscribeBody : l.disconnectBody),
+        content: Text(
+          subscribed
+              ? l.unsubscribeBody
+              : AppScope.of(context).accounts.revokesOnDisconnect(account)
+              ? l.disconnectRevokeBody
+              : l.disconnectBody,
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),

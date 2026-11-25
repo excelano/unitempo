@@ -548,6 +548,13 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Disconnect'));
     await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Unitempo forgets this account's sign-in and withdraws its access at "
+        'Google. Your calendar and its events stay as they are.',
+      ),
+      findsOneWidget,
+    );
     await tester.tap(find.widgetWithText(FilledButton, 'Disconnect'));
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 50)),
@@ -558,6 +565,45 @@ void main() {
       find.text(
         "Google could not be reached, so Unitempo's access to me@example.com "
         'still stands. You can remove it at myaccount.google.com/permissions.',
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('disconnecting a Microsoft account withdraws nothing, and '
+      'the dialog says only that the sign-in is forgotten', (tester) async {
+    final secrets = MemorySecretStore()
+      ..values['accounts'] = jsonEncode([
+        {
+          'kind': 'microsoft',
+          'email': 'me@example.com',
+          'tokens': OAuthTokens(
+            accessToken: 'a',
+            refreshToken: 'r',
+            expiresAt: DateTime.utc(2030),
+          ).toJson(),
+        },
+      ]);
+    final accounts = Accounts(
+      secrets: secrets,
+      clients: {
+        AccountKind.microsoft: MicrosoftCalendarProvider.oauthClient(
+          clientId: 'id',
+        ),
+      },
+      openBrowser: (_) async {},
+      httpClient: MockClient((_) async => fail('no request expected')),
+    );
+    await accounts.load();
+    await _pump(tester, accounts: accounts);
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(TextButton, 'Disconnect'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Unitempo forgets this account's sign-in. Your calendar and its "
+        'events stay as they are.',
       ),
       findsOneWidget,
     );
