@@ -37,18 +37,22 @@ class _HomePageState extends State<HomePage> {
   var _view = CalendarView.week;
   DateTime? _anchor;
   int? _firstWeekday;
+  bool? _localDays;
   Settings? _settings;
   late final Timer _tick;
 
   /// Draws the calendar again for changed settings, loading the shown
-  /// range again when weeks now start on another day.
+  /// range again when weeks now start on another day or days follow
+  /// another clock.
   void _settingsChanged() {
     if (!mounted) return;
-    if (context.firstWeekday == _firstWeekday) {
+    final localDays = _settings!.localDays;
+    if (context.firstWeekday == _firstWeekday && localDays == _localDays) {
       setState(() {});
       return;
     }
     _firstWeekday = context.firstWeekday;
+    _localDays = localDays;
     _go(_anchor!);
   }
 
@@ -64,7 +68,8 @@ class _HomePageState extends State<HomePage> {
     if (_anchor == null) {
       _settings = AppScope.of(context).settings..addListener(_settingsChanged);
       _firstWeekday = context.firstWeekday;
-      _go(utcDay(AppScope.of(context).nowUtc()));
+      _localDays = _settings!.localDays;
+      _go(context.dayFrame.dayOf(AppScope.of(context).nowUtc()));
     }
   }
 
@@ -102,7 +107,8 @@ class _HomePageState extends State<HomePage> {
       if (view != null) _view = view;
     });
     final (from, to) = _range;
-    AppScope.of(context).store.show(from, to);
+    final frame = context.dayFrame;
+    AppScope.of(context).store.show(frame.start(from), frame.start(to));
   }
 
   void _step(int direction) {
@@ -195,7 +201,10 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _step(-1),
             ),
-          TextButton(onPressed: () => _go(utcDay(now)), child: Text(l.today)),
+          TextButton(
+            onPressed: () => _go(context.dayFrame.dayOf(now)),
+            child: Text(l.today),
+          ),
           ListenableBuilder(
             listenable: scope.invitations,
             builder: (context, _) {

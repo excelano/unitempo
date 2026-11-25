@@ -10,7 +10,8 @@ import '../event_style.dart';
 
 const _shownPerDay = 3;
 
-/// Six weeks of UTC days, Monday first, around the month of [month].
+/// Six weeks of days, from the first day of the week, around the month of
+/// [month].
 class MonthView extends StatelessWidget {
   const MonthView({
     super.key,
@@ -20,7 +21,7 @@ class MonthView extends StatelessWidget {
     required this.onEvent,
   });
 
-  /// 00:00 UTC on the first of the month.
+  /// The first of the month.
   final DateTime month;
   final List<CalendarEvent> events;
   final ValueChanged<DateTime> onDay;
@@ -103,11 +104,16 @@ class _DayCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final isToday = day == utcDay(AppScope.of(context).nowUtc());
+    final frame = context.dayFrame;
+    final isToday = day == frame.dayOf(AppScope.of(context).nowUtc());
+    final (start, end) = (frame.start(day), frame.end(day));
     final next = addDays(day, 1);
     final dayEvents = [
       for (final e in events)
-        if (e.startUtc.isBefore(next) && e.endUtc.isAfter(day)) e,
+        if (e.allDay
+            ? e.startUtc.isBefore(next) && e.endUtc.isAfter(day)
+            : e.startUtc.isBefore(end) && e.endUtc.isAfter(start))
+          e,
     ];
     final more = dayEvents.length - _shownPerDay;
 

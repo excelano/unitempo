@@ -140,6 +140,98 @@ void main() {
     expect(find.text('Wednesday, March 11 · 11:00 UTC'), findsWidgets);
   });
 
+  testWidgets('with local days an evening call is on its Chicago date in '
+      'month and agenda', (tester) async {
+    final scope = await _pump(tester, localDays: true);
+    double y(Finder f) => tester.getCenter(f).dy;
+    final wednesday = find.text(
+      formatLongDate(DateTime.utc(2026, 3, 11), year: true),
+    );
+    final thursday = find.text(
+      formatLongDate(DateTime.utc(2026, 3, 12), year: true),
+    );
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    expect(y(find.text('Call with Carlos')), greaterThan(y(wednesday)));
+    expect(thursday, findsNothing);
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    final cell = tester.getTopLeft(find.text('11').first).dx;
+    final chip = tester.getTopLeft(find.textContaining('Call with Carlos')).dx;
+    expect((chip - cell).abs(), lessThan(20));
+    scope.settings.localDays = false;
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    expect(y(find.text('Call with Carlos')), greaterThan(y(thursday)));
+  });
+
+  testWidgets('an all-day event keeps its date with local days', (
+    tester,
+  ) async {
+    final holiday = CalendarEvent(
+      providerId: 'home/holiday',
+      accountId: 'me@example.com',
+      calendarId: 'home',
+      title: 'Holiday',
+      startUtc: DateTime.utc(2026, 3, 12),
+      endUtc: DateTime.utc(2026, 3, 13),
+      allDay: true,
+      userIsOrganizer: true,
+    );
+    await _pump(
+      tester,
+      store: CalendarStore([
+        _Events([holiday]),
+      ]),
+      localDays: true,
+    );
+    expect(
+      (tester.getCenter(find.text('Holiday')).dx -
+              tester.getCenter(find.text('Thu 12')).dx)
+          .abs(),
+      lessThan(40),
+    );
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(
+      (tester.getTopLeft(find.textContaining('Holiday')).dx -
+              tester.getTopLeft(find.text('12')).dx)
+          .abs(),
+      lessThan(20),
+    );
+  });
+
+  testWidgets('turning local days on loads the evening of the last day shown', (
+    tester,
+  ) async {
+    final late = CalendarEvent(
+      providerId: 'home/late',
+      accountId: 'me@example.com',
+      calendarId: 'home',
+      title: 'Saturday night',
+      startUtc: DateTime.utc(2026, 3, 15, 3),
+      endUtc: DateTime.utc(2026, 3, 15, 4),
+      userIsOrganizer: true,
+    );
+    final scope = await _pump(
+      tester,
+      store: CalendarStore([
+        _Ranged([late]),
+      ]),
+    );
+    expect(find.text('Saturday night'), findsNothing);
+    scope.settings.localDays = true;
+    await tester.pumpAndSettle();
+    expect(find.text('Saturday night'), findsOneWidget);
+  });
+
+  testWidgets('today is the local date in the evening', (tester) async {
+    await _pump(tester, localDays: true, now: DateTime.utc(2026, 3, 12, 3));
+    final style = tester.widget<Text>(find.text('Wed 11')).style;
+    expect(style?.fontWeight, FontWeight.bold);
+  });
+
   testWidgets('every view renders in German', (tester) async {
     await _pump(tester, locale: const Locale('de'));
     expect(find.text('März 2026 · KW 11'), findsOneWidget);
@@ -1250,6 +1342,17 @@ class _Events implements CalendarProvider {
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A provider that answers only with the events in the range asked for.
+class _Ranged extends _Events {
+  _Ranged(super.events);
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async => [
+    for (final e in events)
+      if (e.startUtc.isBefore(to) && e.endUtc.isAfter(from)) e,
+  ];
 }
 
 /// A provider with one event, on one calendar.
