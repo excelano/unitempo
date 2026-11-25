@@ -22,12 +22,14 @@ desktop() {
     \( -size "${inner}x${inner}" xc:none -fill white \
        -draw "roundrectangle 0,0 $((inner - 1)),$((inner - 1)) $radius,$radius" \) \
     -alpha set -compose DstIn -composite -compose Over \
-    -background none -gravity center -extent "${size}x${size}" "PNG32:$3"
+    -background none -gravity center -extent "${size}x${size}" -define png:exclude-chunks=date,time "PNG32:$3"
 }
 
 mkdir -p "$app/linux/icons"
-cp "$here/unitempo.svg" "$app/linux/icons/com.excelano.unitempo.svg"
-desktop unitempo.svg 256 "$app/linux/icons/com.excelano.unitempo.png"
+sed 's|<rect width="1024" height="1024" fill="url(#g)"/>|<rect width="1024" height="1024" rx="229" fill="url(#g)"/>|' \
+  "$here/unitempo.svg" > "$app/linux/icons/com.excelano.unitempo.svg"
+grep -q 'rx="229"' "$app/linux/icons/com.excelano.unitempo.svg"
+square ../../app/linux/icons/com.excelano.unitempo.svg 256 "$app/linux/icons/com.excelano.unitempo.png"
 
 for size in 16 24; do desktop unitempo-small.svg $size "$tmp/ico-$size.png"; done
 for size in 32 48 64 256; do desktop unitempo.svg $size "$tmp/ico-$size.png"; done
@@ -41,3 +43,4 @@ mkdir -p "$res/drawable-nodpi"
 square unitempo-foreground.svg 432 "$res/drawable-nodpi/ic_launcher_foreground.png"
 sed 's/#F5B841/#F3F6FA/' "$here/unitempo-foreground.svg" > "$tmp/mono.svg"
 rsvg-convert -w 432 -h 432 "$tmp/mono.svg" -o "$res/drawable-nodpi/ic_launcher_monochrome.png"
+
