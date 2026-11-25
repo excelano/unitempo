@@ -9,8 +9,15 @@ import '../accounts/accounts.dart';
 /// The events of every connected account for the range on screen, held in
 /// memory only.
 class CalendarStore extends ChangeNotifier {
-  CalendarStore(this._providers, {SendMail? sendMail})
-    : _sendMail = sendMail ?? SmtpSender().send;
+  CalendarStore(
+    this._providers, {
+    SendMail? sendMail,
+    this.readTimeout = const Duration(seconds: 30),
+  }) : _sendMail = sendMail ?? SmtpSender().send;
+
+  /// How long an account may take to answer a reload before it counts as
+  /// a read error.
+  final Duration readTimeout;
 
   final SendMail _sendMail;
 
@@ -25,6 +32,10 @@ class CalendarStore extends ChangeNotifier {
 
   /// Counts reloads, so an answer overtaken by a newer reload is dropped.
   var _generation = 0;
+
+  /// The last answer from each account: its calendars and the events in
+  /// the range shown.
+  final _read = <String, (List<Calendar>, List<CalendarEvent>)>{};
 
   List<Calendar> get calendars => _calendars;
   List<Calendar> get writableCalendars => [
@@ -189,7 +200,6 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
-  /// Reads every account again.
   Future<void> reload() => _reload();
 
   /// What answering [invitation] by mail needs to know.
@@ -246,39 +256,73 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
+  /// Reads every account again. Each account's answer is shown as it
+  /// arrives; one that does not answer within the time limit, or fails,
+  /// shows nothing and is listed in [errors]. An answer to a reload a newer
+  /// one has overtaken is dropped.
   Future<void> _reload() async {
     final generation = ++_generation;
     final providers = _providers;
     final (from, to) = (_fromUtc, _toUtc);
-    final errors = <String, Object>{};
-    final results = await Future.wait([
+    final accounts = {for (final p in providers) p.accountId};
+    _read.removeWhere((account, _) => !accounts.contains(account));
+    _errors = {
+      for (final MapEntry(:key, :value) in _errors.entries)
+        if (accounts.contains(key)) key: value,
+    };
+    await Future.wait([
       for (final p in providers)
         () async {
+          (List<Calendar>, List<CalendarEvent>) read = (const [], const []);
+          Object? error;
           try {
-            return (
-              await p.listCalendars(),
-              from != null && to != null
-                  ? await p.listEvents(from, to)
-                  : const <CalendarEvent>[],
-            );
+            read = await _readAccount(
+              p,
+              from,
+              to,
+            ).timeout(readTimeout, onTimeout: () => throw const ReadTimedOut());
           } on Object catch (e) {
-            errors[p.accountId] = e;
-            return (const <Calendar>[], const <CalendarEvent>[]);
+            error = e;
           }
+          if (generation != _generation) return;
+          _read[p.accountId] = read;
+          _errors = {
+            for (final MapEntry(:key, :value) in _errors.entries)
+              if (key != p.accountId) key: value,
+            p.accountId: ?error,
+          };
+          _calendars = [for (final q in providers) ...?_read[q.accountId]?.$1];
+          _events = _sorted([
+            for (final q in providers) ...?_read[q.accountId]?.$2,
+          ]);
+          notifyListeners();
         }(),
     ]);
-    if (generation != _generation) return;
-    _calendars = [for (final (calendars, _) in results) ...calendars];
-    _events = _sorted([for (final (_, events) in results) ...events]);
-    _errors = errors;
-    notifyListeners();
   }
+
+  /// [provider]'s calendars, and its events from [from] to [to] when a
+  /// range is shown.
+  Future<(List<Calendar>, List<CalendarEvent>)> _readAccount(
+    CalendarProvider provider,
+    DateTime? from,
+    DateTime? to,
+  ) async => (
+    await provider.listCalendars(),
+    from != null && to != null
+        ? await provider.listEvents(from, to)
+        : const <CalendarEvent>[],
+  );
 
   CalendarProvider _provider(CalendarEvent event) =>
       _providers.firstWhere((p) => p.accountId == event.accountId);
 
   CalendarProvider _providerOfCalendar(String calendarId) => _providers
       .firstWhere((p) => p.accountId == calendar(calendarId)!.accountId);
+}
+
+/// An account that did not answer a reload within the store's time limit.
+class ReadTimedOut implements Exception {
+  const ReadTimedOut();
 }
 
 List<CalendarEvent> _sorted(List<CalendarEvent> events) =>

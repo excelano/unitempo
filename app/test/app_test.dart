@@ -232,6 +232,23 @@ void main() {
     expect(style?.fontWeight, FontWeight.bold);
   });
 
+  testWidgets('an account that does not answer is named, and the others '
+      'are shown', (tester) async {
+    await _pump(
+      tester,
+      store: CalendarStore([_Silent(), SampleProvider(now: _now)]),
+    );
+    expect(find.text('Lunch with Lena'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 31));
+    await tester.pumpAndSettle();
+    expect(
+      find.text(
+        "Couldn't read silent@example.com: no answer within 30 seconds",
+      ),
+      findsOneWidget,
+    );
+  });
+
   testWidgets('every view renders in German', (tester) async {
     await _pump(tester, locale: const Locale('de'));
     expect(find.text('März 2026 · KW 11'), findsOneWidget);
@@ -1339,6 +1356,18 @@ class _Events implements CalendarProvider {
   @override
   Future<CalendarEvent> getEvent(String id) async =>
       events.firstWhere((e) => e.providerId == id);
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// An account that never answers.
+class _Silent implements CalendarProvider {
+  @override
+  String get accountId => 'silent@example.com';
+
+  @override
+  Future<List<Calendar>> listCalendars() => Completer<List<Calendar>>().future;
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

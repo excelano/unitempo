@@ -117,6 +117,43 @@ void main() {
     },
   );
 
+  test('an account that answers is shown before a slower one', () async {
+    final a = GatedProvider('a'), b = GatedProvider('b');
+    final store = CalendarStore([a, b]);
+    final shown = store.show(
+      DateTime.utc(2026, 11, 23),
+      DateTime.utc(2026, 11, 24),
+    );
+    await pumpEventQueue();
+    a.calls.single.$3.complete();
+    await pumpEventQueue();
+    expect([for (final e in store.events) e.title], ['a 23-24']);
+    expect([for (final c in store.calendars) c.accountId], ['a']);
+    b.calls.single.$3.complete();
+    await shown;
+    expect([for (final e in store.events) e.title], ['a 23-24', 'b 23-24']);
+    expect([for (final c in store.calendars) c.accountId], ['a', 'b']);
+  });
+
+  test('an account that does not answer in time is a read error, and the '
+      'others are shown', () async {
+    final a = GatedProvider('a'), silent = GatedProvider('silent');
+    final store = CalendarStore([
+      a,
+      silent,
+    ], readTimeout: const Duration(milliseconds: 50));
+    final shown = store.show(
+      DateTime.utc(2026, 11, 23),
+      DateTime.utc(2026, 11, 24),
+    );
+    await pumpEventQueue();
+    a.calls.single.$3.complete();
+    await shown;
+    expect([for (final e in store.events) e.title], ['a 23-24']);
+    expect(store.errors.keys, ['silent']);
+    expect(store.errors['silent'], isA<ReadTimedOut>());
+  });
+
   test('an occurrence moved from its place in the series is cancelled by '
       'the place it was moved from', () async {
     final provider = _Occurrences();

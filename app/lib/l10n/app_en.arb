@@ -188,6 +188,14 @@
   "previewUpdate": "Send this update?",
   "previewWhen": "When",
   "previous": "Previous",
+  "noAnswerWithin": "no answer within {seconds} seconds",
+  "@noAnswerWithin": {
+    "placeholders": {
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
   "readFailed": "Couldn't read {account}: {reason}",
   "@readFailed": {
     "placeholders": {

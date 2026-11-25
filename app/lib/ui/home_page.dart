@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
+import '../state/calendar_store.dart';
 import '../state/invitations.dart';
 import '../state/settings.dart';
 import 'accounts_page.dart';
@@ -293,7 +294,12 @@ class _HomePageState extends State<HomePage> {
                   vertical: 8,
                 ),
                 child: Text(
-                  l.readFailed(account, '$error'),
+                  l.readFailed(
+                    account,
+                    error is ReadTimedOut
+                        ? l.noAnswerWithin(scope.store.readTimeout.inSeconds)
+                        : '$error',
+                  ),
                   style: TextStyle(color: theme.colorScheme.onErrorContainer),
                 ),
               ),

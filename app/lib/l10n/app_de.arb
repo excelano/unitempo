@@ -82,6 +82,7 @@
   "previewUpdate": "Diese Änderung senden?",
   "previewWhen": "Wann",
   "previous": "Zurück",
+  "noAnswerWithin": "keine Antwort innerhalb von {seconds} Sekunden",
   "readFailed": "{account} konnte nicht gelesen werden: {reason}",
   "refresh": "Aktualisieren",
   "repeat": "Wiederholen",
