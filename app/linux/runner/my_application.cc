@@ -57,7 +57,15 @@ static void apply_color_scheme(GVariant* value) {
   if (value == nullptr || !g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
     return;
   }
-  g_object_set(gtk_settings_get_default(), "gtk-application-prefer-dark-theme",
+  GtkSettings* settings = gtk_settings_get_default();
+  g_autofree gchar* theme = nullptr;
+  g_object_get(settings, "gtk-theme-name", &theme, nullptr);
+  if (theme != nullptr && g_str_has_suffix(theme, "-dark")) {
+    g_autofree gchar* light =
+        g_strndup(theme, strlen(theme) - strlen("-dark"));
+    g_object_set(settings, "gtk-theme-name", light, nullptr);
+  }
+  g_object_set(settings, "gtk-application-prefer-dark-theme",
                g_variant_get_uint32(value) == 1, nullptr);
 }
 
