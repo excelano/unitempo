@@ -1,0 +1,8 @@
+unitempo (0.1.0) unstable; urgency=medium
+
+  * Initial release: Google, Microsoft and iCloud calendars, CalDAV servers
+    and subscribed feeds shown and scheduled in UTC, with invitations sent
+    through the organizer's own provider and answered from the calendar or a
+    connected mail inbox.
+
+ -- David M. Anderson <david.anderson@excelano.com>  Tue, 24 Nov 2026 21:20:43 -0600

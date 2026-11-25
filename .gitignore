@@ -1,3 +1,6 @@
 SPEC.md
 .dart_tool/
 /packages/unitempo_core/tool/
+/dist/
+/target/
+/ship.toml

@@ -27,6 +27,9 @@ Run from the repo root unless noted.
 | Run on Linux | `cd app && flutter run -d linux --dart-define-from-file=google_oauth.json` |
 | Build for Linux | `cd app && flutter build linux --dart-define-from-file=google_oauth.json` |
 | Render the icons | `packaging/icon/render.sh` (needs `rsvg-convert` and `magick`) |
+| Build the Debian package | `packaging/debian/build-deb.sh` (builds the Linux release, writes `dist/unitempo_<version>_<arch>.deb`) |
+
+Releases go through `build-release` and `ship-apt` with the repo's kind `flutter`; the version is the one in `app/pubspec.yaml`, and `packaging/debian/changelog` gets each release's entry.
 
 `app/google_oauth.json` is gitignored and holds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the Desktop OAuth client in Google Cloud project `unitempo` (the registration is recorded in `packaging/google-oauth.toml`). It is built from the client JSON the console downloads, keeping only those two values. Google treats an installed app's client secret as non-confidential, since it ships inside every binary; it stays out of the repo so GitHub secret scanning has nothing to flag.
 

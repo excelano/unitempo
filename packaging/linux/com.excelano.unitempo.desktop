@@ -1,0 +1,16 @@
+[Desktop Entry]
+Type=Application
+Name=Unitempo
+GenericName=Calendar in UTC
+GenericName[de]=Kalender in UTC
+Comment=Schedule meetings across time zones in UTC, in your own calendar
+Comment[de]=Termine über Zeitzonen hinweg in UTC planen, im eigenen Kalender
+Exec=unitempo %F
+Icon=com.excelano.unitempo
+Terminal=false
+Categories=Office;Calendar;
+MimeType=text/calendar;
+Keywords=calendar;meeting;UTC;time zone;invitation;
+Keywords[de]=Kalender;Termin;UTC;Zeitzone;Einladung;
+StartupWMClass=com.excelano.unitempo
+StartupNotify=true

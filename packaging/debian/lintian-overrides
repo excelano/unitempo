@@ -1,0 +1,4 @@
+unitempo: custom-library-search-path *
+unitempo: embedded-library *
+unitempo: shared-library-lacks-prerequisites [usr/lib/unitempo/lib/libapp.so]
+unitempo: no-manual-page [usr/bin/unitempo]

@@ -1,0 +1,21 @@
+Package: unitempo
+Version: @VERSION@
+Architecture: @ARCH@
+Maintainer: David M. Anderson <david.anderson@excelano.com>
+Installed-Size: @SIZE@
+Section: utils
+Priority: optional
+Homepage: https://excelano.com/unitempo
+Depends: libc6, libgcc-s1, libstdc++6, zlib1g, libglib2.0-0t64 | libglib2.0-0, libgtk-3-0t64 | libgtk-3-0, libatk1.0-0t64 | libatk1.0-0, libcairo2, libcairo-gobject2, libgdk-pixbuf-2.0-0, libpango-1.0-0, libpangocairo-1.0-0, libharfbuzz0b, libfontconfig1, libepoxy0, libegl1, libgl1, libwayland-client0, libwayland-egl1, libsecret-1-0, hicolor-icon-theme, desktop-file-utils
+Recommends: xdg-utils, gnome-keyring
+Description: Calendar in UTC over your own Google, Microsoft or iCloud calendar
+ Unitempo shows an existing Google, Microsoft 365 or Outlook.com, iCloud or
+ CalDAV calendar in UTC. Two people in different time zones agree on a UTC
+ time, and Unitempo sends the invitation through the organizer's own calendar
+ provider. The other person needs nothing but their usual calendar, which
+ shows the meeting in their local time.
+ .
+ Unitempo stores no events; the provider holds them. Account sign-ins are
+ kept in the desktop's secret service, such as GNOME Keyring. Invitations
+ that arrive by mail can be found in a connected mail account, and an .ics
+ file opens in Unitempo.
