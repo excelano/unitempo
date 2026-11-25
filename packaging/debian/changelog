@@ -1,3 +1,17 @@
+unitempo (0.1.1) unstable; urgency=medium
+
+  * Show each account as it answers, and name one that does not answer within 30 seconds instead of waiting on it
+  * Month, agenda and the loaded range follow the chosen days
+  * Round the corners of the Linux icon, as the fleet's other icons are
+  * Redraw the title bar when Windows switches between light and dark
+  * Follow the desktop's light or dark setting when the GTK theme is pinned to its dark variant
+  * Lay the day and week grid on the chosen days, with the scales and daylight saving to match
+  * A setting to start each day at local midnight, and the day frame it chooses
+  * Find the instant a local day starts in a zone
+  * Answer a calendar copy as the attendee with one of the user's own addresses, not the first one Apple's apps marked
+
+ -- David M. Anderson <david.anderson@excelano.com>  Tue, 24 Nov 2026 23:50:50 -0600
+
 unitempo (0.1.0) unstable; urgency=medium
 
   * Initial release: Google, Microsoft and iCloud calendars, CalDAV servers
