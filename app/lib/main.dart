@@ -13,6 +13,7 @@ import 'accounts/secret_store.dart';
 import 'app.dart';
 import 'sample/sample_provider.dart';
 import 'state/calendar_store.dart';
+import 'state/comeback.dart';
 import 'state/inbox_watcher.dart';
 import 'state/invitations.dart';
 import 'state/replies.dart';
@@ -88,12 +89,10 @@ Future<void> main() async {
   }
 
   accounts.addListener(watchAgain);
-  AppLifecycleListener(
-    onResume: () {
-      unawaited(inboxes.refresh());
-      unawaited(store.reload());
-    },
-  );
+  onComeBack(() {
+    unawaited(inboxes.refresh());
+    unawaited(store.reload());
+  });
   Timer.periodic(const Duration(minutes: 15), (_) => store.reload());
   WidgetsBinding.instance.addPostFrameCallback((_) {
     listenForInvitationFiles();
