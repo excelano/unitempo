@@ -11,6 +11,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'accounts/accounts.dart';
 import 'accounts/secret_store.dart';
 import 'app.dart';
+import 'language.dart';
 import 'sample/sample_provider.dart';
 import 'state/calendar_store.dart';
 import 'state/comeback.dart';
@@ -36,6 +37,7 @@ Future<void> main() async {
     invitationLocale: () =>
         settings.invitationLocale ??
         ((settings.appLocale ??
+                        environmentLanguage ??
                         WidgetsBinding.instance.platformDispatcher.locale)
                     .languageCode ==
                 'de'

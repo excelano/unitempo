@@ -1,0 +1,24 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unitempo/language.dart';
+
+void main() {
+  test('POTEXT_LANG names the language in place of the platform\'s', () {
+    expect(languageOverride({'POTEXT_LANG': 'de'}), const Locale('de'));
+    expect(
+      languageOverride({'POTEXT_LANG': 'de_DE.UTF-8'}),
+      const Locale('de'),
+    );
+    expect(languageOverride({'POTEXT_LANG': 'en-US'}), const Locale('en'));
+  });
+
+  test('without POTEXT_LANG, or naming a language Unitempo lacks, the '
+      'platform decides', () {
+    expect(languageOverride({}), isNull);
+    expect(languageOverride({'POTEXT_LANG': ''}), isNull);
+    expect(languageOverride({'POTEXT_LANG': 'fr'}), isNull);
+  });
+}

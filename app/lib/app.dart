@@ -10,6 +10,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import 'accounts/accounts.dart';
 import 'l10n/app_localizations.dart';
+import 'language.dart';
 import 'state/calendar_store.dart';
 import 'state/invitations.dart';
 import 'state/settings.dart';
@@ -74,7 +75,7 @@ class UnitempoApp extends StatelessWidget {
         scaffoldMessengerKey: messengerKey,
         theme: _theme(Brightness.light),
         darkTheme: _theme(Brightness.dark),
-        locale: settings.appLocale,
+        locale: settings.appLocale ?? environmentLanguage,
         localizationsDelegates: const [
           AppLocalizations.delegate,
           GlobalMaterialLocalizations.delegate,
