@@ -4,3 +4,4 @@ SPEC.md
 /dist/
 /target/
 /ship.toml
+/packaging/windows/screenshots/
