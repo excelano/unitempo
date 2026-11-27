@@ -21,4 +21,9 @@ void main() {
     expect(languageOverride({'POTEXT_LANG': ''}), isNull);
     expect(languageOverride({'POTEXT_LANG': 'fr'}), isNull);
   });
+
+  test('the strings of a language Unitempo lacks are English', () {
+    expect(stringsFor(const Locale('de', 'AT')).localeName, 'de');
+    expect(stringsFor(const Locale('fr')).localeName, 'en');
+  });
 }

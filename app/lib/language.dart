@@ -20,3 +20,9 @@ Locale? languageOverride(Map<String, String> environment) {
       .where((l) => l.languageCode == code)
       .firstOrNull;
 }
+
+/// The app's strings in [locale]'s language, or in English when Unitempo
+/// lacks it.
+AppLocalizations stringsFor(Locale locale) => lookupAppLocalizations(
+  languageOverride({'POTEXT_LANG': locale.languageCode}) ?? const Locale('en'),
+);

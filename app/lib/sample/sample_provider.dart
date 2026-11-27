@@ -1,26 +1,38 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:flutter/widgets.dart';
 import 'package:unitempo_core/unitempo_core.dart';
+
+import '../l10n/app_localizations.dart';
 
 const sampleUserEmail = 'you@example.com';
 
 /// An in-memory account standing in for a provider: it keeps series as
-/// rules and expands them on reading, as a provider does.
+/// rules and expands them on reading, as a provider does. Its calendars and
+/// meetings are named in the language of [strings], English by default.
 class SampleProvider implements CalendarProvider {
-  SampleProvider({required DateTime now}) {
+  SampleProvider({required DateTime now, AppLocalizations? strings})
+    : _strings = strings ?? lookupAppLocalizations(const Locale('en')) {
     _seed(DateTime.utc(now.year, now.month, now.day));
   }
+
+  final AppLocalizations _strings;
 
   @override
   final String accountId = 'sample';
 
-  final _calendars = const [
-    Calendar(id: 'work', accountId: 'sample', name: 'Work', writable: true),
+  late final _calendars = [
+    Calendar(
+      id: 'work',
+      accountId: accountId,
+      name: _strings.sampleWork,
+      writable: true,
+    ),
     Calendar(
       id: 'personal',
-      accountId: 'sample',
-      name: 'Personal',
+      accountId: accountId,
+      name: _strings.samplePersonal,
       writable: true,
     ),
   ];
@@ -160,7 +172,7 @@ class SampleProvider implements CalendarProvider {
 
     const minutes = Duration(minutes: 1);
     final weekly = event(
-      'Weekly sync with Houston',
+      _strings.sampleWeeklySync,
       monday.subtract(const Duration(days: 7)).add(const Duration(hours: 15)),
       minutes * 45,
       attendees: {
@@ -179,13 +191,13 @@ class SampleProvider implements CalendarProvider {
 
     for (final e in [
       event(
-        'Call with Carlos',
+        _strings.sampleCallWithCarlos,
         at(3, 1),
         minutes * 30,
         attendees: {'carlos@example.com': AttendeeStatus.needsAction},
       ),
       event(
-        'Roadmap review',
+        _strings.sampleRoadmapReview,
         at(4, 20),
         minutes * 60,
         organizer: 'aroha@example.co.nz',
@@ -196,7 +208,7 @@ class SampleProvider implements CalendarProvider {
         link: 'https://meet.example.com/roadmap',
       ),
       event(
-        'Design critique',
+        _strings.sampleDesignCritique,
         at(1, 13, 30),
         minutes * 60,
         organizer: 'priya@example.in',
@@ -207,9 +219,14 @@ class SampleProvider implements CalendarProvider {
           'lena@example.de': AttendeeStatus.declined,
         },
       ),
-      event('Focus block', at(1, 16), minutes * 120, calendarId: 'personal'),
       event(
-        'Vendor demo',
+        _strings.sampleFocusBlock,
+        at(1, 16),
+        minutes * 120,
+        calendarId: 'personal',
+      ),
+      event(
+        _strings.sampleVendorDemo,
         at(2, 14),
         minutes * 60,
         organizer: 'sales@example.net',
@@ -218,16 +235,16 @@ class SampleProvider implements CalendarProvider {
           'sales@example.net': AttendeeStatus.accepted,
           sampleUserEmail: AttendeeStatus.tentative,
         },
-        location: 'Room 4',
+        location: _strings.sampleRoom,
       ),
       event(
-        'Release window',
+        _strings.sampleReleaseWindow,
         at(2, 18),
         minutes * 120,
         attendees: {'ops@example.com': AttendeeStatus.accepted},
       ),
       event(
-        'Offsite planning',
+        _strings.sampleOffsitePlanning,
         at(3, 16, 30),
         minutes * 90,
         organizer: 'lena@example.de',
@@ -238,7 +255,7 @@ class SampleProvider implements CalendarProvider {
         },
       ),
       event(
-        'Quarterly review',
+        _strings.sampleQuarterlyReview,
         at(11, 16),
         minutes * 60,
         organizer: 'maria@example.com',
@@ -247,8 +264,18 @@ class SampleProvider implements CalendarProvider {
           sampleUserEmail: AttendeeStatus.needsAction,
         },
       ),
-      event('Dentist', at(13, 14), minutes * 60, calendarId: 'personal'),
-      event('Lunch with Lena', at(0, 11), minutes * 60, calendarId: 'personal'),
+      event(
+        _strings.sampleDentist,
+        at(13, 14),
+        minutes * 60,
+        calendarId: 'personal',
+      ),
+      event(
+        _strings.sampleLunchWithLena,
+        at(0, 11),
+        minutes * 60,
+        calendarId: 'personal',
+      ),
     ]) {
       _singles[e.providerId] = e;
     }

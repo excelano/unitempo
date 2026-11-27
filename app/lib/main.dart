@@ -32,17 +32,15 @@ Future<void> main() async {
   final zone = await _deviceZone();
   final settings = Settings(kept: FileSettingsStore());
   await settings.load();
+  Locale appLanguage() =>
+      settings.appLocale ??
+      environmentLanguage ??
+      WidgetsBinding.instance.platformDispatcher.locale;
   final accounts = Accounts(
     secrets: const PlatformSecretStore(),
     invitationLocale: () =>
         settings.invitationLocale ??
-        ((settings.appLocale ??
-                        environmentLanguage ??
-                        WidgetsBinding.instance.platformDispatcher.locale)
-                    .languageCode ==
-                'de'
-            ? TimeLocale.de
-            : TimeLocale.en),
+        (appLanguage().languageCode == 'de' ? TimeLocale.de : TimeLocale.en),
     clients: {
       if (_googleClientId.isNotEmpty)
         AccountKind.google: GoogleCalendarProvider.oauthClient(
@@ -58,7 +56,10 @@ Future<void> main() async {
     },
   );
   await accounts.load();
-  final sample = SampleProvider(now: DateTime.now().toUtc());
+  final sample = SampleProvider(
+    now: DateTime.now().toUtc(),
+    strings: stringsFor(appLanguage()),
+  );
   final store = CalendarStore(
     accounts.providers.isEmpty ? [sample] : accounts.providers,
   );

@@ -1,7 +1,9 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 
 void main() {
@@ -35,5 +37,21 @@ void main() {
         if (start.hour >= 13 && start.hour < 21) start,
     ];
     expect(shared.length, greaterThanOrEqualTo(events.length - 2));
+  });
+
+  test('the sample calendar speaks the language it is made in', () async {
+    final sample = SampleProvider(
+      now: monday,
+      strings: lookupAppLocalizations(const Locale('de')),
+    );
+    expect(
+      [for (final c in await sample.listCalendars()) c.name],
+      ['Arbeit', 'Privat'],
+    );
+    final titles = {
+      for (final e in await sample.listEvents(monday, saturday)) e.title,
+    };
+    expect(titles, contains('Mittagessen mit Lena'));
+    expect(titles, isNot(contains('Lunch with Lena')));
   });
 }

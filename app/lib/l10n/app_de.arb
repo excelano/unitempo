@@ -216,5 +216,19 @@
   "calDavUser": "Benutzername",
   "calDavRefused": "Der Server hat diesen Benutzernamen und dieses Passwort nicht angenommen.",
   "calendars": "Kalender",
-  "done": "Fertig"
+  "done": "Fertig",
+  "sampleWork": "Arbeit",
+  "samplePersonal": "Privat",
+  "sampleWeeklySync": "Wöchentlicher Abgleich mit Houston",
+  "sampleCallWithCarlos": "Telefonat mit Carlos",
+  "sampleRoadmapReview": "Roadmap-Besprechung",
+  "sampleDesignCritique": "Design-Kritik",
+  "sampleFocusBlock": "Fokuszeit",
+  "sampleVendorDemo": "Vorführung des Anbieters",
+  "sampleRoom": "Raum 4",
+  "sampleReleaseWindow": "Release-Fenster",
+  "sampleOffsitePlanning": "Planung der Klausurtagung",
+  "sampleQuarterlyReview": "Quartalsbesprechung",
+  "sampleDentist": "Zahnarzt",
+  "sampleLunchWithLena": "Mittagessen mit Lena"
 }
