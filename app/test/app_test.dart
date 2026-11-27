@@ -52,7 +52,7 @@ Future<AppScope> _pump(
     ..localDays = localDays;
   final scope = AppScope(
     settings: kept,
-    locator: Locator(kept, read: read ?? () async => null),
+    locator: Locator(kept, read: read ?? ({required ask}) async => null),
     accounts:
         accounts ??
         Accounts(
@@ -1057,7 +1057,10 @@ void main() {
     }
 
     testWidgets('is off, and turning it on reads the device', (tester) async {
-      final settings = await openSettings(tester, read: () async => houston);
+      final settings = await openSettings(
+        tester,
+        read: ({required ask}) async => houston,
+      );
       final daylight = find.widgetWithText(SwitchListTile, 'Daylight');
       expect(tester.widget<SwitchListTile>(daylight).value, isFalse);
       await tapVisible(tester, daylight);
@@ -1070,7 +1073,7 @@ void main() {
       final settings = await openSettings(
         tester,
         settings: Settings()..daylight = true,
-        read: () async => houston,
+        read: ({required ask}) async => houston,
       );
       await tester.enterText(
         find.widgetWithText(TextField, 'Latitude'),

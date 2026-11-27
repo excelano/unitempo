@@ -101,7 +101,7 @@ class SettingsPage extends StatelessWidget {
               value: settings.daylight,
               onChanged: (on) {
                 settings.daylight = on;
-                scope.locator.refresh();
+                scope.locator.useDevice();
               },
             ),
             if (settings.daylight)
@@ -238,10 +238,7 @@ class _PlaceSectionState extends State<_PlaceSection> {
               ),
               if (place?.pinned ?? false)
                 OutlinedButton(
-                  onPressed: () {
-                    settings.place = Place(place!.latitude, place.longitude);
-                    scope.locator.refresh();
-                  },
+                  onPressed: scope.locator.useDevice,
                   child: Text(l.useDeviceLocation),
                 ),
             ],
