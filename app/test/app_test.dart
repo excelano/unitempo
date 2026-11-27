@@ -168,7 +168,7 @@ void main() {
     await tester.tap(find.text('Agenda'));
     await tester.pumpAndSettle();
     expect(y(find.text('Call with Carlos')), greaterThan(y(wednesday)));
-    expect(thursday, findsNothing);
+    expect(y(find.text('Call with Carlos')), lessThan(y(thursday)));
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
     final cell = tester.getTopLeft(find.text('11').first).dx;

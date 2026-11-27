@@ -117,9 +117,13 @@ class SampleProvider implements CalendarProvider {
     _series[seriesId]!.cancelled.add(occurrenceStartUtc);
   }
 
+  /// Seeds the week of [today], from its Monday, so the week looks the
+  /// same whichever day the app opens on. Most meetings fall in the hours
+  /// the Americas and Europe share, 13:00 to 21:00 UTC.
   void _seed(DateTime today) {
+    final monday = today.subtract(Duration(days: today.weekday - 1));
     DateTime at(int days, int hour, [int minute = 0]) =>
-        today.add(Duration(days: days, hours: hour, minutes: minute));
+        monday.add(Duration(days: days, hours: hour, minutes: minute));
     CalendarEvent event(
       String title,
       DateTime start,
@@ -157,7 +161,7 @@ class SampleProvider implements CalendarProvider {
     const minutes = Duration(minutes: 1);
     final weekly = event(
       'Weekly sync with Houston',
-      _previousMonday(today).add(const Duration(hours: 15)),
+      monday.subtract(const Duration(days: 7)).add(const Duration(hours: 15)),
       minutes * 45,
       attendees: {
         'maria@example.com': AttendeeStatus.accepted,
@@ -176,13 +180,13 @@ class SampleProvider implements CalendarProvider {
     for (final e in [
       event(
         'Call with Carlos',
-        at(1, 1),
+        at(3, 1),
         minutes * 30,
         attendees: {'carlos@example.com': AttendeeStatus.needsAction},
       ),
       event(
         'Roadmap review',
-        at(2, 20),
+        at(4, 20),
         minutes * 60,
         organizer: 'aroha@example.co.nz',
         attendees: {
@@ -193,7 +197,7 @@ class SampleProvider implements CalendarProvider {
       ),
       event(
         'Design critique',
-        at(3, 13, 30),
+        at(1, 13, 30),
         minutes * 60,
         organizer: 'priya@example.in',
         response: Response.accepted,
@@ -203,10 +207,10 @@ class SampleProvider implements CalendarProvider {
           'lena@example.de': AttendeeStatus.declined,
         },
       ),
-      event('Focus block', at(4, 7), minutes * 120, calendarId: 'personal'),
+      event('Focus block', at(1, 16), minutes * 120, calendarId: 'personal'),
       event(
         'Vendor demo',
-        at(4, 8),
+        at(2, 14),
         minutes * 60,
         organizer: 'sales@example.net',
         response: Response.tentative,
@@ -218,13 +222,13 @@ class SampleProvider implements CalendarProvider {
       ),
       event(
         'Release window',
-        at(2, 23),
+        at(2, 18),
         minutes * 120,
         attendees: {'ops@example.com': AttendeeStatus.accepted},
       ),
       event(
         'Offsite planning',
-        at(5, 10),
+        at(3, 16, 30),
         minutes * 90,
         organizer: 'lena@example.de',
         response: Response.declined,
@@ -235,7 +239,7 @@ class SampleProvider implements CalendarProvider {
       ),
       event(
         'Quarterly review',
-        at(9, 16),
+        at(11, 16),
         minutes * 60,
         organizer: 'maria@example.com',
         attendees: {
@@ -243,21 +247,13 @@ class SampleProvider implements CalendarProvider {
           sampleUserEmail: AttendeeStatus.needsAction,
         },
       ),
-      event('Dentist', at(11, 14), minutes * 60, calendarId: 'personal'),
-      event(
-        'Lunch with Lena',
-        at(-2, 11),
-        minutes * 60,
-        calendarId: 'personal',
-      ),
+      event('Dentist', at(13, 14), minutes * 60, calendarId: 'personal'),
+      event('Lunch with Lena', at(0, 11), minutes * 60, calendarId: 'personal'),
     ]) {
       _singles[e.providerId] = e;
     }
   }
 }
-
-DateTime _previousMonday(DateTime day) =>
-    day.subtract(Duration(days: day.weekday - 1 + 7));
 
 class _Series {
   _Series(this.template, this.recurrence);

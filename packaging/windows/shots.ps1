@@ -57,10 +57,12 @@ if (-not $OutDir) { $OutDir = Join-Path $root 'dist\screenshots' }
 $DATA = Join-Path $env:APPDATA 'Excelano\Unitempo'
 $ASIDE = "$DATA.aside"
 
-# The controls, each "X,Y" in the frame.
-$MONTH = ''        # the Month segment of the view switcher
-$AGENDA = ''       # the Agenda segment
-$NEW_EVENT = ''    # the New event button, bottom right
+# The controls, each "X,Y" in the frame. The view switcher's segments sit at
+# the same place in both languages; the New event button is narrower in
+# German, so its middle moves.
+$MONTH = '719,57'                                          # the Month segment of the view switcher
+$AGENDA = '793,57'                                         # the Agenda segment
+$NEW_EVENT = if ($Lang -eq 'de') { '1270,723' } else { '1280,723' }   # the New event button, bottom right
 
 # --- the shots --------------------------------------------------------------
 
