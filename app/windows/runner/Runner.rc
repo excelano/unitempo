@@ -1,3 +1,6 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+//
 // Microsoft Visual C++ generated resource script.
 //
 #pragma code_page(65001)
@@ -93,7 +96,7 @@ BEGIN
             VALUE "FileDescription", "Unitempo" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "unitempo" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 Excelano" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 David M. Anderson" "\0"
             VALUE "OriginalFilename", "unitempo.exe" "\0"
             VALUE "ProductName", "Unitempo" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
