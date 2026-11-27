@@ -1,0 +1,157 @@
+# The listing copy ship-winstore pushes to the Microsoft Store on every
+# release. Edit here, not in Partner Center.
+#
+# Limits, counted in characters: description 4,000 (Apple's, so the text
+# carries to the App Store; the Microsoft Store allows 10,000),
+# microsoft.short-description 500, microsoft.features 20 of 200,
+# microsoft.keywords 7 of 30, microsoft-review-notes 2,000.
+#
+# German terms are the app's own, from app/lib/l10n/app_de.arb.
+
+microsoft-review-notes = """
+Unitempo is a desktop calendar over the user's own Google, Microsoft, iCloud or CalDAV calendar, shown and scheduled in UTC with the local time beside it.
+
+No sign-in is needed to try it. With no account connected, Unitempo shows a week of sample events, held in memory, so the Day, Week, Month and Agenda views, the event editor and the invitation preview can all be tried without an account. Choose New event to see a start in UTC with the local time, the line to say and the clash check beside it. Nothing is sent anywhere from the sample calendar.
+
+To connect a real calendar, open Accounts and choose Connect a Microsoft account; any personal Microsoft account works. Sign-in opens Microsoft's own page in the default browser and returns to the app through a loopback address on 127.0.0.1. Google works the same way. iCloud and CalDAV take an app-specific password.
+
+The .ics file type association is registered so a calendar invitation file opens with a double-click; it then waits under Pending invitations for an answer.
+
+The package declares internetClient and runFullTrust. The app connects only to the calendar and mail services the user signs in to: Google Calendar, Microsoft Graph, iCloud, or a CalDAV, IMAP or SMTP server the user enters. Sign-in tokens are kept in a file encrypted under a key held in Windows Credential Manager. There is no server of our own, no telemetry and no analytics. The privacy statement is at https://excelano.com/legal/#unitempo.
+"""
+
+[locales."de-de"]
+website = "https://excelano.com/unitempo/"
+privacy = "https://excelano.com/legal/#unitempo"
+description = """
+Unitempo ist ein Kalender über dem, den Sie schon haben, ob Google, Microsoft 365, Outlook.com, iCloud oder ein CalDAV-Server. Er zeigt und plant jeden Termin in UTC, mit Ihrer Ortszeit daneben.
+
+„Wie wäre es mit Freitag, 15:00 UTC?“ Eine Zeit, für alle dieselbe. Termine über Zeitzonen hinweg gehen bei der Umrechnung schief: Houston sagt 19 Uhr, Berlin hört 2 Uhr nachts, und in der Woche, in der ein Land die Uhren umstellt und das andere nicht, kommt jemand eine Stunde zu früh. UTC ist überall gleich und kennt keine Sommerzeit, darum meint 15:00 UTC für alle denselben Moment.
+
+Sie einigen sich auf eine Zeit in UTC, am Telefon oder im Chat, und legen den Termin zu dieser Zeit in Unitempo an. Die Einladung geht über Ihren eigenen Kalender hinaus wie jede andere aus ihm, und die Eingeladenen sehen den Termin in ihrem eigenen Kalender zu ihrer Ortszeit. Unitempo brauchen sie nicht.
+
+WAS SIE SEHEN
+
+Tag, Woche, Monat und Agenda über jeden verbundenen Kalender, UTC zuerst und Ihre Ortszeit daneben. Ein Tag beginnt um Mitternacht Ortszeit, sodass ein Abendtermin an dem Abend steht, an dem er stattfindet; eine Einstellung teilt die Tage stattdessen um Mitternacht UTC. Mehrere Konten zugleich, und jeder Kalender, den Sie gerade nicht brauchen, lässt sich ausblenden. Öffentliche Kalender, etwa Feiertage, fügen Sie über ihre Adresse hinzu.
+
+IN UTC PLANEN
+
+Wählen oder tippen Sie einen Beginn in UTC, oder fügen Sie eine Zeit aus einer Nachricht ein und lassen Sie sie umrechnen. Daneben stehen Ihre Ortszeit, die Zeit der anderen Seite, wenn Sie deren Ort oder Zeitzone wählen, ein Hinweis, wenn das Datum dort ein anderes ist, und jede Überschneidung mit Ihren eigenen Kalendern. Eine Serie liegt fest in UTC, und Unitempo nennt die Tage, an denen sich ihre Ortszeit durch die Sommerzeit verschiebt.
+
+Zu jeder Zeit gibt es den Satz zum Ansagen oder Einfügen, „Freitag, 13. März · 15:00 UTC“, auf Deutsch oder Englisch. Die Einladung kann einen kurzen Hinweis tragen, dass der Kalender der Eingeladenen den Termin zu ihrer Ortszeit zeigt.
+
+EINLADUNGEN UND ANTWORTEN
+
+Bevor etwas an Teilnehmende geht, zeigt Unitempo, was gesendet wird: eine neue Einladung, eine Änderung oder eine Absage. Versendet wird sie von Ihrem Kalenderanbieter. Sagen Sie zu, ab oder vielleicht, und sehen Sie bei Ihren eigenen Terminen, wie jede teilnehmende Person geantwortet hat. Einladungen, die per E-Mail in einem Posteingang ankommen, den Unitempo beobachtet, oder als .ics-Datei, die Sie öffnen, warten in Unitempo auf Ihre Antwort.
+
+KEIN SERVER, KEIN KONTO
+
+Unitempo spricht nur mit den Kalender- und E-Mail-Diensten, bei denen Sie sich anmelden. Ihre Termine bleiben bei Ihrem Kalenderanbieter: Unitempo liest sie in den Arbeitsspeicher, um sie zu zeigen, und behält keine Kopie. Ihre Anmeldungen liegen im Geheimnisspeicher Ihres Betriebssystems. Kein Unitempo-Server, kein Konto bei uns, keine Analyse, keine Telemetrie, keine Absturzberichte.
+
+Unitempo speichert und sendet nur UTC. Eine Zeitzone sehen Sie auf dem Bildschirm, gespeichert wird sie nicht.
+
+Kostenlos, auf Deutsch und Englisch. Unitempo ist eine unabhängige App und steht in keiner Verbindung zu Google, Microsoft oder Apple.
+"""
+
+[locales."de-de".microsoft]
+name = "Unitempo"
+short-description = """
+Unitempo zeigt Ihren eigenen Google-, Microsoft-, iCloud- oder CalDAV-Kalender in UTC, mit Ihrer Ortszeit daneben. Ein Termin über Zeitzonen hinweg bekommt so eine Zeit, die für alle dasselbe bedeutet.
+
+Einigen Sie sich auf eine Zeit in UTC und legen Sie den Termin in Unitempo an; die Einladung geht über Ihren eigenen Kalender hinaus. Die Eingeladenen sehen ihn zu ihrer Ortszeit und brauchen Unitempo nicht.
+
+Kein Server, kein Konto bei uns, keine Telemetrie.
+"""
+features = [
+  "Tag, Woche, Monat und Agenda über Ihren Kalender in UTC, mit Ihrer Ortszeit daneben.",
+  "Google, Microsoft 365, Outlook.com, iCloud und jeder CalDAV-Server, mehrere Konten zugleich.",
+  "Ein Tag beginnt um Mitternacht Ortszeit, sodass ein Abendtermin an seinem Abend steht; eine Einstellung teilt die Tage stattdessen um Mitternacht UTC.",
+  "In UTC planen: einen Beginn wählen oder tippen, oder eine Zeit aus einer Nachricht einfügen und umrechnen lassen.",
+  "Beim Planen Ihre Ortszeit, die Zeit der anderen Seite und jede Überschneidung mit Ihren eigenen Kalendern im Blick.",
+  "Zu jeder Zeit der Satz zum Ansagen oder Einfügen, auf Deutsch oder Englisch.",
+  "Serien liegen fest in UTC, mit den Tagen, an denen sich ihre Ortszeit durch die Sommerzeit verschiebt.",
+  "Eine Vorschau jeder Einladung, Änderung und Absage, bevor sie an Teilnehmende geht.",
+  "Einladungen gehen über Ihren eigenen Kalenderanbieter hinaus; die Eingeladenen brauchen nur ihren gewohnten Kalender.",
+  "Zusagen, absagen oder vielleicht, und bei Ihren eigenen Terminen die Antwort jeder teilnehmenden Person.",
+  "Einladungen aus einer .ics-Datei oder aus einem beobachteten Posteingang warten in Unitempo auf Ihre Antwort.",
+  "Kalender ausblenden, und öffentliche Kalender wie Feiertage über ihre Adresse hinzufügen.",
+  "Kein Server, kein Konto bei uns, keine Analyse, keine Telemetrie, keine Absturzberichte.",
+  "Speichert nur UTC. Eine Zeitzone wird auf dem Bildschirm gezeigt und nie gespeichert.",
+]
+keywords = [
+  "UTC",
+  "Zeitzonen",
+  "Kalender",
+  "Terminplanung",
+  "CalDAV",
+  "Sommerzeit",
+  "Remote-Team",
+]
+
+[locales."en-us"]
+website = "https://excelano.com/unitempo/"
+privacy = "https://excelano.com/legal/#unitempo"
+description = """
+Unitempo is a calendar over the one you already have, whether Google, Microsoft 365, Outlook.com, iCloud or a CalDAV server. It shows and schedules every meeting in UTC, with your local time beside it.
+
+"How about 15:00 UTC on Friday?" One time, the same for everyone. Scheduling across time zones goes wrong in the conversion: Houston says 7 in the evening, Berlin hears 2 in the morning, and in the week the clocks change in one country and not the other, somebody turns up an hour early. UTC is the same everywhere and does not change for summer, so 15:00 UTC means one moment to everyone who hears it.
+
+You agree on a time in UTC, on a call or in a chat, and create the meeting in Unitempo at that time. The invitation goes out through your own calendar, as any invitation from it would, and the people you invite see the meeting in their own calendar in their own local time. They never need Unitempo.
+
+WHAT YOU SEE
+
+Day, week, month and agenda views of every calendar you connect, with UTC first and your local time beside it. Days start at your local midnight, so an evening meeting stays on the evening it happens; one setting divides them at midnight UTC instead. Several accounts at once, and any calendar hidden when you do not need it. Public calendars, such as a holiday feed, can be added by their address.
+
+SCHEDULING IN UTC
+
+Pick or type a start in UTC, or paste a time from a message and have it converted. Beside it you see your local time, the other person's time if you pick their city or time zone, a flag when the local date differs, and any clash with your own calendars. A repeating meeting is fixed in UTC, and Unitempo lists the dates its local time moves for daylight saving.
+
+Every time comes with the line to say or paste, "Friday, March 13 · 15:00 UTC", in English or German. The invitation can carry a short note telling the people you invite that their calendar shows it in their local time.
+
+INVITATIONS AND ANSWERS
+
+Before anything goes to attendees, Unitempo shows what will be sent: a new invitation, a change or a cancellation. Your calendar provider sends it. Accept, decline or answer maybe, and see each attendee's answer on your own meetings. Invitations that arrive by mail in an inbox Unitempo watches, or as an .ics file you open, wait in Unitempo until you answer them.
+
+NO SERVER, NO ACCOUNT
+
+Unitempo talks only to the calendar and mail services you sign in to. Your events stay with your calendar provider: Unitempo reads them into memory to show them and keeps no copy. Your sign-ins are held in your operating system's secret store. There is no Unitempo server, no account to create with us, no analytics, no telemetry and no crash reporting.
+
+Unitempo stores and sends only UTC. A time zone is something you see on screen, and it is not saved.
+
+Free, in English and German. Unitempo is an independent app and is not affiliated with or endorsed by Google, Microsoft or Apple.
+"""
+
+[locales."en-us".microsoft]
+name = "Unitempo"
+short-description = """
+Unitempo shows your own Google, Microsoft, iCloud or CalDAV calendar in UTC, with your local time beside it, so a meeting across time zones has one time that means the same to everyone.
+
+Agree on a time in UTC and create the meeting in Unitempo; the invitation goes out through your own calendar. The people you invite see it in their local time and never need Unitempo.
+
+No server, no account with us, no telemetry.
+"""
+features = [
+  "Day, week, month and agenda views of your calendar in UTC, with your local time beside it.",
+  "Google, Microsoft 365, Outlook.com, iCloud and any CalDAV server, several accounts at once.",
+  "Days start at your local midnight, so an evening meeting stays on its evening; one setting divides days at midnight UTC instead.",
+  "Schedule in UTC: pick or type a start, or paste a time from a message and have it converted.",
+  "See your local time, the other person's time and any clash with your own calendars while you schedule.",
+  "The line to say or paste with every time, in English or German.",
+  "Repeating meetings fixed in UTC, with the dates their local time moves for daylight saving listed.",
+  "A preview of every invitation, change and cancellation before it goes to attendees.",
+  "Invitations go out through your own calendar provider; the people you invite need nothing but their usual calendar.",
+  "Accept, decline or answer maybe, and see each attendee's answer on your own meetings.",
+  "Invitations from an .ics file or a watched inbox wait in Unitempo for your answer.",
+  "Hide any calendar, and add public calendars such as holiday feeds by their address.",
+  "No server, no account with us, no analytics, no telemetry, no crash reporting.",
+  "Stores only UTC. A time zone is shown on screen and never saved.",
+]
+keywords = [
+  "UTC",
+  "time zones",
+  "calendar",
+  "meeting scheduler",
+  "CalDAV",
+  "daylight saving",
+  "remote team",
+]

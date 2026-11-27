@@ -1,0 +1,15 @@
+# What this release tells the Microsoft Store it changed, in every listing
+# language. The version must match the release being cut, or ship-winstore
+# stops.
+
+version = "0.1.3"
+
+[locales."de-de"]
+whats-new = """
+Erste Veröffentlichung im Microsoft Store.
+"""
+
+[locales."en-us"]
+whats-new = """
+First release on the Microsoft Store.
+"""
