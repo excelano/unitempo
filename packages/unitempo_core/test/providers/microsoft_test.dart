@@ -2,6 +2,7 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:convert';
+import 'dart:math';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -327,6 +328,95 @@ void main() {
         }
       },
     );
+  });
+
+  group('Graph\'s limits', () {
+    final calendars = {
+      'value': [
+        for (var i = 0; i < 6; i++) {'id': 'cal$i', 'name': 'Calendar $i'},
+      ],
+    };
+    http.Response json(Object body, [int status = 200]) => http.Response(
+      jsonEncode(body),
+      status,
+      headers: {'content-type': 'application/json'},
+    );
+
+    test(
+      'no more than four requests to the mailbox are in flight at once',
+      () async {
+        var inFlight = 0, most = 0;
+        final views = <String>[];
+        final outlook = MicrosoftCalendarProvider(
+          accountId: _me,
+          accessToken: () async => 'token-1',
+          httpClient: MockClient((request) async {
+            most = max(most, ++inFlight);
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+            inFlight--;
+            if (request.url.path == '$_v/calendars') return json(calendars);
+            views.add(request.url.pathSegments[3]);
+            return json({'value': []});
+          }),
+        );
+        await Future.wait([
+          outlook.listEvents(start, end),
+          outlook.listEvents(end, end.add(const Duration(days: 1))),
+        ]);
+        expect(views, hasLength(12));
+        expect(most, 4);
+      },
+    );
+
+    test('a request Graph turns away as too many is sent again once it has '
+        'waited as long as Graph asked', () async {
+      final waits = <Duration>[];
+      var refused = false;
+      final outlook = MicrosoftCalendarProvider(
+        accountId: _me,
+        accessToken: () async => 'token-1',
+        httpClient: MockClient((request) async {
+          if (!refused) {
+            refused = true;
+            return http.Response(
+              '{"error":{"code":"ApplicationThrottled","message":"Application '
+              'is over its MailboxConcurrency limit."}}',
+              429,
+              headers: {'retry-after': '2'},
+            );
+          }
+          return json(calendars);
+        }),
+        wait: (d) async => waits.add(d),
+      );
+      expect(await outlook.listCalendars(), hasLength(6));
+      expect(waits, [const Duration(seconds: 2)]);
+    });
+
+    test('a request turned away twice is a provider error', () async {
+      final outlook = MicrosoftCalendarProvider(
+        accountId: _me,
+        accessToken: () async => 'token-1',
+        httpClient: MockClient(
+          (_) async => json({
+            'error': {
+              'message': 'Application is over its MailboxConcurrency limit.',
+            },
+          }, 429),
+        ),
+        wait: (_) async {},
+      );
+      await expectLater(
+        outlook.listCalendars(),
+        throwsA(
+          isA<ProviderException>().having(
+            (e) => e.statusCode,
+            'statusCode',
+            429,
+          ),
+        ),
+      );
+    });
   });
 
   group('writing', () {

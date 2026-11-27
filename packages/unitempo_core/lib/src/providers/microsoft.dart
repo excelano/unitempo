@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+import 'dart:collection';
 import 'dart:convert';
 
 import 'package:http/http.dart' as http;
@@ -25,7 +27,9 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     required this.accountId,
     required this.accessToken,
     http.Client? httpClient,
-  }) : _http = httpClient ?? http.Client();
+    Future<void> Function(Duration)? wait,
+  }) : _http = httpClient ?? http.Client(),
+       _wait = wait ?? Future<void>.delayed;
 
   static const scopes = [
     'https://graph.microsoft.com/Calendars.ReadWrite',
@@ -52,6 +56,11 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
   /// A valid access token, refreshed by the caller as needed.
   final Future<String> Function() accessToken;
   final http.Client _http;
+  final Future<void> Function(Duration) _wait;
+
+  /// Graph turns away an application with more than four requests in
+  /// flight to one mailbox (MailboxConcurrency).
+  final _gate = _Gate(4);
 
   /// The calendar list [listCalendars] read last, which [listEvents] reuses.
   late final _calendarList = Remembered(
@@ -362,22 +371,20 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     return items;
   }
 
-  /// Sends a request with every time read back in UTC. Graph notifies
-  /// attendees of a change by itself.
+  /// Sends a request with every time read back in UTC, once more after
+  /// the wait Graph asks for when it turns the first away as too many.
+  /// Graph notifies attendees of a change by itself.
   Future<Map<String, Object?>> _send(
     String method,
     Uri url, {
     Map<String, Object?>? body,
   }) async {
-    final request = http.Request(method, url)
-      ..headers['authorization'] = 'Bearer ${await accessToken()}'
-      ..headers['prefer'] = 'outlook.timezone="UTC"';
-    if (body != null) {
-      request
-        ..headers['content-type'] = 'application/json'
-        ..body = jsonEncode(body);
+    var response = await _sendOnce(method, url, body);
+    if (response.statusCode == 429) {
+      final seconds = int.tryParse(response.headers['retry-after'] ?? '');
+      await _wait(Duration(seconds: seconds ?? 1));
+      response = await _sendOnce(method, url, body);
     }
-    final response = await http.Response.fromStream(await _http.send(request));
     final decoded = response.body.isEmpty
         ? const <String, Object?>{}
         : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
@@ -389,6 +396,51 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
       );
     }
     return decoded;
+  }
+
+  Future<http.Response> _sendOnce(
+    String method,
+    Uri url,
+    Map<String, Object?>? body,
+  ) => _gate.run(() async {
+    final request = http.Request(method, url)
+      ..headers['authorization'] = 'Bearer ${await accessToken()}'
+      ..headers['prefer'] = 'outlook.timezone="UTC"';
+    if (body != null) {
+      request
+        ..headers['content-type'] = 'application/json'
+        ..body = jsonEncode(body);
+    }
+    return http.Response.fromStream(await _http.send(request));
+  });
+}
+
+/// Runs at most [limit] tasks at once, the others waiting their turn in
+/// the order they came.
+class _Gate {
+  _Gate(this.limit);
+
+  final int limit;
+  var _running = 0;
+  final _waiting = Queue<Completer<void>>();
+
+  Future<T> run<T>(Future<T> Function() task) async {
+    if (_running < limit) {
+      _running++;
+    } else {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      await turn.future;
+    }
+    try {
+      return await task();
+    } finally {
+      if (_waiting.isNotEmpty) {
+        _waiting.removeFirst().complete();
+      } else {
+        _running--;
+      }
+    }
   }
 }
 
