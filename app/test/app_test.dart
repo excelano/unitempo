@@ -264,6 +264,54 @@ void main() {
     );
   });
 
+  testWidgets('the range before and after the one shown are read with it, '
+      'in every view', (tester) async {
+    final provider = _Asked();
+    await _pump(tester, store: CalendarStore([provider]));
+    (DateTime, DateTime) march(int from, int to) =>
+        (DateTime.utc(2026, 3, from), DateTime.utc(2026, 3, to));
+    expect(provider.asked, [march(8, 15), march(1, 8), march(15, 22)]);
+
+    provider.asked.clear();
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    expect(provider.asked, [
+      (DateTime.utc(2026, 3, 1), DateTime.utc(2026, 4, 12)),
+      (DateTime.utc(2026, 2, 1), DateTime.utc(2026, 3, 15)),
+      (DateTime.utc(2026, 3, 29), DateTime.utc(2026, 5, 10)),
+    ]);
+
+    provider.asked.clear();
+    await tester.tap(find.text('Day'));
+    await tester.pumpAndSettle();
+    expect(provider.asked, [march(11, 12), march(10, 11), march(12, 13)]);
+
+    provider.asked.clear();
+    await tester.tap(find.byTooltip('Next'));
+    await tester.pumpAndSettle();
+    expect(provider.asked, [
+      march(12, 13),
+      march(13, 14),
+    ], reason: 'the day shown is read again, and the day before is read');
+  });
+
+  testWidgets('a bar runs under the top bar while the range shown is read', (
+    tester,
+  ) async {
+    final provider = _Asked();
+    await _pump(tester, store: CalendarStore([provider]));
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    provider.gate = Completer<void>();
+    await tester.tap(find.byTooltip('Previous'));
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+
+    provider.gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+  });
+
   testWidgets('every view renders in German', (tester) async {
     await _pump(tester, locale: const Locale('de'));
     expect(find.text('März 2026 · KW 11'), findsOneWidget);
@@ -1477,7 +1525,27 @@ class _Silent implements CalendarProvider {
   Future<List<Calendar>> listCalendars() => Completer<List<Calendar>>().future;
 
   @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) =>
+      Completer<List<CalendarEvent>>().future;
+
+  @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+/// A provider that keeps the ranges it is asked for and answers each when
+/// [gate] opens.
+class _Asked extends _Events {
+  _Asked() : super(const []);
+
+  final asked = <(DateTime, DateTime)>[];
+  var gate = Completer<void>()..complete();
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async {
+    asked.add((from, to));
+    await gate.future;
+    return const [];
+  }
 }
 
 /// A provider that answers only with the events in the range asked for.

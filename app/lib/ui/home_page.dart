@@ -86,41 +86,59 @@ class _HomePageState extends State<HomePage> {
   /// The Monday of the ISO week the shown week mostly falls in.
   DateTime get _weekMonday => mondayOf(addDays(_weekStart, 3));
 
-  (DateTime, DateTime) get _range {
-    final anchor = _anchor!;
-    return switch (_view) {
-      CalendarView.day => (anchor, addDays(anchor, 1)),
-      CalendarView.week => (_weekStart, addDays(_weekStart, 7)),
-      CalendarView.month => (
-        MonthView.firstShown(firstOfMonth(anchor), context.firstWeekday),
-        addDays(
-          MonthView.firstShown(firstOfMonth(anchor), context.firstWeekday),
-          42,
-        ),
+  (DateTime, DateTime) get _range => _rangeAt(_anchor!);
+
+  /// The days the view shows around [anchor], as (first, day after last).
+  (DateTime, DateTime) _rangeAt(DateTime anchor) {
+    final first = switch (_view) {
+      CalendarView.day || CalendarView.agenda => anchor,
+      CalendarView.week => weekStartOf(anchor, context.firstWeekday),
+      CalendarView.month => MonthView.firstShown(
+        firstOfMonth(anchor),
+        context.firstWeekday,
       ),
-      CalendarView.agenda => (anchor, addDays(anchor, _agendaDays)),
     };
+    return (
+      first,
+      addDays(first, switch (_view) {
+        CalendarView.day => 1,
+        CalendarView.week => 7,
+        CalendarView.month => 42,
+        CalendarView.agenda => _agendaDays,
+      }),
+    );
   }
 
+  /// The anchor [direction] pages from [anchor]: back when negative.
+  DateTime _paged(DateTime anchor, int direction) => switch (_view) {
+    CalendarView.day => addDays(anchor, direction),
+    CalendarView.week => addDays(anchor, 7 * direction),
+    CalendarView.month => firstOfMonth(anchor, direction),
+    CalendarView.agenda => addDays(anchor, _agendaDays * direction),
+  };
+
+  /// Shows the range around [anchor], and has the store read the pages
+  /// before and after it.
   void _go(DateTime anchor, [CalendarView? view]) {
     setState(() {
       _anchor = anchor;
       if (view != null) _view = view;
     });
-    final (from, to) = _range;
     final frame = context.dayFrame;
-    AppScope.of(context).store.show(frame.start(from), frame.start(to));
+    (DateTime, DateTime) instants(DateTime anchor) {
+      final (from, to) = _rangeAt(anchor);
+      return (frame.start(from), frame.start(to));
+    }
+
+    final (from, to) = instants(anchor);
+    AppScope.of(context).store.show(
+      from,
+      to,
+      neighbours: [instants(_paged(anchor, -1)), instants(_paged(anchor, 1))],
+    );
   }
 
-  void _step(int direction) {
-    final anchor = _anchor!;
-    _go(switch (_view) {
-      CalendarView.day => addDays(anchor, direction),
-      CalendarView.week => addDays(anchor, 7 * direction),
-      CalendarView.month => firstOfMonth(anchor, direction),
-      CalendarView.agenda => addDays(anchor, _agendaDays * direction),
-    });
-  }
+  void _step(int direction) => _go(_paged(_anchor!, direction));
 
   String _title(BuildContext context) {
     final locale = context.timeLocale;
@@ -305,15 +323,28 @@ class _HomePageState extends State<HomePage> {
                 ),
               ),
             Expanded(
-              child: GestureDetector(
-                onHorizontalDragEnd: (details) {
-                  final velocity = details.primaryVelocity ?? 0;
-                  if (velocity.abs() > 300) _step(velocity < 0 ? 1 : -1);
-                },
-                child: _body([
-                  for (final e in scope.store.events)
-                    if (scope.settings.shows(e.accountId, e.calendarId)) e,
-                ]),
+              child: Stack(
+                children: [
+                  GestureDetector(
+                    onHorizontalDragEnd: (details) {
+                      final velocity = details.primaryVelocity ?? 0;
+                      if (velocity.abs() > 300) {
+                        _step(velocity < 0 ? 1 : -1);
+                      }
+                    },
+                    child: _body([
+                      for (final e in scope.store.events)
+                        if (scope.settings.shows(e.accountId, e.calendarId)) e,
+                    ]),
+                  ),
+                  if (scope.store.loading)
+                    const Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: LinearProgressIndicator(minHeight: 2),
+                    ),
+                ],
               ),
             ),
           ],

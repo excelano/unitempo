@@ -14,9 +14,26 @@ class GatedProvider implements CalendarProvider {
   @override
   final String accountId;
   final calls = <(DateTime, DateTime, Completer<void>)>[];
+  var calendarReads = 0;
+
+  /// Answers the read of [from, to] still waiting, failing it with [error].
+  void answer(DateTime from, DateTime to, {Object? error}) {
+    final gate = calls
+        .lastWhere((c) => c.$1 == from && c.$2 == to && !c.$3.isCompleted)
+        .$3;
+    error == null ? gate.complete() : gate.completeError(error);
+  }
+
+  /// The ranges asked for, as (first day, day after the last).
+  List<(int, int)> get asked => [for (final c in calls) (c.$1.day, c.$2.day)];
 
   @override
-  Future<List<Calendar>> listCalendars() async => [
+  Future<List<Calendar>> listCalendars() async {
+    calendarReads++;
+    return _calendars();
+  }
+
+  List<Calendar> _calendars() => [
     Calendar(
       id: accountId,
       accountId: accountId,
@@ -69,7 +86,142 @@ class LateCalendars extends GatedProvider {
   ) async => const [];
 }
 
+/// A week of November 2026 by its Sunday, as (start, end).
+(DateTime, DateTime) week(int sunday) =>
+    (DateTime.utc(2026, 11, sunday), DateTime.utc(2026, 11, sunday + 7));
+
+List<String> titles(CalendarStore store) => [
+  for (final e in store.events) e.title,
+];
+
 void main() {
+  test('paging reads only events: the calendars are read once, and again '
+      'on a reload', () async {
+    final a = GatedProvider('a');
+    final store = CalendarStore([a]);
+    for (final sunday in [1, 8, 15]) {
+      final shown = store.show(week(sunday).$1, week(sunday).$2);
+      await pumpEventQueue();
+      a.answer(week(sunday).$1, week(sunday).$2);
+      await shown;
+    }
+    expect(a.calendarReads, 1);
+    final reloaded = store.reload();
+    await pumpEventQueue();
+    a.answer(week(15).$1, week(15).$2);
+    await reloaded;
+    expect(a.calendarReads, 2);
+    expect([for (final c in store.calendars) c.id], ['a']);
+  });
+
+  test('a range read before is shown at once and read again, the store '
+      'loading until the new answer', () async {
+    final a = GatedProvider('a');
+    final store = CalendarStore([a]);
+    for (final sunday in [1, 8]) {
+      final shown = store.show(week(sunday).$1, week(sunday).$2);
+      await pumpEventQueue();
+      a.answer(week(sunday).$1, week(sunday).$2);
+      await shown;
+    }
+    expect(store.loading, isFalse);
+
+    final heard = <bool>[];
+    store.addListener(() => heard.add(store.loading));
+    final back = store.show(week(1).$1, week(1).$2);
+    expect(heard, [true], reason: 'the first repaint shows the bar');
+    expect(titles(store), ['a 1-8']);
+    expect(store.loading, isTrue);
+    await pumpEventQueue();
+    expect(a.asked, [(1, 8), (8, 15), (1, 8)]);
+    a.answer(week(1).$1, week(1).$2);
+    await back;
+    expect(store.loading, isFalse);
+  });
+
+  test('the neighbours are read after the range shown, and showing one '
+      'waits on that read instead of starting another', () async {
+    final a = GatedProvider('a');
+    final store = CalendarStore([a]);
+    final shown = store.show(
+      week(8).$1,
+      week(8).$2,
+      neighbours: [week(1), week(15)],
+    );
+    await pumpEventQueue();
+    expect(a.asked, [(8, 15)], reason: 'the range shown goes first');
+    a.answer(week(8).$1, week(8).$2);
+    await shown;
+    await pumpEventQueue();
+    expect(a.asked, [(8, 15), (1, 8), (15, 22)]);
+
+    final next = store.show(
+      week(15).$1,
+      week(15).$2,
+      neighbours: [week(8), week(22)],
+    );
+    await pumpEventQueue();
+    expect(titles(store), isEmpty);
+    expect(store.loading, isTrue);
+    expect(a.asked, [(8, 15), (1, 8), (15, 22)]);
+    a.answer(week(15).$1, week(15).$2);
+    await next;
+    expect(titles(store), ['a 15-22']);
+    await pumpEventQueue();
+    expect(a.asked, [
+      (8, 15),
+      (1, 8),
+      (15, 22),
+      (22, 29),
+    ], reason: 'the week before is read already');
+  });
+
+  test('a reload forgets every range but the one shown, which it reads '
+      'again with its neighbours', () async {
+    final a = GatedProvider('a');
+    final store = CalendarStore([a]);
+    final shown = store.show(
+      week(8).$1,
+      week(8).$2,
+      neighbours: [week(1), week(15)],
+    );
+    await pumpEventQueue();
+    a.answer(week(8).$1, week(8).$2);
+    await shown;
+    await pumpEventQueue();
+    a.answer(week(1).$1, week(1).$2);
+    a.answer(week(15).$1, week(15).$2);
+    await pumpEventQueue();
+
+    final reloaded = store.reload();
+    expect(titles(store), ['a 8-15']);
+    await pumpEventQueue();
+    a.answer(week(8).$1, week(8).$2);
+    await reloaded;
+    await pumpEventQueue();
+    expect(a.asked.skip(3), [(8, 15), (1, 8), (15, 22)]);
+
+    store.show(week(1).$1, week(1).$2);
+    expect(titles(store), isEmpty, reason: 'its reading is still under way');
+  });
+
+  test('a neighbour that cannot be read is no read error', () async {
+    final a = GatedProvider('a');
+    final store = CalendarStore([a]);
+    final shown = store.show(week(8).$1, week(8).$2, neighbours: [week(15)]);
+    await pumpEventQueue();
+    a.answer(week(8).$1, week(8).$2);
+    await shown;
+    await pumpEventQueue();
+    a.answer(
+      week(15).$1,
+      week(15).$2,
+      error: const ProviderException(503, 'busy'),
+    );
+    await pumpEventQueue();
+    expect(store.errors, isEmpty);
+  });
+
   test('calendars keep the order of the accounts', () async {
     final first = LateCalendars('first'), second = LateCalendars('second');
     final store = CalendarStore([first, second]);
@@ -128,7 +280,6 @@ void main() {
     a.calls.single.$3.complete();
     await pumpEventQueue();
     expect([for (final e in store.events) e.title], ['a 23-24']);
-    expect([for (final c in store.calendars) c.accountId], ['a']);
     b.calls.single.$3.complete();
     await shown;
     expect([for (final e in store.events) e.title], ['a 23-24', 'b 23-24']);

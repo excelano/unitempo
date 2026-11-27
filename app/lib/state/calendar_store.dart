@@ -28,20 +28,35 @@ class CalendarStore extends ChangeNotifier {
   List<Calendar> _calendars = const [];
   List<CalendarEvent> _events = const [];
   Map<String, Object> _errors = const {};
-  DateTime? _fromUtc, _toUtc;
+  _Range? _shown;
+  List<_Range> _neighbours = const [];
 
-  /// Counts reloads, so an answer overtaken by a newer reload is dropped.
-  var _generation = 0;
+  /// Each account's last answer for its calendars, by account id.
+  final _calendarsOf = <String, List<Calendar>>{};
 
-  /// The last answer from each account: its calendars and the events in
-  /// the range shown.
-  final _read = <String, (List<Calendar>, List<CalendarEvent>)>{};
+  /// The calendar reads under way, by account id.
+  final _listing = <String, Future<List<Calendar>>>{};
+
+  /// The events read for each range, by range and account id.
+  final _ranges = <_Range, Map<String, List<CalendarEvent>>>{};
+
+  /// The event reads under way, by account id and range.
+  final _reading = <(String, _Range), Future<List<CalendarEvent>>>{};
 
   List<Calendar> get calendars => _calendars;
   List<Calendar> get writableCalendars => [
     for (final c in _calendars)
       if (c.writable) c,
   ];
+
+  /// True while an account is still reading the range shown.
+  bool get loading => switch (_shown) {
+    final shown? => _providers.any(
+      (p) => _reading.containsKey((p.accountId, shown)),
+    ),
+    null => false,
+  };
+
   List<CalendarEvent> _pending = const [];
 
   Map<String, List<MailedAnswer>> _answers = const {};
@@ -50,8 +65,8 @@ class CalendarStore extends ChangeNotifier {
   /// the answers that came by mail.
   List<CalendarEvent> get events {
     final events = _answers.isEmpty ? _events : _events.map(_answered).toList();
-    return switch ((_fromUtc, _toUtc)) {
-      (final from?, final to?) when _pending.isNotEmpty => _sorted([
+    return switch (_shown) {
+      (final from, final to)? when _pending.isNotEmpty => _sorted([
         ...events,
         for (final p in _pending)
           if (p.endUtc.isAfter(from) && p.startUtc.isBefore(to)) p,
@@ -108,10 +123,18 @@ class CalendarStore extends ChangeNotifier {
     return _reload();
   }
 
-  Future<void> show(DateTime fromUtc, DateTime toUtc) async {
-    _fromUtc = fromUtc;
-    _toUtc = toUtc;
-    await _reload();
+  /// Shows the events in [fromUtc, toUtc): those read before at once,
+  /// and each account's new answer as it arrives. Once an account has
+  /// answered, the [neighbours] it has no events for are read, so paging
+  /// to one finds them there.
+  Future<void> show(
+    DateTime fromUtc,
+    DateTime toUtc, {
+    List<(DateTime, DateTime)> neighbours = const [],
+  }) {
+    _shown = (fromUtc, toUtc);
+    _neighbours = neighbours;
+    return _readShown(full: false);
   }
 
   /// Events overlapping [fromUtc, toUtc), fetched from the providers that
@@ -256,62 +279,127 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
-  /// Reads every account again. Each account's answer is shown as it
-  /// arrives; one that does not answer within the time limit, or fails,
-  /// shows nothing and is listed in [errors]. An answer to a reload a newer
-  /// one has overtaken is dropped.
-  Future<void> _reload() async {
-    final generation = ++_generation;
+  /// Reads every account's calendars and the range shown again, and
+  /// forgets the other ranges, which the reads before may have left stale.
+  Future<void> _reload() {
+    _ranges.removeWhere((range, _) => range != _shown);
+    _reading.removeWhere((key, _) => key.$2 != _shown);
+    return _readShown(full: true);
+  }
+
+  /// Reads the range shown from every account: anew when [full], with the
+  /// calendars, or else sharing a read under way. Each account's answer is
+  /// shown as it arrives; one that does not answer within the time limit,
+  /// or fails, is listed in [errors] and shows what it answered before.
+  Future<void> _readShown({required bool full}) async {
     final providers = _providers;
-    final (from, to) = (_fromUtc, _toUtc);
     final accounts = {for (final p in providers) p.accountId};
-    _read.removeWhere((account, _) => !accounts.contains(account));
+    _calendarsOf.removeWhere((account, _) => !accounts.contains(account));
     _errors = {
       for (final MapEntry(:key, :value) in _errors.entries)
         if (accounts.contains(key)) key: value,
     };
-    await Future.wait([
-      for (final p in providers)
-        () async {
-          (List<Calendar>, List<CalendarEvent>) read = (const [], const []);
-          Object? error;
-          try {
-            read = await _readAccount(
-              p,
-              from,
-              to,
-            ).timeout(readTimeout, onTimeout: () => throw const ReadTimedOut());
-          } on Object catch (e) {
-            error = e;
-          }
-          if (generation != _generation) return;
-          _read[p.accountId] = read;
-          _errors = {
-            for (final MapEntry(:key, :value) in _errors.entries)
-              if (key != p.accountId) key: value,
-            p.accountId: ?error,
-          };
-          _calendars = [for (final q in providers) ...?_read[q.accountId]?.$1];
-          _events = _sorted([
-            for (final q in providers) ...?_read[q.accountId]?.$2,
-          ]);
-          notifyListeners();
-        }(),
-    ]);
+    final reads = [for (final p in providers) _readAccount(p, full: full)];
+    _showRead();
+    await Future.wait(reads);
   }
 
-  /// [provider]'s calendars, and its events from [from] to [to] when a
-  /// range is shown.
-  Future<(List<Calendar>, List<CalendarEvent>)> _readAccount(
+  Future<void> _readAccount(
+    CalendarProvider provider, {
+    required bool full,
+  }) async {
+    final account = provider.accountId;
+    final shown = _shown;
+    Object? error;
+    try {
+      await Future.wait([
+        if (full || !_calendarsOf.containsKey(account))
+          _listCalendars(provider, fresh: full),
+        if (shown != null) _readEvents(provider, shown, fresh: full),
+      ]);
+    } on Object catch (e) {
+      error = e;
+    }
+    if (shown != _shown || !_providers.contains(provider)) return;
+    _errors = {
+      for (final MapEntry(:key, :value) in _errors.entries)
+        if (key != account) key: value,
+      account: ?error,
+    };
+    _showRead();
+    if (error != null) return;
+    for (final range in _neighbours) {
+      if (_ranges[range]?.containsKey(account) != true &&
+          !_reading.containsKey((account, range))) {
+        _readEvents(provider, range, fresh: false).ignore();
+      }
+    }
+  }
+
+  /// [provider]'s calendars, from a read under way unless [fresh]. The
+  /// newest read is kept.
+  Future<List<Calendar>> _listCalendars(
+    CalendarProvider provider, {
+    required bool fresh,
+  }) {
+    final account = provider.accountId;
+    final underWay = fresh ? null : _listing[account];
+    if (underWay != null) return underWay;
+    final listing = _timed(provider.listCalendars());
+    _listing[account] = listing;
+    return _settled(_listing, account, listing, (calendars) {
+      _calendarsOf[account] = calendars;
+    });
+  }
+
+  /// [provider]'s events in [range], from a read under way unless
+  /// [fresh]. The newest read of a range is kept for it.
+  Future<List<CalendarEvent>> _readEvents(
     CalendarProvider provider,
-    DateTime? from,
-    DateTime? to,
-  ) async => (
-    await provider.listCalendars(),
-    from != null && to != null
-        ? await provider.listEvents(from, to)
-        : const <CalendarEvent>[],
+    _Range range, {
+    required bool fresh,
+  }) {
+    final key = (provider.accountId, range);
+    final underWay = fresh ? null : _reading[key];
+    if (underWay != null) return underWay;
+    final reading = _timed(provider.listEvents(range.$1, range.$2));
+    _reading[key] = reading;
+    return _settled(_reading, key, reading, (events) {
+      (_ranges[range] ??= {})[provider.accountId] = events;
+    });
+  }
+
+  /// [read], once it settles no longer under way in [underWay] at [key],
+  /// and [keep]ing its answer while it is still the newest there.
+  Future<T> _settled<K, T>(
+    Map<K, Future<T>> underWay,
+    K key,
+    Future<T> read,
+    void Function(T answer) keep,
+  ) => read.then(
+    (answer) {
+      if (identical(underWay[key], read)) {
+        underWay.remove(key);
+        keep(answer);
+      }
+      return answer;
+    },
+    onError: (Object error, StackTrace stack) {
+      if (identical(underWay[key], read)) underWay.remove(key);
+      Error.throwWithStackTrace(error, stack);
+    },
   );
+
+  Future<T> _timed<T>(Future<T> read) =>
+      read.timeout(readTimeout, onTimeout: () => throw const ReadTimedOut());
+
+  /// Shows the calendars and the events of the range shown as read so far.
+  void _showRead() {
+    final events = _ranges[_shown] ?? const {};
+    _calendars = [for (final p in _providers) ...?_calendarsOf[p.accountId]];
+    _events = _sorted([for (final p in _providers) ...?events[p.accountId]]);
+    notifyListeners();
+  }
 
   CalendarProvider _provider(CalendarEvent event) =>
       _providers.firstWhere((p) => p.accountId == event.accountId);
@@ -324,6 +412,9 @@ class CalendarStore extends ChangeNotifier {
 class ReadTimedOut implements Exception {
   const ReadTimedOut();
 }
+
+/// A span of time as (start, end), its end not part of it.
+typedef _Range = (DateTime, DateTime);
 
 List<CalendarEvent> _sorted(List<CalendarEvent> events) =>
     events..sort((a, b) => a.startUtc.compareTo(b.startUtc));
