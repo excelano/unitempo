@@ -159,6 +159,27 @@ void main() {
     expect(server.requests.first.url.path, '/.well-known/caldav');
   });
 
+  test('events reuse the calendar list until the calendars are listed '
+      'again', () async {
+    final server = FakeServer();
+    final dav = server.provider();
+    final (from, to) = (DateTime.utc(2026, 10, 1), DateTime.utc(2026, 11, 1));
+    int listReads() => server.requests
+        .where(
+          (r) =>
+              r.method == 'PROPFIND' &&
+              r.url.path == '/dav/me/' &&
+              r.headers['depth'] == '1',
+        )
+        .length;
+    await dav.listEvents(from, to);
+    await dav.listEvents(from, to);
+    expect(listReads(), 1);
+    await dav.listCalendars();
+    await dav.listEvents(from, to);
+    expect(listReads(), 2);
+  });
+
   test('series are expanded on the device, in their zone', () async {
     final server = FakeServer();
     final events = await server.provider().listEvents(

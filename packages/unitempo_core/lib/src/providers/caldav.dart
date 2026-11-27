@@ -17,6 +17,7 @@ import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import '../time/recurrence.dart';
 import '../time/zone.dart';
+import 'remembered.dart';
 
 const _davNs = 'DAV:';
 const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
@@ -93,6 +94,9 @@ class CalDavCalendarProvider
 
   Future<_Account>? _account;
 
+  /// The calendars [listCalendars] read last, which [listEvents] reuses.
+  late final _calendarList = Remembered(_calendars);
+
   /// The attendees mailed the cancellation of a meeting, by its UID and
   /// SEQUENCE, so a retry after a failure mails only the others.
   final _cancellationsMailed = <String, Set<String>>{};
@@ -111,7 +115,7 @@ class CalDavCalendarProvider
 
   @override
   Future<List<Calendar>> listCalendars() async => [
-    for (final c in await _calendars())
+    for (final c in await _calendarList(fresh: true))
       Calendar(
         id: c.path,
         accountId: accountId,
@@ -130,7 +134,7 @@ class CalDavCalendarProvider
     final account = await _discover();
     final range = 'start="${icalUtc(fromUtc)}" end="${icalUtc(toUtc)}"';
     final perCalendar = await Future.wait([
-      for (final calendar in await _calendars())
+      for (final calendar in await _calendarList())
         _send(
           'REPORT',
           account.home.resolve(calendar.path),

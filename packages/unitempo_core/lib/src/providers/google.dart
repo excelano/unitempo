@@ -9,6 +9,7 @@ import '../auth/oauth.dart';
 import '../model/calendar.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
+import 'remembered.dart';
 
 const _api = 'https://www.googleapis.com/calendar/v3';
 
@@ -52,6 +53,9 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
   final Future<String> Function() accessToken;
   final http.Client _http;
 
+  /// The calendar list [listCalendars] read last, which [listEvents] reuses.
+  late final _calendarList = Remembered(_calendarEntries);
+
   /// The id of the primary calendar, which is the account's email address.
   Future<String> primaryCalendarId() async {
     final entries = await _calendarEntries();
@@ -60,7 +64,7 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
 
   @override
   Future<List<Calendar>> listCalendars() async => [
-    for (final c in await _calendarEntries())
+    for (final c in await _calendarList(fresh: true))
       Calendar(
         id: c['id']! as String,
         accountId: accountId,
@@ -75,7 +79,7 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
     DateTime toUtc,
   ) async {
     final selected = [
-      for (final c in await _calendarEntries())
+      for (final c in await _calendarList())
         if (c['selected'] == true) (c['id']! as String, _writable(c)),
     ];
     final perCalendar = await Future.wait([

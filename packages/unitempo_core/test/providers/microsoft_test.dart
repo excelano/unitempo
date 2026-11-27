@@ -126,6 +126,24 @@ void main() {
       expect(graph.requests.first.headers['authorization'], 'Bearer token-1');
     });
 
+    test('events reuse the calendar list until the calendars are listed '
+        'again', () async {
+      final graph = FakeGraph({
+        ...calendars,
+        'GET $_v/calendars/$_mainId/calendarView': (_) => {'value': []},
+        'GET $_v/calendars/$_sharedId/calendarView': (_) => {'value': []},
+      });
+      final outlook = graph.provider();
+      int listReads() =>
+          graph.requests.where((r) => r.url.path == '$_v/calendars').length;
+      await outlook.listEvents(start, end);
+      await outlook.listEvents(start, end);
+      expect(listReads(), 2, reason: 'two pages, read once');
+      await outlook.listCalendars();
+      await outlook.listEvents(start, end);
+      expect(listReads(), 4);
+    });
+
     test('the account address is the default calendar\'s owner', () async {
       final graph = FakeGraph({
         'GET $_v/calendar': (_) => {

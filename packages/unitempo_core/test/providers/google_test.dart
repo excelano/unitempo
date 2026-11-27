@@ -190,6 +190,20 @@ void main() {
     );
   });
 
+  test('events reuse the calendar list until the calendars are listed '
+      'again', () async {
+    final google = provider();
+    final (from, to) = (DateTime.utc(2026, 3, 1), DateTime.utc(2026, 4, 1));
+    int listReads() =>
+        requests.where((r) => r.url.path.endsWith('/calendarList')).length;
+    await google.listEvents(from, to);
+    await google.listEvents(from, to);
+    expect(listReads(), 2, reason: 'two pages, read once');
+    await google.listCalendars();
+    await google.listEvents(from, to);
+    expect(listReads(), 4);
+  });
+
   test('primary calendar id names the account', () async {
     expect(await provider().primaryCalendarId(), _me);
   });

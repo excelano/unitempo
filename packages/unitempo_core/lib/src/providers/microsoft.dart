@@ -10,6 +10,7 @@ import '../model/calendar.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import '../time/recurrence.dart';
+import 'remembered.dart';
 
 const _api = 'https://graph.microsoft.com/v1.0/me';
 
@@ -52,6 +53,11 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
   final Future<String> Function() accessToken;
   final http.Client _http;
 
+  /// The calendar list [listCalendars] read last, which [listEvents] reuses.
+  late final _calendarList = Remembered(
+    () => _pages(Uri.parse('$_api/calendars')),
+  );
+
   /// The address of the account, as the owner of its default calendar.
   Future<String> accountAddress() async {
     final calendar = await _send('GET', Uri.parse('$_api/calendar'));
@@ -60,7 +66,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
 
   @override
   Future<List<Calendar>> listCalendars() async => [
-    for (final c in await _pages(Uri.parse('$_api/calendars')))
+    for (final c in await _calendarList(fresh: true))
       Calendar(
         id: c['id']! as String,
         accountId: accountId,
@@ -74,7 +80,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     DateTime fromUtc,
     DateTime toUtc,
   ) async {
-    final calendars = await _pages(Uri.parse('$_api/calendars'));
+    final calendars = await _calendarList();
     final perCalendar = await Future.wait([
       for (final c in calendars)
         _pages(
