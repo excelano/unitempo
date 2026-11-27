@@ -1,3 +1,10 @@
+unitempo (0.1.4) unstable; urgency=medium
+
+  * Paging to the next or previous day, week or month shows its events at once
+  * Reading events reuses the calendar list instead of fetching it again
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 27 Nov 2026 11:47:09 -0600
+
 unitempo (0.1.3) unstable; urgency=medium
 
   * The top bar keeps one shade while the calendar scrolls
