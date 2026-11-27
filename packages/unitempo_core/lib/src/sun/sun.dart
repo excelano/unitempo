@@ -31,7 +31,9 @@ final class SunDay {
 SunDay sunDay(DateTime date, double latitude, double longitude) {
   final midnight = DateTime.utc(date.year, date.month, date.day);
   final noon = _noon(midnight, longitude);
-  final (_, declination) = _terms(midnight, noon.hour + noon.minute / 60);
+  final hoursSinceMidnight =
+      noon.difference(midnight).inMicroseconds / Duration.microsecondsPerHour;
+  final (_, declination) = _terms(midnight, hoursSinceMidnight);
   final phi = latitude * pi / 180;
   final x =
       (sin(_horizon * pi / 180) - sin(phi) * sin(declination)) /
@@ -119,7 +121,8 @@ DateTime _noon(DateTime midnight, double longitude) {
 }
 
 /// The equation of time in minutes and the declination in radians, at
-/// [hour] UTC on [midnight]'s date.
+/// [hour] hours from [midnight], which falls below 0 or above 24 when the
+/// instant is on another UTC date.
 (double, double) _terms(DateTime midnight, double hour) {
   final year = midnight.year;
   final leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
