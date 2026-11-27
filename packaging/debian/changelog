@@ -1,3 +1,11 @@
+unitempo (0.1.5) unstable; urgency=medium
+
+  * Paging quickly through several days, weeks or months finds them already read
+  * The calendar is read once when the app starts, not twice
+  * A Microsoft account no longer fails with 'over its MailboxConcurrency limit' when several ranges are read at once
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 27 Nov 2026 12:50:03 -0600
+
 unitempo (0.1.4) unstable; urgency=medium
 
   * Paging to the next or previous day, week or month shows its events at once
