@@ -178,6 +178,7 @@ class _HomePageState extends State<HomePage> {
 
     return Scaffold(
       appBar: AppBar(
+        notificationPredicate: (_) => false,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

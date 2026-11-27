@@ -124,6 +124,20 @@ void main() {
     expect(find.text('CDT'), findsOneWidget);
   });
 
+  testWidgets('the top bar keeps the surface shade while the week scrolls', (
+    tester,
+  ) async {
+    await _pump(tester);
+    final bar = find.byType(AppBar);
+    final surface = Theme.of(tester.element(bar)).colorScheme.surface;
+    await tester.drag(find.text('Lunch with Lena'), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    final material = tester.widget<Material>(
+      find.descendant(of: bar, matching: find.byType(Material)).first,
+    );
+    expect((material.color, material.elevation), (surface, 0.0));
+  });
+
   testWidgets('with local days the week follows Chicago\'s dates and the UTC '
       'scale starts at local midnight', (tester) async {
     await _pump(tester, localDays: true);
