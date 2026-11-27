@@ -19,6 +19,8 @@ void main() {
       ..firstDayOfWeek = DateTime.sunday
       ..showLocalTime = false
       ..localDays = false
+      ..daylight = true
+      ..place = const Place(29.7604, -95.3698, pinned: true)
       ..showCalendar('me@example.com', 'family', false);
     await settings.saved;
     final again = Settings(kept: kept);
@@ -29,6 +31,8 @@ void main() {
     expect(again.firstDayOfWeek, DateTime.sunday);
     expect(again.showLocalTime, isFalse);
     expect(again.localDays, isFalse);
+    expect(again.daylight, isTrue);
+    expect(again.place, const Place(29.76, -95.37, pinned: true));
     expect(again.shows('me@example.com', 'family'), isFalse);
     expect(again.shows('me@example.com', 'work'), isTrue);
     expect(again.shows('other@example.com', 'family'), isTrue);
@@ -41,6 +45,8 @@ void main() {
     expect(settings.courtesyLine, isTrue);
     expect(settings.showLocalTime, isTrue);
     expect(settings.localDays, isTrue);
+    expect(settings.daylight, isFalse);
+    expect(settings.place, isNull);
     expect(settings.shows('me@example.com', 'family'), isTrue);
   });
 
@@ -55,4 +61,15 @@ void main() {
       expect(kept.values['hiddenCalendars'], isEmpty);
     },
   );
+
+  test('turning daylight off forgets the place', () async {
+    final kept = MemorySettingsStore();
+    final settings = Settings(kept: kept)
+      ..daylight = true
+      ..place = const Place(29.76, -95.37)
+      ..daylight = false;
+    await settings.saved;
+    expect(settings.place, isNull);
+    expect(kept.values.containsKey('place'), isFalse);
+  });
 }

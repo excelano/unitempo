@@ -13,6 +13,7 @@ import 'l10n/app_localizations.dart';
 import 'language.dart';
 import 'state/calendar_store.dart';
 import 'state/invitations.dart';
+import 'state/locator.dart';
 import 'state/settings.dart';
 import 'ui/days.dart';
 import 'ui/home_page.dart';
@@ -26,12 +27,13 @@ typedef Clock = DateTime Function();
 final navigatorKey = GlobalKey<NavigatorState>();
 final messengerKey = GlobalKey<ScaffoldMessengerState>();
 
-/// What every screen reads: preferences, events, the device's zone and the
-/// clock.
+/// What every screen reads: preferences, the daylight guide's locator,
+/// events, the device's zone and the clock.
 class AppScope extends InheritedWidget {
   const AppScope({
     super.key,
     required this.settings,
+    required this.locator,
     required this.accounts,
     required this.store,
     required this.invitations,
@@ -41,6 +43,7 @@ class AppScope extends InheritedWidget {
   });
 
   final Settings settings;
+  final Locator locator;
   final Accounts accounts;
   final CalendarStore store;
   final Invitations invitations;
@@ -55,6 +58,7 @@ class AppScope extends InheritedWidget {
   @override
   bool updateShouldNotify(AppScope oldWidget) =>
       settings != oldWidget.settings ||
+      locator != oldWidget.locator ||
       accounts != oldWidget.accounts ||
       store != oldWidget.store ||
       invitations != oldWidget.invitations ||

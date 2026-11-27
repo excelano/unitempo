@@ -19,6 +19,7 @@ import 'state/inbox_watcher.dart';
 import 'state/invitations.dart';
 import 'state/replies.dart';
 import 'ui/open_invitation.dart';
+import 'state/locator.dart';
 import 'state/settings.dart';
 
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
@@ -32,6 +33,8 @@ Future<void> main() async {
   final zone = await _deviceZone();
   final settings = Settings(kept: FileSettingsStore());
   await settings.load();
+  final locator = Locator(settings);
+  unawaited(locator.refresh());
   Locale appLanguage() =>
       settings.appLocale ??
       environmentLanguage ??
@@ -73,6 +76,7 @@ Future<void> main() async {
   runApp(
     AppScope(
       settings: settings,
+      locator: locator,
       accounts: accounts,
       store: store,
       invitations: invitations,
@@ -93,6 +97,7 @@ Future<void> main() async {
 
   accounts.addListener(watchAgain);
   onComeBack(() {
+    unawaited(locator.refresh());
     unawaited(inboxes.refresh());
     unawaited(store.reload());
   });

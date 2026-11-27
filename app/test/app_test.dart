@@ -15,6 +15,7 @@ import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/state/locator.dart';
 import 'package:unitempo/ui/open_invitation.dart';
 import 'package:unitempo/state/settings.dart';
 import 'package:unitempo/ui/editor/event_editor_page.dart';
@@ -33,6 +34,8 @@ Future<AppScope> _pump(
   PendingStore? pending,
   bool localDays = false,
   DateTime? now,
+  Settings? settings,
+  ReadLocation? read,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -43,10 +46,12 @@ Future<AppScope> _pump(
     kept: pending ?? MemoryPendingStore(),
   );
   await invitations.load();
+  final kept = (settings ?? Settings())
+    ..appLocale = locale
+    ..localDays = localDays;
   final scope = AppScope(
-    settings: Settings()
-      ..appLocale = locale
-      ..localDays = localDays,
+    settings: kept,
+    locator: Locator(kept, read: read ?? () async => null),
     accounts:
         accounts ??
         Accounts(

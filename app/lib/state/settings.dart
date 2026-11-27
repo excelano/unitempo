@@ -46,6 +46,25 @@ class MemorySettingsStore implements SettingsStore {
       this.values = Map.of(values);
 }
 
+/// Where the user is, in degrees north and east, for the daylight guide.
+/// A pinned place was entered by hand and is not replaced by the device's.
+final class Place {
+  const Place(this.latitude, this.longitude, {this.pinned = false});
+
+  final double latitude, longitude;
+  final bool pinned;
+
+  @override
+  bool operator ==(Object other) =>
+      other is Place &&
+      other.latitude == latitude &&
+      other.longitude == longitude &&
+      other.pinned == pinned;
+
+  @override
+  int get hashCode => Object.hash(latitude, longitude, pinned);
+}
+
 /// User preferences, kept on the device.
 class Settings extends ChangeNotifier {
   Settings({SettingsStore? kept}) : _kept = kept ?? MemorySettingsStore();
@@ -57,6 +76,8 @@ class Settings extends ChangeNotifier {
   int? _firstDayOfWeek;
   bool _showLocalTime = true;
   bool _localDays = true;
+  bool _daylight = false;
+  Place? _place;
   Set<String> _hiddenCalendars = {};
 
   /// Completes when the latest change is written.
@@ -75,6 +96,16 @@ class Settings extends ChangeNotifier {
     _firstDayOfWeek = values['firstDayOfWeek'] as int?;
     _showLocalTime = values['showLocalTime'] != false;
     _localDays = values['localDays'] != false;
+    _daylight = values['daylight'] == true;
+    _place = switch (values['place']) {
+      {
+        'latitude': final num latitude,
+        'longitude': final num longitude,
+        'pinned': final bool pinned,
+      } =>
+        Place(latitude.toDouble(), longitude.toDouble(), pinned: pinned),
+      _ => null,
+    };
     _hiddenCalendars = {
       ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
     };
@@ -105,6 +136,28 @@ class Settings extends ChangeNotifier {
   bool get localDays => _localDays;
   set localDays(bool value) => _set(() => _localDays = value);
 
+  /// Whether the day and week views shade daylight at [place]. Turning it
+  /// off forgets the place.
+  bool get daylight => _daylight;
+  set daylight(bool value) => _set(() {
+    _daylight = value;
+    if (!value) _place = null;
+  });
+
+  /// Kept to two decimals, about a kilometre.
+  Place? get place => _place;
+  set place(Place? value) => _set(
+    () => _place = value == null
+        ? null
+        : Place(
+            _rounded(value.latitude),
+            _rounded(value.longitude),
+            pinned: value.pinned,
+          ),
+  );
+
+  static double _rounded(double degrees) => (degrees * 100).round() / 100;
+
   /// Whether the views and the conflict check include a calendar.
   bool shows(String accountId, String calendarId) =>
       !_hiddenCalendars.contains(_calendarKey(accountId, calendarId));
@@ -128,6 +181,13 @@ class Settings extends ChangeNotifier {
       'firstDayOfWeek': ?_firstDayOfWeek,
       'showLocalTime': _showLocalTime,
       'localDays': _localDays,
+      'daylight': _daylight,
+      if (_place case final place?)
+        'place': {
+          'latitude': place.latitude,
+          'longitude': place.longitude,
+          'pinned': place.pinned,
+        },
       'hiddenCalendars': [..._hiddenCalendars]..sort(),
     });
   }
