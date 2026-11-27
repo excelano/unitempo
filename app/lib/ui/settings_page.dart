@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
+import '../state/settings.dart';
 import 'editor/event_editor_page.dart';
 
 class SettingsPage extends StatelessWidget {
@@ -20,7 +21,7 @@ class SettingsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: Text(l.settings)),
       body: ListenableBuilder(
-        listenable: settings,
+        listenable: Listenable.merge([settings, scope.locator]),
         builder: (context, _) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
@@ -95,6 +96,21 @@ class SettingsPage extends StatelessWidget {
             ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: Text(l.daylight),
+              subtitle: Text(l.daylightHelp),
+              value: settings.daylight,
+              onChanged: (on) {
+                settings.daylight = on;
+                scope.locator.refresh();
+              },
+            ),
+            if (settings.daylight)
+              _PlaceSection(
+                place: settings.place,
+                unavailable: scope.locator.unavailable,
+              ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l.courtesyLineSetting),
               subtitle: Text(
                 courtesyLine(scope.nowUtc(), locale: context.invitationLocale),
@@ -116,6 +132,121 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Where the daylight guide shades the day: the place in use and where it
+/// came from, and coordinates to enter by hand.
+class _PlaceSection extends StatefulWidget {
+  const _PlaceSection({required this.place, required this.unavailable});
+
+  final Place? place;
+  final bool unavailable;
+
+  @override
+  State<_PlaceSection> createState() => _PlaceSectionState();
+}
+
+class _PlaceSectionState extends State<_PlaceSection> {
+  final _latitude = TextEditingController();
+  final _longitude = TextEditingController();
+
+  @override
+  void dispose() {
+    _latitude.dispose();
+    _longitude.dispose();
+    super.dispose();
+  }
+
+  /// Degrees within [limit], with a point or a comma before the decimals.
+  static double? _degrees(String text, double limit) {
+    final value = double.tryParse(text.trim().replaceAll(',', '.'));
+    return value != null && value.abs() <= limit ? value : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final scope = AppScope.of(context);
+    final settings = scope.settings;
+    final theme = Theme.of(context);
+    final place = widget.place;
+    final latitude = _degrees(_latitude.text, 90);
+    final longitude = _degrees(_longitude.text, 180);
+
+    Widget field(TextEditingController controller, String label) => Expanded(
+      child: TextField(
+        controller: controller,
+        keyboardType: const TextInputType.numberWithOptions(
+          signed: true,
+          decimal: true,
+        ),
+        decoration: InputDecoration(
+          labelText: label,
+          border: const OutlineInputBorder(),
+        ),
+        onChanged: (_) => setState(() {}),
+      ),
+    );
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (place != null)
+            Text(switch ('${place.latitude.toStringAsFixed(2)}, '
+                '${place.longitude.toStringAsFixed(2)}') {
+              final coordinates when place.pinned => l.placeEntered(
+                coordinates,
+              ),
+              final coordinates => l.placeFromDevice(coordinates),
+            }, style: theme.textTheme.bodyMedium)
+          else if (widget.unavailable)
+            Text(l.placeUnavailable, style: theme.textTheme.bodyMedium),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              field(_latitude, l.latitude),
+              const SizedBox(width: 12),
+              field(_longitude, l.longitude),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            l.coordinatesHelp,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              FilledButton(
+                onPressed: latitude == null || longitude == null
+                    ? null
+                    : () => settings.place = Place(
+                        latitude,
+                        longitude,
+                        pinned: true,
+                      ),
+                child: Text(l.useCoordinates),
+              ),
+              if (place?.pinned ?? false)
+                OutlinedButton(
+                  onPressed: () {
+                    settings.place = Place(place!.latitude, place.longitude);
+                    scope.locator.refresh();
+                  },
+                  child: Text(l.useDeviceLocation),
+                ),
+            ],
+          ),
+        ],
       ),
     );
   }

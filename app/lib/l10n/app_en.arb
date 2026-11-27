@@ -70,7 +70,9 @@
   "revokeFailed": "Google could not be reached, so Unitempo's access to {email} still stands. You can remove it at myaccount.google.com/permissions.",
   "@revokeFailed": {
     "placeholders": {
-      "email": {"type": "String"}
+      "email": {
+        "type": "String"
+      }
     }
   },
   "disconnectTitle": "Disconnect {email}?",
@@ -441,6 +443,30 @@
   "localDaysHelp": "Off, days run from 00:00 to 24:00 UTC",
   "showLocalTime": "Show local times",
   "showLocalTimeHelp": "Beside UTC, in this device's time zone",
+  "daylight": "Daylight",
+  "daylightHelp": "Shade sunrise to sunset and mark solar noon in the day and week views",
+  "placeFromDevice": "{coordinates}, from this device",
+  "@placeFromDevice": {
+    "placeholders": {
+      "coordinates": {
+        "type": "String"
+      }
+    }
+  },
+  "placeEntered": "{coordinates}, entered",
+  "@placeEntered": {
+    "placeholders": {
+      "coordinates": {
+        "type": "String"
+      }
+    }
+  },
+  "placeUnavailable": "This device gave no location. Enter coordinates to show daylight.",
+  "latitude": "Latitude",
+  "longitude": "Longitude",
+  "coordinatesHelp": "Degrees, north and east positive. Kept on this device, deleted when daylight is off.",
+  "useCoordinates": "Use These",
+  "useDeviceLocation": "Use This Device's Location",
   "nowUtc": "Now {utc} UTC",
   "@nowUtc": {
     "placeholders": {

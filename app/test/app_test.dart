@@ -20,6 +20,7 @@ import 'package:unitempo/ui/open_invitation.dart';
 import 'package:unitempo/state/settings.dart';
 import 'package:unitempo/ui/editor/event_editor_page.dart';
 import 'package:unitempo/ui/home_page.dart';
+import 'package:unitempo/ui/views/daylight.dart';
 import 'package:unitempo/ui/views/event_block.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
@@ -102,6 +103,24 @@ void main() {
     await tester.pumpAndSettle();
     await _pump(tester, size: const Size(800, 900));
     expect(top(switcher), greaterThan(top(title) + 20));
+  });
+
+  testWidgets('the grid draws daylight only with the setting on', (
+    tester,
+  ) async {
+    final daylight = find.byWidgetPredicate(
+      (w) => w is CustomPaint && w.painter is DaylightPainter,
+    );
+    await _pump(tester);
+    expect(daylight, findsNothing);
+
+    await _pump(
+      tester,
+      settings: Settings()
+        ..daylight = true
+        ..place = const Place(29.76, -95.37),
+    );
+    expect(daylight, findsNWidgets(7));
   });
 
   testWidgets('local times can be switched off', (tester) async {
@@ -1014,6 +1033,85 @@ void main() {
     await tester.tap(find.text('Delta'));
     await tester.pumpAndSettle();
     expect(find.widgetWithText(AppBar, 'Delta'), findsOneWidget);
+  });
+
+  group('the daylight setting', () {
+    const houston = (latitude: 29.7604, longitude: -95.3698);
+
+    Future<Settings> openSettings(
+      WidgetTester tester, {
+      Settings? settings,
+      ReadLocation? read,
+    }) async {
+      final scope = await _pump(tester, settings: settings, read: read);
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      return scope.settings;
+    }
+
+    Future<void> tapVisible(WidgetTester tester, Finder finder) async {
+      await tester.ensureVisible(finder);
+      await tester.pumpAndSettle();
+      await tester.tap(finder);
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is off, and turning it on reads the device', (tester) async {
+      final settings = await openSettings(tester, read: () async => houston);
+      final daylight = find.widgetWithText(SwitchListTile, 'Daylight');
+      expect(tester.widget<SwitchListTile>(daylight).value, isFalse);
+      await tapVisible(tester, daylight);
+      expect(settings.place, const Place(29.76, -95.37));
+      expect(find.text('29.76, -95.37, from this device'), findsOneWidget);
+    });
+
+    testWidgets('typed coordinates pin the place until the device is chosen '
+        'again', (tester) async {
+      final settings = await openSettings(
+        tester,
+        settings: Settings()..daylight = true,
+        read: () async => houston,
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Latitude'),
+        '52.52',
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Longitude'),
+        '13.40',
+      );
+      await tapVisible(tester, find.text('Use These'));
+      expect(settings.place, const Place(52.52, 13.4, pinned: true));
+      expect(find.text('52.52, 13.40, entered'), findsOneWidget);
+
+      await tapVisible(tester, find.text("Use This Device's Location"));
+      expect(settings.place, const Place(29.76, -95.37));
+    });
+
+    testWidgets('a latitude past 90 cannot be used', (tester) async {
+      await openSettings(tester, settings: Settings()..daylight = true);
+      await tester.enterText(find.widgetWithText(TextField, 'Latitude'), '91');
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Longitude'),
+        '13.40',
+      );
+      await tester.pump();
+      final use = find.widgetWithText(FilledButton, 'Use These');
+      expect(tester.widget<FilledButton>(use).onPressed, isNull);
+    });
+
+    testWidgets('a device with no location says so', (tester) async {
+      final scope = await _pump(tester, settings: Settings()..daylight = true);
+      await scope.locator.refresh();
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'This device gave no location. Enter coordinates to show daylight.',
+        ),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('settings name the device\'s zone by abbreviation and offset', (

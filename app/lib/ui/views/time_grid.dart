@@ -7,7 +7,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../../app.dart';
+import '../../state/settings.dart';
 import '../days.dart';
+import 'daylight.dart';
 import 'event_block.dart';
 
 const _hourHeight = 60.0;
@@ -58,6 +60,7 @@ class _TimeGridState extends State<TimeGrid> {
     final locale = context.timeLocale;
     final middle = widget.days[widget.days.length ~/ 2];
     final hours = (widget.days.map(frame.minutes).reduce(max) / 60).ceil();
+    final daylight = scope.settings.daylight ? scope.settings.place : null;
 
     return Column(
       children: [
@@ -143,6 +146,7 @@ class _TimeGridState extends State<TimeGrid> {
                   for (final day in widget.days)
                     Expanded(
                       child: _DayColumn(
+                        place: daylight,
                         start: frame.start(day),
                         end: frame.end(day),
                         hours: hours,
@@ -229,6 +233,7 @@ class _Scale extends StatelessWidget {
 
 class _DayColumn extends StatelessWidget {
   const _DayColumn({
+    required this.place,
     required this.start,
     required this.end,
     required this.hours,
@@ -237,6 +242,9 @@ class _DayColumn extends StatelessWidget {
     required this.onSlot,
     required this.onEvent,
   });
+
+  /// Where the daylight guide shades the day, or null without it.
+  final Place? place;
 
   /// The instants the day begins and ends.
   final DateTime start, end;
@@ -273,7 +281,14 @@ class _DayColumn extends StatelessWidget {
                   }
                 },
                 child: CustomPaint(
-                  painter: _HourLines(
+                  painter: switch (place) {
+                    final place? => DaylightPainter(
+                      marks: daylightMarks(place, start, end, _hourHeight),
+                      brightness: theme.brightness,
+                    ),
+                    null => null,
+                  },
+                  foregroundPainter: _HourLines(
                     line: theme.dividerColor,
                     halfLine: theme.dividerColor.withValues(alpha: 0.35),
                     hours: hours,
