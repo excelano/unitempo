@@ -124,9 +124,9 @@ class CalendarStore extends ChangeNotifier {
   }
 
   /// Shows the events in [fromUtc, toUtc): those read before at once,
-  /// and each account's new answer as it arrives. Once an account has
-  /// answered, the [neighbours] it has no events for are read, so paging
-  /// to one finds them there.
+  /// and each account's new answer as it arrives. The [neighbours] an
+  /// account has no events for are read alongside, so paging to one finds
+  /// them there.
   Future<void> show(
     DateTime fromUtc,
     DateTime toUtc, {
@@ -310,13 +310,20 @@ class CalendarStore extends ChangeNotifier {
   }) async {
     final account = provider.accountId;
     final shown = _shown;
+    final read = Future.wait([
+      if (full || !_calendarsOf.containsKey(account))
+        _listCalendars(provider, fresh: full),
+      if (shown != null) _readEvents(provider, shown, fresh: full),
+    ]);
+    for (final range in _neighbours) {
+      if (_ranges[range]?.containsKey(account) != true &&
+          !_reading.containsKey((account, range))) {
+        _readEvents(provider, range, fresh: false).ignore();
+      }
+    }
     Object? error;
     try {
-      await Future.wait([
-        if (full || !_calendarsOf.containsKey(account))
-          _listCalendars(provider, fresh: full),
-        if (shown != null) _readEvents(provider, shown, fresh: full),
-      ]);
+      await read;
     } on Object catch (e) {
       error = e;
     }
@@ -327,13 +334,6 @@ class CalendarStore extends ChangeNotifier {
       account: ?error,
     };
     _showRead();
-    if (error != null) return;
-    for (final range in _neighbours) {
-      if (_ranges[range]?.containsKey(account) != true &&
-          !_reading.containsKey((account, range))) {
-        _readEvents(provider, range, fresh: false).ignore();
-      }
-    }
   }
 
   /// [provider]'s calendars, from a read under way unless [fresh]. The

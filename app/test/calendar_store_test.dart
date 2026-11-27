@@ -139,19 +139,11 @@ void main() {
     expect(store.loading, isFalse);
   });
 
-  test('the neighbours are read after the range shown, and showing one '
+  test('the neighbours are read with the range shown, and showing one '
       'waits on that read instead of starting another', () async {
     final a = GatedProvider('a');
     final store = CalendarStore([a]);
-    final shown = store.show(
-      week(8).$1,
-      week(8).$2,
-      neighbours: [week(1), week(15)],
-    );
-    await pumpEventQueue();
-    expect(a.asked, [(8, 15)], reason: 'the range shown goes first');
-    a.answer(week(8).$1, week(8).$2);
-    await shown;
+    store.show(week(8).$1, week(8).$2, neighbours: [week(1), week(15)]);
     await pumpEventQueue();
     expect(a.asked, [(8, 15), (1, 8), (15, 22)]);
 
@@ -163,17 +155,15 @@ void main() {
     await pumpEventQueue();
     expect(titles(store), isEmpty);
     expect(store.loading, isTrue);
-    expect(a.asked, [(8, 15), (1, 8), (15, 22)]);
-    a.answer(week(15).$1, week(15).$2);
-    await next;
-    expect(titles(store), ['a 15-22']);
-    await pumpEventQueue();
     expect(a.asked, [
       (8, 15),
       (1, 8),
       (15, 22),
       (22, 29),
-    ], reason: 'the week before is read already');
+    ], reason: 'the week before is under way already');
+    a.answer(week(15).$1, week(15).$2);
+    await next;
+    expect(titles(store), ['a 15-22']);
   });
 
   test('a reload forgets every range but the one shown, which it reads '
