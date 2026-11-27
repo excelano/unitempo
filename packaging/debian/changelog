@@ -1,3 +1,10 @@
+unitempo (0.1.3) unstable; urgency=medium
+
+  * The top bar keeps one shade while the calendar scrolls
+  * The disconnect dialog says when it also withdraws Unitempo's access at Google
+
+ -- David M. Anderson <david.anderson@excelano.com>  Thu, 26 Nov 2026 21:27:08 -0600
+
 unitempo (0.1.2) unstable; urgency=medium
 
   * Disconnecting a Google account revokes its grant at Google, and says so when Google cannot be reached
