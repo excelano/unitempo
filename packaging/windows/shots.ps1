@@ -63,6 +63,7 @@ $ASIDE = "$DATA.aside"
 $MONTH = '719,57'                                          # the Month segment of the view switcher
 $AGENDA = '793,57'                                         # the Agenda segment
 $NEW_EVENT = if ($Lang -eq 'de') { '1270,723' } else { '1280,723' }   # the New event button, bottom right
+$FIRST_IN_AGENDA = '300,160'                               # the agenda's first meeting, whichever it is
 
 # --- the shots --------------------------------------------------------------
 
@@ -76,7 +77,10 @@ function Get-Shots {
 
     Shot '03-month' @("click $MONTH")
 
-    Shot '04-agenda' @("click $AGENDA")
+    # One meeting opened from the agenda, which starts today: an invitation
+    # to answer, or a meeting of the user's with its attendees' answers,
+    # depending on the day the set is taken.
+    Shot '04-a-meeting' @("click $AGENDA", "click $FIRST_IN_AGENDA")
 }
 
 if (Test-Path $ASIDE) {
