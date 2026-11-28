@@ -1,3 +1,12 @@
+unitempo (0.2.0) unstable; urgency=medium
+
+  * Duplicate an event into a new one
+  * Drag across empty slots to choose a new event's start and length
+  * A setting to leave weekends out of the week view
+  * Keyboard shortcuts on the calendar and in the editor
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 27 Nov 2026 20:21:40 -0600
+
 unitempo (0.1.7) unstable; urgency=medium
 
   * Settings says when the device is being asked for its location, and clears typed coordinates once its location is used
