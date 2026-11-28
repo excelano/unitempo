@@ -294,7 +294,7 @@ void main() {
     expect(provider.asked, [march(11, 12), march(10, 11), march(12, 13)]);
 
     provider.asked.clear();
-    await tester.tap(find.byTooltip('Next'));
+    await tester.tap(find.byTooltip('Next (Page Down)'));
     await tester.pumpAndSettle();
     expect(provider.asked, [
       march(12, 13),
@@ -310,7 +310,7 @@ void main() {
     expect(find.byType(LinearProgressIndicator), findsNothing);
 
     provider.gate = Completer<void>();
-    await tester.tap(find.byTooltip('Previous'));
+    await tester.tap(find.byTooltip('Previous (Page Up)'));
     await tester.pump();
     expect(find.byType(LinearProgressIndicator), findsOneWidget);
 

@@ -3,10 +3,12 @@
 
 import 'dart:async';
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
+import '../l10n/app_localizations.dart';
 import '../state/calendar_store.dart';
 import '../state/invitations.dart';
 import '../state/settings.dart';
@@ -19,6 +21,7 @@ import 'editor/event_editor_page.dart';
 import 'event_detail_page.dart';
 import 'event_style.dart';
 import 'settings_page.dart';
+import 'shortcuts.dart';
 import 'views/agenda_view.dart';
 import 'views/month_view.dart';
 import 'views/time_grid.dart';
@@ -169,8 +172,54 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  void _today() => _go(context.dayFrame.dayOf(AppScope.of(context).nowUtc()));
+
+  void _newEvent() => _openEditor(_nextHour(AppScope.of(context).nowUtc()));
+
+  /// Page Up and Page Down page the dates, Home goes to today, and the
+  /// language's own letters stand for today, each view and a new event.
+  Map<ShortcutActivator, VoidCallback> _keys(AppLocalizations l) => {
+    const SingleActivator(LogicalKeyboardKey.pageUp): () => _step(-1),
+    const SingleActivator(LogicalKeyboardKey.pageDown): () => _step(1),
+    const SingleActivator(LogicalKeyboardKey.home): _today,
+    CharacterActivator(l.keyToday): _today,
+    CharacterActivator(l.keyDay): () => _go(_anchor!, CalendarView.day),
+    CharacterActivator(l.keyWeek): () => _go(_anchor!, CalendarView.week),
+    CharacterActivator(l.keyMonth): () => _go(_anchor!, CalendarView.month),
+    CharacterActivator(l.keyAgenda): () => _go(_anchor!, CalendarView.agenda),
+    CharacterActivator(l.keyNewEvent): _newEvent,
+    const CharacterActivator('?'): () => showShortcutsDialog(context),
+  };
+
   @override
   Widget build(BuildContext context) {
+    final l = context.l10n;
+    final switcher = SegmentedButton<CalendarView>(
+      showSelectedIcon: false,
+      segments: [
+        for (final (view, label, key) in [
+          (CalendarView.day, l.viewDay, l.keyDay),
+          (CalendarView.week, l.viewWeek, l.keyWeek),
+          (CalendarView.month, l.viewMonth, l.keyMonth),
+          (CalendarView.agenda, l.viewAgenda, l.keyAgenda),
+        ])
+          ButtonSegment(
+            value: view,
+            label: Text(label),
+            tooltip: l.withKey(label, key.toUpperCase()),
+          ),
+      ],
+      selected: {_view},
+      onSelectionChanged: (s) => _go(_anchor!, s.single),
+    );
+
+    return CallbackShortcuts(
+      bindings: _keys(l),
+      child: Focus(autofocus: true, child: _scaffold(context, switcher)),
+    );
+  }
+
+  Widget _scaffold(BuildContext context, Widget switcher) {
     final scope = AppScope.of(context);
     final l = context.l10n;
     final now = scope.nowUtc();
@@ -178,18 +227,6 @@ class _HomePageState extends State<HomePage> {
     final phone = context.isPhone;
     void openPage(Widget page) =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
-
-    final switcher = SegmentedButton<CalendarView>(
-      showSelectedIcon: false,
-      segments: [
-        ButtonSegment(value: CalendarView.day, label: Text(l.viewDay)),
-        ButtonSegment(value: CalendarView.week, label: Text(l.viewWeek)),
-        ButtonSegment(value: CalendarView.month, label: Text(l.viewMonth)),
-        ButtonSegment(value: CalendarView.agenda, label: Text(l.viewAgenda)),
-      ],
-      selected: {_view},
-      onSelectionChanged: (s) => _go(_anchor!, s.single),
-    );
 
     // Wide enough for the switcher centred on the title row, saving a row.
     final wide = MediaQuery.sizeOf(context).width >= 1000;
@@ -217,13 +254,13 @@ class _HomePageState extends State<HomePage> {
         actions: [
           if (!phone)
             IconButton(
-              tooltip: l.previous,
+              tooltip: l.withKey(l.previous, l.keyPageUp),
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _step(-1),
             ),
-          TextButton(
-            onPressed: () => _go(context.dayFrame.dayOf(now)),
-            child: Text(l.today),
+          Tooltip(
+            message: l.withKey(l.today, l.keyToday.toUpperCase()),
+            child: TextButton(onPressed: _today, child: Text(l.today)),
           ),
           ListenableBuilder(
             listenable: scope.invitations,
@@ -261,7 +298,7 @@ class _HomePageState extends State<HomePage> {
             )
           else ...[
             IconButton(
-              tooltip: l.next,
+              tooltip: l.withKey(l.next, l.keyPageDown),
               icon: const Icon(Icons.chevron_right),
               onPressed: () => _step(1),
             ),
@@ -351,7 +388,8 @@ class _HomePageState extends State<HomePage> {
         ),
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openEditor(_nextHour(now)),
+        tooltip: l.withKey(l.newEvent, l.keyNewEvent.toUpperCase()),
+        onPressed: _newEvent,
         icon: const Icon(Icons.add),
         label: Text(l.newEvent),
       ),

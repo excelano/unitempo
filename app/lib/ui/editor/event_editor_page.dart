@@ -342,78 +342,92 @@ class _EventEditorPageState extends State<EventEditorPage> {
     navigator.pop(true);
   }
 
+  bool get _canSave =>
+      _title.text.trim().isNotEmpty &&
+      _startError == null &&
+      _badEmails.isEmpty &&
+      !_seriesInvalid &&
+      !_seriesTakesNoAttendees &&
+      _calendarId != null &&
+      !_saving;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final store = AppScope.of(context).store;
-    final canSave =
-        _title.text.trim().isNotEmpty &&
-        _startError == null &&
-        _badEmails.isEmpty &&
-        !_seriesInvalid &&
-        !_seriesTakesNoAttendees &&
-        _calendarId != null &&
-        !_saving;
     final hasAttendees = _emails.isNotEmpty;
 
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(_editing ? l.editEvent : l.newEvent),
-        bottom: _saving
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 12),
-            child: FilledButton(
-              onPressed: canSave ? _save : null,
-              child: Text(hasAttendees ? l.previewAndSend : l.save),
-            ),
-          ),
-        ],
-      ),
-      body: LayoutBuilder(
-        builder: (context, size) {
-          final form = _form(context, store);
-          final guides = _Guides(
-            start: _start,
-            locale: _invitationLocale!,
-            counterpartZone: _counterpartZone,
-            onCounterpartZone: (zone) =>
-                setState(() => _counterpartZone = zone),
-            onStart: _setStart,
-            conflicts: _conflicts,
-            dstNotes: _dstNotes(),
-          );
-          if (size.maxWidth < 900) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: [...form, const SizedBox(height: 16), guides],
-            );
-          }
-          return Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: 3,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: form,
-                ),
-              ),
-              Expanded(
-                flex: 2,
-                child: ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [guides],
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyS, control: true): () {
+          if (_canSave) _save();
+        },
+        const SingleActivator(LogicalKeyboardKey.escape): () {
+          if (!_saving) Navigator.of(context).maybePop();
+        },
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          appBar: AppBar(
+            title: Text(_editing ? l.editEvent : l.newEvent),
+            bottom: _saving
+                ? const PreferredSize(
+                    preferredSize: Size.fromHeight(2),
+                    child: LinearProgressIndicator(minHeight: 2),
+                  )
+                : null,
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: 12),
+                child: FilledButton(
+                  onPressed: _canSave ? _save : null,
+                  child: Text(hasAttendees ? l.previewAndSend : l.save),
                 ),
               ),
             ],
-          );
-        },
+          ),
+          body: LayoutBuilder(
+            builder: (context, size) {
+              final form = _form(context, store);
+              final guides = _Guides(
+                start: _start,
+                locale: _invitationLocale!,
+                counterpartZone: _counterpartZone,
+                onCounterpartZone: (zone) =>
+                    setState(() => _counterpartZone = zone),
+                onStart: _setStart,
+                conflicts: _conflicts,
+                dstNotes: _dstNotes(),
+              );
+              if (size.maxWidth < 900) {
+                return ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [...form, const SizedBox(height: 16), guides],
+                );
+              }
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: form,
+                    ),
+                  ),
+                  Expanded(
+                    flex: 2,
+                    child: ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [guides],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
