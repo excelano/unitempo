@@ -73,7 +73,7 @@ class _Account implements CalendarProvider {
 
   @override
   Future<CalendarEvent> getEvent(String id) async =>
-      events.where((e) => e.providerId == id).firstOrNull ??
+      events.where((e) => e.providerId == id || e.seriesId == id).firstOrNull ??
       _event(accountId, id.split('/').first);
 
   @override
@@ -108,7 +108,7 @@ void main() {
   test('within an account that moves events, the event is edited and moved '
       'as itself', () async {
     final event = _event('g', 'g-work');
-    expect(store.movesQuietly(event, 'g-home'), isTrue);
+    expect(store.movesAsItself(event, 'g-home'), isTrue);
     await store.move(event, 'g-home', renamed);
     expect(google.writes, [
       'update g-work/e1 Plan v2',
@@ -126,7 +126,7 @@ void main() {
   test('where the service cannot move, the event is made in the other '
       'calendar before it is cancelled in its own', () async {
     final event = _event('o', 'o-work', attendees: ['ann@example.com']);
-    expect(store.movesQuietly(event, 'o-home'), isFalse);
+    expect(store.movesAsItself(event, 'o-home'), isFalse);
     await store.move(event, 'o-home', renamed);
     expect(outlook.writes, ['create o-home Plan v2', 'cancel o-work/e1']);
   });
@@ -134,7 +134,7 @@ void main() {
   test('between accounts, the event is made in the other account and '
       'cancelled in its own', () async {
     final event = _event('g', 'g-work');
-    expect(store.movesQuietly(event, 'o-home'), isFalse);
+    expect(store.movesAsItself(event, 'o-home'), isFalse);
     expect(store.movesSeries(event, 'o-home'), isFalse);
     await store.move(event, 'o-home', renamed);
     expect(outlook.writes, ['create o-home Plan v2']);
@@ -247,6 +247,88 @@ void main() {
       await tester.tap(find.text('Standup'));
       await tester.pumpAndSettle();
       expect(find.text('Move series'), findsNothing);
+    });
+  });
+
+  group('a meeting that moves as itself', () {
+    const update =
+        'The meeting moves to g-home, which your calendar provider then names '
+        'as its organizer, so each attendee gets this update to the same '
+        'meeting.';
+
+    testWidgets('previews the update from the editor', (tester) async {
+      final google = _MovingAccount(
+        'g',
+        ['g-work', 'g-home'],
+        events: [
+          _event('g', 'g-work', attendees: ['ann@example.com']).copyWith(
+            startUtc: testNow,
+            endUtc: testNow.add(const Duration(hours: 1)),
+          ),
+        ],
+      );
+      await pumpApp(tester, store: CalendarStore([google]));
+      await tester.tap(find.text('Plan'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Edit'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('g-work').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('g-home').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Preview and send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send this update?'), findsOneWidget);
+      expect(find.text(update), findsOneWidget);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(google.writes.last, 'move g-work/e1 g-home');
+    });
+
+    testWidgets('previews the update before a series moves, and Back leaves '
+        'it', (tester) async {
+      final google = _MovingAccount(
+        'g',
+        ['g-work', 'g-home'],
+        events: [
+          CalendarEvent(
+            providerId: 'g-work/s1@1',
+            accountId: 'g',
+            calendarId: 'g-work',
+            title: 'Standup',
+            startUtc: testNow,
+            endUtc: testNow.add(const Duration(hours: 1)),
+            seriesId: 'g-work/s1',
+            userIsOrganizer: true,
+            attendees: const [
+              Attendee(
+                email: 'ann@example.com',
+                status: AttendeeStatus.accepted,
+              ),
+            ],
+          ),
+        ],
+      );
+      await pumpApp(tester, store: CalendarStore([google]));
+      await tester.tap(find.text('Standup'));
+      await tester.pumpAndSettle();
+      Future<void> pick() async {
+        await tester.tap(find.text('Move series'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('g-home'));
+        await tester.pumpAndSettle();
+      }
+
+      await pick();
+      expect(find.text(update), findsOneWidget);
+      await tester.tap(find.text('Back'));
+      await tester.pumpAndSettle();
+      expect(google.writes, isEmpty);
+
+      await pick();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(google.writes, ['move g-work/s1 g-home']);
     });
   });
 }

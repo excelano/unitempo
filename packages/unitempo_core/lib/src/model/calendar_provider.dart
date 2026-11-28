@@ -46,7 +46,8 @@ abstract interface class CalendarProvider {
 }
 
 /// A provider that moves an event between its own calendars as the same
-/// event, so its attendees are sent nothing.
+/// event. Its attendees get an update, since the service names the new
+/// calendar as the organizer.
 abstract interface class MovesEvents {
   /// Moves the event, or the whole series by its series id, to
   /// [toCalendarId] in the same account.

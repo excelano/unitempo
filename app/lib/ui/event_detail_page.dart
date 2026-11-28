@@ -171,6 +171,20 @@ class _EventDetailPageState extends State<EventDetailPage> {
       ),
     );
     if (target == null || !mounted) return;
+    if (_event.attendees.isNotEmpty) {
+      final series = await store.series(_event);
+      if (!mounted) return;
+      final confirmed = await showSendPreview(
+        context,
+        kind: SendKind.update,
+        title: series.title,
+        startUtc: series.startUtc,
+        endUtc: series.endUtc,
+        recipients: [for (final a in series.attendees) a.email],
+        explanation: context.l10n.previewMoveUpdate(target.name),
+      );
+      if (!confirmed || !mounted) return;
+    }
     if (await attempt(context, () => store.moveSeries(_event, target.id))) {
       navigator.pop();
     }

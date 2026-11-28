@@ -125,6 +125,7 @@
   "previewUpdate": "Diese Änderung senden?",
   "previewMove": "Diesen Termin verschieben?",
   "moveSeries": "Serie verschieben",
+  "previewMoveUpdate": "Der Termin wechselt nach {to}, das Ihr Kalenderanbieter dann als Organisator nennt, daher erhält jeder Teilnehmer diese Änderung zum selben Termin.",
   "moveSeriesTo": "Die ganze Serie verschieben nach",
   "previewMoveExplained": "Der Termin kann nicht unverändert nach {to} wechseln, daher erhält jeder Teilnehmer eine neue Einladung aus {to} und eine Absage des Termins in {from}.",
   "previewWhen": "Wann",

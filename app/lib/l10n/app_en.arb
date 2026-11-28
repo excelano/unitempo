@@ -300,6 +300,14 @@
   "previewUpdate": "Send this update?",
   "previewMove": "Move this meeting?",
   "moveSeries": "Move series",
+  "previewMoveUpdate": "The meeting moves to {to}, which your calendar provider then names as its organizer, so each attendee gets this update to the same meeting.",
+  "@previewMoveUpdate": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      }
+    }
+  },
   "moveSeriesTo": "Move the whole series to",
   "previewMoveExplained": "The meeting cannot move to {to} as it is, so each attendee gets a new invitation from {to} and a cancellation of the meeting in {from}.",
   "@previewMoveExplained": {

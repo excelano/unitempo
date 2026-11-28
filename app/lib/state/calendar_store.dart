@@ -190,19 +190,20 @@ class CalendarStore extends ChangeNotifier {
   }
 
   /// Whether moving [event] to [toCalendarId] keeps it as the same event,
-  /// which sends its attendees nothing. Otherwise a move makes the event
-  /// anew in the other calendar and cancels it in its own.
-  bool movesQuietly(CalendarEvent event, String toCalendarId) =>
+  /// which its attendees get as an update naming the new calendar as the
+  /// organizer. Otherwise a move makes the event anew in the other calendar
+  /// and cancels it in its own.
+  bool movesAsItself(CalendarEvent event, String toCalendarId) =>
       calendar(toCalendarId)?.accountId == event.accountId &&
       _provider(event) is MovesEvents;
 
   /// Whether the whole series of [occurrence] can move to [toCalendarId]:
   /// only as itself, within an account whose service moves events.
   bool movesSeries(CalendarEvent occurrence, String toCalendarId) =>
-      occurrence.seriesId != null && movesQuietly(occurrence, toCalendarId);
+      occurrence.seriesId != null && movesAsItself(occurrence, toCalendarId);
 
   /// Saves [content] on [event] and moves it to [toCalendarId]: as itself
-  /// where [movesQuietly], or else made anew there before it is cancelled
+  /// where [movesAsItself], or else made anew there before it is cancelled
   /// in its own calendar.
   Future<void> move(
     CalendarEvent event,
@@ -210,7 +211,7 @@ class CalendarStore extends ChangeNotifier {
     EventContent content,
   ) async {
     final source = _provider(event);
-    if (movesQuietly(event, toCalendarId)) {
+    if (movesAsItself(event, toCalendarId)) {
       await source.updateEvent(event.providerId, content);
       await (source as MovesEvents).moveEvent(event.providerId, toCalendarId);
     } else {

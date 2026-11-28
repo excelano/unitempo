@@ -318,7 +318,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
     final recurrence = _validRecurrence;
     final editing = widget.editing;
     final moving = editing != null && _calendarId != editing.calendarId;
-    final reinvites = moving && !store.movesQuietly(editing, _calendarId!);
+    final reinvites = moving && !store.movesAsItself(editing, _calendarId!);
     final content = EventContent(
       title: _title.text.trim(),
       startUtc: _start,
@@ -338,12 +338,16 @@ class _EventEditorPageState extends State<EventEditorPage> {
             : _editing
             ? SendKind.update
             : SendKind.invitation,
-        explanation: reinvites
+        explanation: !moving
+            ? null
+            : reinvites
             ? context.l10n.previewMoveExplained(
                 store.calendar(_calendarId!)!.name,
                 store.calendar(editing.calendarId)?.name ?? '',
               )
-            : null,
+            : context.l10n.previewMoveUpdate(
+                store.calendar(_calendarId!)!.name,
+              ),
         title: content.title,
         startUtc: content.startUtc,
         endUtc: content.endUtc,
