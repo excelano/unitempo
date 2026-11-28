@@ -64,6 +64,9 @@ class Locator extends ChangeNotifier {
   /// Whether the last reading gave no location.
   bool get unavailable => _unavailable;
 
+  /// Whether the device is being asked.
+  bool get reading => _reading != null;
+
   /// Reads the device again at launch and on return, without asking for
   /// permission, unless the place was entered by hand. A reading already out
   /// is shared.
@@ -84,11 +87,14 @@ class Locator extends ChangeNotifier {
   Future<void> _start({required bool ask}) {
     final number = ++_started;
     _asking = ask;
-    return _reading = _read(ask: ask).then((reading) {
+    final reading = _reading = _read(ask: ask).then((reading) {
       if (number != _started) return;
       _reading = null;
       if (ask ? _settings.daylight : _follows) _take(reading);
+      notifyListeners();
     });
+    notifyListeners();
+    return reading;
   }
 
   void _take(({double latitude, double longitude})? reading) {

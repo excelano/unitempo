@@ -228,4 +228,20 @@ void main() {
     await late;
     expect(second.unavailable, isFalse);
   });
+
+  test('a reading out is reported until it ends', () async {
+    final settings = Settings()..daylight = true;
+    final device = Completer<({double latitude, double longitude})?>();
+    final locator = Locator(settings, read: ({required ask}) => device.future);
+    final seen = <bool>[];
+    locator.addListener(() => seen.add(locator.reading));
+    expect(locator.reading, isFalse);
+    final refresh = locator.refresh();
+    expect(locator.reading, isTrue);
+    device.complete(_houston);
+    await refresh;
+    expect(locator.reading, isFalse);
+    expect(seen.first, isTrue);
+    expect(seen.last, isFalse);
+  });
 }

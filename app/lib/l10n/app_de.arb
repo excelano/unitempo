@@ -202,6 +202,7 @@
   "daylight": "Tageslicht",
   "daylightHelp": "Sonnenaufgang bis -untergang in der Tages- und Wochenansicht schattieren und den Sonnenhöchststand markieren",
   "placeFromDevice": "{coordinates}, von diesem Gerät",
+  "placeAsking": "Dieses Gerät wird nach seinem Standort gefragt …",
   "placeEntered": "{coordinates}, eingegeben",
   "placeUnavailable": "Dieses Gerät hat keinen Standort geliefert. Koordinaten eingeben, um Tageslicht zu zeigen.",
   "latitude": "Breite",

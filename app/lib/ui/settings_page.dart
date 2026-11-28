@@ -107,6 +107,7 @@ class SettingsPage extends StatelessWidget {
             if (settings.daylight)
               _PlaceSection(
                 place: settings.place,
+                reading: scope.locator.reading,
                 unavailable: scope.locator.unavailable,
               ),
             SwitchListTile(
@@ -140,10 +141,14 @@ class SettingsPage extends StatelessWidget {
 /// Where the daylight guide shades the day: the place in use and where it
 /// came from, and coordinates to enter by hand.
 class _PlaceSection extends StatefulWidget {
-  const _PlaceSection({required this.place, required this.unavailable});
+  const _PlaceSection({
+    required this.place,
+    required this.reading,
+    required this.unavailable,
+  });
 
   final Place? place;
-  final bool unavailable;
+  final bool reading, unavailable;
 
   @override
   State<_PlaceSection> createState() => _PlaceSectionState();
@@ -152,6 +157,18 @@ class _PlaceSection extends StatefulWidget {
 class _PlaceSectionState extends State<_PlaceSection> {
   final _latitude = TextEditingController();
   final _longitude = TextEditingController();
+
+  /// Clears what was typed once the device's place is in use, so the
+  /// fields hold only an entry still to be applied.
+  @override
+  void didUpdateWidget(_PlaceSection old) {
+    super.didUpdateWidget(old);
+    final place = widget.place;
+    if (place != old.place && place != null && !place.pinned) {
+      _latitude.clear();
+      _longitude.clear();
+    }
+  }
 
   @override
   void dispose() {
@@ -204,6 +221,8 @@ class _PlaceSectionState extends State<_PlaceSection> {
               ),
               final coordinates => l.placeFromDevice(coordinates),
             }, style: theme.textTheme.bodyMedium)
+          else if (widget.reading)
+            Text(l.placeAsking, style: theme.textTheme.bodyMedium)
           else if (widget.unavailable)
             Text(l.placeUnavailable, style: theme.textTheme.bodyMedium),
           const SizedBox(height: 12),

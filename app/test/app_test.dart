@@ -1213,6 +1213,33 @@ void main() {
 
       await tapVisible(tester, find.text("Use This Device's Location"));
       expect(settings.place, const Place(29.76, -95.37));
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Latitude'))
+            .controller!
+            .text,
+        isEmpty,
+      );
+      expect(
+        tester
+            .widget<FilledButton>(
+              find.widgetWithText(FilledButton, 'Use These'),
+            )
+            .onPressed,
+        isNull,
+      );
+    });
+
+    testWidgets('turning it on says the device is being asked until it '
+        'answers', (tester) async {
+      final device = Completer<({double latitude, double longitude})?>();
+      await openSettings(tester, read: ({required ask}) => device.future);
+      await tapVisible(tester, find.widgetWithText(SwitchListTile, 'Daylight'));
+      expect(find.text('Asking this device for its location…'), findsOneWidget);
+      device.complete(houston);
+      await tester.pumpAndSettle();
+      expect(find.text('Asking this device for its location…'), findsNothing);
+      expect(find.text('29.76, -95.37, from this device'), findsOneWidget);
     });
 
     testWidgets('a latitude past 90 cannot be used', (tester) async {

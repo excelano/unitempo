@@ -480,6 +480,7 @@
       }
     }
   },
+  "placeAsking": "Asking this device for its location…",
   "placeEntered": "{coordinates}, entered",
   "@placeEntered": {
     "placeholders": {
