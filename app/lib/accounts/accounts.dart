@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:unitempo_core/unitempo_core.dart';
 
+import 'google_play.dart';
 import 'secret_store.dart';
 
 /// A calendar account, or for [subscription] a calendar subscribed to by
@@ -145,6 +146,7 @@ class Accounts extends ChangeNotifier {
     required this.clients,
     required this.openBrowser,
     this.httpClient,
+    this.googlePlay,
     VerifyMail? verifyMail,
     SendMail? sendMail,
     TimeLocale Function()? invitationLocale,
@@ -158,8 +160,23 @@ class Accounts extends ChangeNotifier {
 
   final SecretStore secrets;
 
-  /// Carries iCloud's requests; null for the default client.
+  /// Carries requests to the services; null for the default client.
   final http.Client? httpClient;
+
+  /// Google's authorization on Android; Google accounts sign in through it
+  /// instead of the browser when it is set.
+  final GooglePlayAuthorization? googlePlay;
+  var _googlePlayAvailable = false;
+
+  bool get usesGooglePlay => googlePlay != null;
+
+  /// Whether this device has Play services, read once at [load].
+  bool get googlePlayAvailable => _googlePlayAvailable;
+
+  bool canConnect(AccountKind kind) =>
+      kind == AccountKind.google && usesGooglePlay
+      ? _googlePlayAvailable
+      : clients.containsKey(kind);
 
   /// The OAuth client for each kind of account this build can connect.
   final Map<AccountKind, OAuthClient> clients;
@@ -185,6 +202,7 @@ class Accounts extends ChangeNotifier {
   ];
 
   Future<void> load() async {
+    _googlePlayAvailable = await googlePlay?.available() ?? false;
     final stored = await secrets.read(_key);
     final decoded = stored == null ? null : jsonDecode(stored);
     final (entries, mail, defaultReply) = switch (decoded) {
@@ -227,6 +245,9 @@ class Accounts extends ChangeNotifier {
             entry['email']! as String,
             entry['name'] as String?,
           ),
+          AccountKind.google when usesGooglePlay => _playAccount(
+            entry['email']! as String,
+          ),
           final kind? when clients.containsKey(kind) => _account(
             kind,
             entry['email']! as String,
@@ -246,6 +267,9 @@ class Accounts extends ChangeNotifier {
     String? doneHtml,
     Future<void> Function()? beforeExchange,
   }) async {
+    if (kind == AccountKind.google && googlePlay != null) {
+      return _connectThroughPlay(googlePlay!);
+    }
     final tokens = await signInWithLoopback(
       clients[kind]!,
       openBrowser: openBrowser,
@@ -270,6 +294,34 @@ class Accounts extends ChangeNotifier {
     await _save();
     notifyListeners();
   }
+
+  Future<void> _connectThroughPlay(GooglePlayAuthorization play) async {
+    final token =
+        await play.authorize(prompt: true) ??
+        (throw const OAuthException('not_authorized'));
+    final email = await GoogleCalendarProvider(
+      accountId: '',
+      accessToken: () async => token,
+      httpClient: httpClient,
+    ).primaryCalendarId();
+    _replace(_playAccount(email));
+    await _save();
+    notifyListeners();
+  }
+
+  /// A Google account whose tokens Play services keeps.
+  ConnectedAccount _playAccount(String email) => ConnectedAccount(
+    AccountKind.google,
+    email,
+    GoogleCalendarProvider(
+      accountId: email,
+      accessToken: () async =>
+          await googlePlay!.authorize(email: email, prompt: false) ??
+          (throw const OAuthException('not_authorized')),
+      rejectToken: googlePlay!.clearToken,
+      httpClient: httpClient,
+    ),
+  );
 
   /// Signs in to iCloud with an Apple ID and an app-specific password, and
   /// keeps the account only once iCloud accepts them.
@@ -472,8 +524,9 @@ class Accounts extends ChangeNotifier {
   /// revocation endpoint. False when that revocation failed: the account is
   /// forgotten here, but its grant stands at the provider.
   bool revokesOnDisconnect(ConnectedAccount account) =>
+      account.kind == AccountKind.google && usesGooglePlay ||
       clients[account.kind]?.revocationEndpoint != null &&
-      account.tokens != null;
+          account.tokens != null;
 
   Future<bool> disconnect(ConnectedAccount account) async {
     _accounts = [
@@ -483,6 +536,14 @@ class Accounts extends ChangeNotifier {
     await _save();
     notifyListeners();
     if (!revokesOnDisconnect(account)) return true;
+    if (account.kind == AccountKind.google && googlePlay != null) {
+      try {
+        await googlePlay!.revoke(account.email);
+        return true;
+      } on Exception {
+        return false;
+      }
+    }
     try {
       await revokeOAuthToken(
         clients[account.kind]!,
