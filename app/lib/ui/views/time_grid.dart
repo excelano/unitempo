@@ -12,6 +12,7 @@ import '../../app.dart';
 import '../../state/settings.dart';
 import '../days.dart';
 import 'daylight.dart';
+import 'working_hours.dart';
 import 'event_block.dart';
 
 const _hourHeight = 60.0;
@@ -70,7 +71,16 @@ class _TimeGridState extends State<TimeGrid> {
     final locale = context.timeLocale;
     final middle = widget.days[widget.days.length ~/ 2];
     final hours = (widget.days.map(frame.minutes).reduce(max) / 60).ceil();
-    final daylight = scope.settings.daylight ? scope.settings.place : null;
+    final settings = scope.settings;
+    final daylight = settings.daylight ? settings.place : null;
+    final workingHours = switch (settings.workingZone) {
+      final zone? when settings.workingHours => (
+        zone: zone,
+        startMinute: settings.workStart,
+        endMinute: settings.workEnd,
+      ),
+      _ => null,
+    };
 
     return Column(
       children: [
@@ -169,6 +179,7 @@ class _TimeGridState extends State<TimeGrid> {
                     Expanded(
                       child: _DayColumn(
                         place: daylight,
+                        workingHours: workingHours,
                         start: frame.start(day),
                         end: frame.end(day),
                         hours: hours,
@@ -334,6 +345,7 @@ class _Scale extends StatelessWidget {
 class _DayColumn extends StatefulWidget {
   const _DayColumn({
     required this.place,
+    required this.workingHours,
     required this.start,
     required this.end,
     required this.hours,
@@ -345,6 +357,9 @@ class _DayColumn extends StatefulWidget {
 
   /// Where the daylight guide shades the day, or null without it.
   final Place? place;
+
+  /// Whose working hours the day shades, or null without the guide.
+  final WorkingHours? workingHours;
 
   /// The instants the day begins and ends.
   final DateTime start, end;
@@ -444,7 +459,15 @@ class _DayColumnState extends State<_DayColumn> {
 
   @override
   Widget build(BuildContext context) {
-    final _DayColumn(:place, :start, :end, :hours, :now, :events) = widget;
+    final _DayColumn(
+      :place,
+      :workingHours,
+      :start,
+      :end,
+      :hours,
+      :now,
+      :events,
+    ) = widget;
     final theme = Theme.of(context);
     final placed = layoutDay(events, start, end);
     final dayMinutes = _dayMinutes;
@@ -464,17 +487,33 @@ class _DayColumnState extends State<_DayColumn> {
                 behavior: HitTestBehavior.opaque,
                 gestures: _gestures,
                 child: CustomPaint(
-                  painter: switch (place) {
-                    final place? => DaylightPainter(
-                      marks: daylightMarks(place, start, end, _hourHeight),
+                  painter: switch (workingHours) {
+                    final w? => WorkingHoursPainter(
+                      bands: workingHoursMarks(
+                        w.zone,
+                        start,
+                        end,
+                        _hourHeight,
+                        startMinute: w.startMinute,
+                        endMinute: w.endMinute,
+                      ),
                       brightness: theme.brightness,
                     ),
                     null => null,
                   },
-                  foregroundPainter: _HourLines(
-                    line: theme.dividerColor,
-                    halfLine: theme.dividerColor.withValues(alpha: 0.35),
-                    hours: hours,
+                  child: CustomPaint(
+                    painter: switch (place) {
+                      final place? => DaylightPainter(
+                        marks: daylightMarks(place, start, end, _hourHeight),
+                        brightness: theme.brightness,
+                      ),
+                      null => null,
+                    },
+                    foregroundPainter: _HourLines(
+                      line: theme.dividerColor,
+                      halfLine: theme.dividerColor.withValues(alpha: 0.35),
+                      hours: hours,
+                    ),
                   ),
                 ),
               ),

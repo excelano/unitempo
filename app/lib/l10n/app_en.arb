@@ -554,6 +554,24 @@
   "coordinatesHelp": "Degrees, north and east positive. Kept on this device, deleted when daylight is off.",
   "useCoordinates": "Use These",
   "useDeviceLocation": "Use This Device's Location",
+  "workingHours": "Their working hours",
+  "workingHoursHelp": "Shade a counterpart's working day, Monday to Friday on their clock, in the day and week views",
+  "workFrom": "From {time}",
+  "@workFrom": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "workTo": "To {time}",
+  "@workTo": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "recentZones": "Recent time zones",
   "recentZonesNone": "None yet. The editor keeps the last five zones picked for their time.",
   "clearRecentZones": "Clear",

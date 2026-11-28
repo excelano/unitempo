@@ -111,4 +111,26 @@ void main() {
     expect(settings.recentZones, isEmpty);
     expect(kept.values['recentZones'], isEmpty);
   });
+
+  test('their working hours are kept, 09:00 to 17:00 by default', () async {
+    final kept = MemorySettingsStore();
+    final settings = Settings(kept: kept);
+    await settings.load();
+    expect(settings.workingHours, isFalse);
+    expect(settings.workingZone, isNull);
+    expect(settings.workStart, 9 * 60);
+    expect(settings.workEnd, 17 * 60);
+    settings
+      ..workingHours = true
+      ..workingZone = 'Europe/Berlin'
+      ..workStart = 8 * 60 + 30
+      ..workEnd = 16 * 60;
+    await settings.saved;
+    final again = Settings(kept: kept);
+    await again.load();
+    expect(again.workingHours, isTrue);
+    expect(again.workingZone, 'Europe/Berlin');
+    expect(again.workStart, 8 * 60 + 30);
+    expect(again.workEnd, 16 * 60);
+  });
 }

@@ -80,6 +80,10 @@ class Settings extends ChangeNotifier {
   bool _daylight = false;
   Place? _place;
   List<String> _recentZones = [];
+  bool _workingHours = false;
+  String? _workingZone;
+  int _workStart = 9 * 60;
+  int _workEnd = 17 * 60;
   Set<String> _hiddenCalendars = {};
 
   /// Completes when the latest change is written.
@@ -112,6 +116,10 @@ class Settings extends ChangeNotifier {
     _recentZones = [
       ...((values['recentZones'] as List?) ?? const []).cast<String>(),
     ];
+    _workingHours = values['workingHours'] == true;
+    _workingZone = values['workingZone'] as String?;
+    _workStart = values['workStart'] as int? ?? 9 * 60;
+    _workEnd = values['workEnd'] as int? ?? 17 * 60;
     _hiddenCalendars = {
       ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
     };
@@ -182,6 +190,22 @@ class Settings extends ChangeNotifier {
 
   void clearRecentZones() => _set(() => _recentZones = []);
 
+  /// Whether the day and week views shade [workingZone]'s working hours.
+  bool get workingHours => _workingHours;
+  set workingHours(bool value) => _set(() => _workingHours = value);
+
+  /// The counterpart zone whose working hours are shaded.
+  String? get workingZone => _workingZone;
+  set workingZone(String? value) => _set(() => _workingZone = value);
+
+  /// The working day's start and end on [workingZone]'s clock, in minutes
+  /// past midnight. An end at or before the start runs past midnight.
+  int get workStart => _workStart;
+  set workStart(int value) => _set(() => _workStart = value);
+
+  int get workEnd => _workEnd;
+  set workEnd(int value) => _set(() => _workEnd = value);
+
   /// Whether the views and the conflict check include a calendar.
   bool shows(String accountId, String calendarId) =>
       !_hiddenCalendars.contains(_calendarKey(accountId, calendarId));
@@ -214,6 +238,10 @@ class Settings extends ChangeNotifier {
           'pinned': place.pinned,
         },
       'recentZones': _recentZones,
+      'workingHours': _workingHours,
+      'workingZone': ?_workingZone,
+      'workStart': _workStart,
+      'workEnd': _workEnd,
       'hiddenCalendars': [..._hiddenCalendars]..sort(),
     });
   }

@@ -6,7 +6,9 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
 import '../state/settings.dart';
+import 'clock.dart';
 import 'editor/event_editor_page.dart';
+import 'zone_picker.dart';
 
 class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
@@ -117,6 +119,14 @@ class SettingsPage extends StatelessWidget {
                 reading: scope.locator.reading,
                 unavailable: scope.locator.unavailable,
               ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.workingHours),
+              subtitle: Text(l.workingHoursHelp),
+              value: settings.workingHours,
+              onChanged: (on) => settings.workingHours = on,
+            ),
+            if (settings.workingHours) _WorkingHoursSection(settings: settings),
             ListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.recentZones),
@@ -155,6 +165,74 @@ class SettingsPage extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Whose working hours the day and week views shade, and when their day
+/// starts and ends on their clock.
+class _WorkingHoursSection extends StatelessWidget {
+  const _WorkingHoursSection({required this.settings});
+
+  final Settings settings;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = context.l10n;
+    final theme = Theme.of(context);
+    String clock(int minutes) =>
+        '${(minutes ~/ 60).toString().padLeft(2, '0')}:'
+        '${(minutes % 60).toString().padLeft(2, '0')}';
+
+    Future<void> pick(int minutes, ValueChanged<int> set) async {
+      final picked = await showClock(context, minutes ~/ 60, minutes % 60);
+      if (picked != null) set(picked.hour * 60 + picked.minute);
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (settings.workingZone case final zone?)
+            Row(
+              children: [
+                const Icon(Icons.public, size: 18),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${zoneCity(zone)} · $zone',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+                IconButton(
+                  tooltip: l.clearZone(zoneCity(zone)),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => settings.workingZone = null,
+                ),
+              ],
+            )
+          else
+            ZonePicker(onSelected: (zone) => settings.workingZone = zone),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton(
+                onPressed: () =>
+                    pick(settings.workStart, (m) => settings.workStart = m),
+                child: Text(l.workFrom(clock(settings.workStart))),
+              ),
+              OutlinedButton(
+                onPressed: () =>
+                    pick(settings.workEnd, (m) => settings.workEnd = m),
+                child: Text(l.workTo(clock(settings.workEnd))),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
