@@ -2,20 +2,20 @@
 # language. The version must match the release being cut, or ship-winstore
 # stops.
 
-version = "0.2.0"
+version = "0.3.0"
 
 [locales."de-de"]
 whats-new = """
-Tastenkürzel: Bild ↑ und Bild ↓ blättern im Kalender, Pos1 oder H springt zu heute, T, W, M und A wechseln die Ansicht, N legt einen neuen Termin an, und ? zeigt alle Kürzel. Im Termineditor speichert Strg+S, und Esc schließt ihn.
-Ziehen Sie in der Tages- oder Wochenansicht über freie Zeit, um einen Termin mit diesem Beginn und dieser Dauer anzulegen.
-Duplizieren Sie einen Termin, um einen ähnlichen anzulegen, ohne alles neu einzugeben.
-Eine Einstellung blendet die Wochenenden in der Wochenansicht aus. Ein Wochenendtag mit Terminen wird markiert.
+Der Termineditor zeigt die Ortszeit von bis zu drei Gegenübern, jede in einer eigenen Zeile.
+Die zuletzt gewählten Zeitzonen stehen im Editor als Vorschläge bereit, bevor Sie etwas eingeben. Sie bleiben nur auf diesem Gerät und lassen sich in den Einstellungen leeren.
+Ein zweiter Knopf kopiert die Zeile „Zum Ansagen“ mit den Ortszeiten aller gewählten Zonen, etwa für einen Chat oder eine E-Mail.
+Eine Einstellung schattiert die Arbeitszeit der anderen Seite, Montag bis Freitag nach ihrer Uhr, in der Tages- und Wochenansicht.
 """
 
 [locales."en-us"]
 whats-new = """
-Keyboard shortcuts: Page Up and Page Down page the calendar, Home or T goes to today, D, W, M and A switch the view, N starts a new event, and ? lists them all. In the editor, Ctrl+S saves and Esc closes.
-Drag across empty time in the day or week view to create an event with that start and length.
-Duplicate an event to make a similar one without retyping it.
-A setting leaves weekends out of the week view, and a weekend day that holds events is marked.
+The event editor shows the local time of up to three counterparts, each on its own row.
+Time zones you picked recently are offered in the editor before you type. They stay on this device and can be cleared in Settings.
+A second button copies the line to say with the local time of every zone picked, for pasting into a chat or an email.
+A setting shades a counterpart's working hours, Monday to Friday on their clock, in the day and week views.
 """
