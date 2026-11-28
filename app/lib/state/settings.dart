@@ -176,7 +176,7 @@ class Settings extends ChangeNotifier {
 
   static double _rounded(double degrees) => (degrees * 100).round() / 100;
 
-  static const recentZoneLimit = 5;
+  static const _recentZoneLimit = 5;
 
   /// The counterpart zones last picked in the editor, newest first.
   List<String> get recentZones => List.unmodifiable(_recentZones);
@@ -185,7 +185,7 @@ class Settings extends ChangeNotifier {
     () => _recentZones = [
       zone,
       ..._recentZones.where((z) => z != zone),
-    ].take(recentZoneLimit).toList(),
+    ].take(_recentZoneLimit).toList(),
   );
 
   void clearRecentZones() => _set(() => _recentZones = []);
