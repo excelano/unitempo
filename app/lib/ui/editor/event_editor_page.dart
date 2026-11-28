@@ -23,9 +23,17 @@ final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 /// Creates an event at [start], or edits [editing], which the user
 /// organizes and which is not part of a series.
 class EventEditorPage extends StatefulWidget {
-  const EventEditorPage({super.key, required this.start, this.editing});
+  const EventEditorPage({
+    super.key,
+    required this.start,
+    this.length,
+    this.editing,
+  });
 
   final DateTime start;
+
+  /// The new event's length, or the default.
+  final Duration? length;
   final CalendarEvent? editing;
 
   @override
@@ -47,7 +55,8 @@ class _EventEditorPageState extends State<EventEditorPage> {
 
   late DateTime _start = widget.start;
   String? _startError;
-  late int _minutes = widget.editing?.duration.inMinutes ?? 60;
+  late int _minutes =
+      (widget.editing?.duration ?? widget.length)?.inMinutes ?? 60;
   RecurrenceFrequency? _frequency;
   late Set<int> _weekdays = {_start.weekday};
   var _end = _SeriesEnd.never;

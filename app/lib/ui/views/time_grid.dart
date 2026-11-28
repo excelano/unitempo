@@ -3,6 +3,8 @@
 
 import 'dart:math';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
@@ -16,6 +18,9 @@ const _hourHeight = 60.0;
 const _utcGutter = 52.0;
 const _localGutter = 72.0;
 const _slotMinutes = 30;
+
+/// A new event's start, and its length when it was dragged out.
+typedef SlotChosen = void Function(DateTime start, Duration? length);
 
 /// The day and week views: days side by side on a UTC hour scale, with the
 /// device's local time beside it as a guide. A day runs from its start in
@@ -38,7 +43,7 @@ class TimeGrid extends StatefulWidget {
   /// holds events.
   final List<DateTime> hiddenDays;
   final List<CalendarEvent> events;
-  final ValueChanged<DateTime> onSlot;
+  final SlotChosen onSlot;
   final ValueChanged<CalendarEvent> onEvent;
   final ValueChanged<DateTime> onDay;
 
@@ -326,7 +331,7 @@ class _Scale extends StatelessWidget {
   }
 }
 
-class _DayColumn extends StatelessWidget {
+class _DayColumn extends StatefulWidget {
   const _DayColumn({
     required this.place,
     required this.start,
@@ -348,15 +353,106 @@ class _DayColumn extends StatelessWidget {
   final int hours;
   final DateTime now;
   final List<CalendarEvent> events;
-  final ValueChanged<DateTime> onSlot;
+  final SlotChosen onSlot;
   final ValueChanged<CalendarEvent> onEvent;
 
   @override
+  State<_DayColumn> createState() => _DayColumnState();
+}
+
+/// Taps choose a slot; a mouse drag, or a long press and drag on touch,
+/// chooses a span of slots.
+class _DayColumnState extends State<_DayColumn> {
+  /// Minutes from the day's start where a drag began and where it is now.
+  (int, int)? _drag;
+
+  int get _dayMinutes => widget.end.difference(widget.start).inMinutes;
+
+  int _minutesAt(Offset position) => (position.dy / _hourHeight * 60).floor();
+
+  void _tap(TapUpDetails details) {
+    final minutes =
+        _minutesAt(details.localPosition) ~/ _slotMinutes * _slotMinutes;
+    if (minutes < _dayMinutes) {
+      widget.onSlot(widget.start.add(Duration(minutes: minutes)), null);
+    }
+  }
+
+  void _dragStart(Offset position) {
+    final minutes = _minutesAt(position);
+    if (minutes < _dayMinutes) setState(() => _drag = (minutes, minutes));
+  }
+
+  void _dragUpdate(Offset position) {
+    if (_drag case (final anchor, _)) {
+      setState(() => _drag = (anchor, _minutesAt(position)));
+    }
+  }
+
+  void _dragEnd() {
+    final drag = _drag;
+    if (drag == null) return;
+    setState(() => _drag = null);
+    final (from, to) = slotSpan(drag.$1, drag.$2, _dayMinutes);
+    widget.onSlot(
+      widget.start.add(Duration(minutes: from)),
+      Duration(minutes: to - from),
+    );
+  }
+
+  void _dragCancel() => setState(() => _drag = null);
+
+  Map<Type, GestureRecognizerFactory> get _gestures => {
+    TapGestureRecognizer:
+        GestureRecognizerFactoryWithHandlers<TapGestureRecognizer>(
+          TapGestureRecognizer.new,
+          (r) => r.onTapUp = _tap,
+        ),
+    VerticalDragGestureRecognizer:
+        GestureRecognizerFactoryWithHandlers<VerticalDragGestureRecognizer>(
+          () => VerticalDragGestureRecognizer(
+            supportedDevices: {PointerDeviceKind.mouse},
+          ),
+          (r) {
+            r.dragStartBehavior = DragStartBehavior.down;
+            r.onStart = (d) => _dragStart(d.localPosition);
+            r.onUpdate = (d) => _dragUpdate(d.localPosition);
+            r.onEnd = (_) => _dragEnd();
+            r.onCancel = _dragCancel;
+          },
+        ),
+    LongPressGestureRecognizer:
+        GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+          () => LongPressGestureRecognizer(
+            supportedDevices: {
+              PointerDeviceKind.touch,
+              PointerDeviceKind.stylus,
+              PointerDeviceKind.invertedStylus,
+            },
+          ),
+          (r) {
+            r.onLongPressStart = (d) {
+              HapticFeedback.selectionClick();
+              _dragStart(d.localPosition);
+            };
+            r.onLongPressMoveUpdate = (d) => _dragUpdate(d.localPosition);
+            r.onLongPressEnd = (_) => _dragEnd();
+            r.onLongPressCancel = _dragCancel;
+          },
+        ),
+  };
+
+  @override
   Widget build(BuildContext context) {
+    final _DayColumn(:place, :start, :end, :hours, :now, :events) = widget;
     final theme = Theme.of(context);
     final placed = layoutDay(events, start, end);
-    final dayMinutes = end.difference(start).inMinutes;
+    final dayMinutes = _dayMinutes;
     final nowMinutes = now.difference(start).inMinutes;
+    final selection = switch (_drag) {
+      (final anchor, final current) => slotSpan(anchor, current, dayMinutes),
+      null => null,
+    };
 
     return LayoutBuilder(
       builder: (context, size) {
@@ -364,17 +460,9 @@ class _DayColumn extends StatelessWidget {
         return Stack(
           children: [
             Positioned.fill(
-              child: GestureDetector(
+              child: RawGestureDetector(
                 behavior: HitTestBehavior.opaque,
-                onTapUp: (details) {
-                  final minutes =
-                      (details.localPosition.dy / _hourHeight * 60) ~/
-                      _slotMinutes *
-                      _slotMinutes;
-                  if (minutes < dayMinutes) {
-                    onSlot(start.add(Duration(minutes: minutes)));
-                  }
-                },
+                gestures: _gestures,
                 child: CustomPaint(
                   painter: switch (place) {
                     final place? => DaylightPainter(
@@ -409,7 +497,33 @@ class _DayColumn extends StatelessWidget {
                 height: max(p.lengthMinutes, 22) / 60 * _hourHeight - 1,
                 left: width * p.column / p.columns + 1,
                 width: width / p.columns - 2,
-                child: EventBlock(p.event, onTap: () => onEvent(p.event)),
+                child: EventBlock(
+                  p.event,
+                  onTap: () => widget.onEvent(p.event),
+                ),
+              ),
+            if (selection case (final from, final to))
+              Positioned(
+                top: from / 60 * _hourHeight,
+                height: (to - from) / 60 * _hourHeight,
+                left: 1,
+                right: 1,
+                child: IgnorePointer(
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
+                    alignment: Alignment.topLeft,
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.primary.withValues(alpha: 0.2),
+                      border: Border.all(color: theme.colorScheme.primary),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '${formatClock(start.add(Duration(minutes: from)))}'
+                      '–${formatClock(start.add(Duration(minutes: to)))}',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                  ),
+                ),
               ),
             if (nowMinutes >= 0 && nowMinutes < dayMinutes)
               Positioned(
@@ -452,6 +566,16 @@ class _HourLines extends CustomPainter {
   @override
   bool shouldRepaint(_HourLines old) =>
       old.line != line || old.halfLine != halfLine || old.hours != hours;
+}
+
+/// The slots a drag from [anchor] to [current] minutes covers, as minutes
+/// from the day's start to the end of the last slot, within the day's
+/// [dayMinutes].
+(int, int) slotSpan(int anchor, int current, int dayMinutes) {
+  int slot(int minutes) =>
+      minutes.clamp(0, dayMinutes - 1) ~/ _slotMinutes * _slotMinutes;
+  final (a, c) = (slot(anchor), slot(current));
+  return (min(a, c), min(max(a, c) + _slotMinutes, dayMinutes));
 }
 
 class PlacedEvent {

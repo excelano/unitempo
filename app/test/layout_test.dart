@@ -55,4 +55,15 @@ void main() {
     ).single;
     expect((placed.startMinutes, placed.lengthMinutes), (22 * 60, 60));
   });
+
+  test('a drag spans the slots it touched, in either direction', () {
+    expect(slotSpan(15 * 60 + 10, 16 * 60 + 20, 1440), (900, 990));
+    expect(slotSpan(16 * 60 + 20, 15 * 60 + 10, 1440), (900, 990));
+    expect(slotSpan(15 * 60 + 10, 15 * 60 + 25, 1440), (900, 930));
+  });
+
+  test('a drag stops at the day\'s start and end', () {
+    expect(slotSpan(22 * 60 + 40, 2000, 23 * 60), (22 * 60 + 30, 23 * 60));
+    expect(slotSpan(30, -45, 1440), (0, 60));
+  });
 }

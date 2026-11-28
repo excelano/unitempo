@@ -159,8 +159,12 @@ class _HomePageState extends State<HomePage> {
     };
   }
 
-  Future<void> _openEditor(DateTime start) => Navigator.of(context)
-      .push(MaterialPageRoute(builder: (_) => EventEditorPage(start: start)));
+  Future<void> _openEditor(DateTime start, [Duration? length]) =>
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => EventEditorPage(start: start, length: length),
+        ),
+      );
 
   Future<void> _openEvent(CalendarEvent event) => Navigator.of(context).push(
     MaterialPageRoute(
