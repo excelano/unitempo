@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:io';
+
 import 'package:flutter/widgets.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -18,7 +20,10 @@ Future<Position>? _position;
 /// on Android the dialog itself brings the app back to the front.
 /// GeoClue without an agent never answers, and neither a time limit here nor
 /// geolocator's own ends that request on Linux, so a request still waiting
-/// is waited on again rather than joined by another.
+/// is waited on again rather than joined by another. On Android the
+/// platform's own location manager answers, since Play services' fused
+/// provider puts up its Location Accuracy screen when that is off, and
+/// closing it brings the app back to the front, which reads again.
 Future<({double latitude, double longitude})?> readDeviceLocation({
   required bool ask,
 }) async {
@@ -34,9 +39,12 @@ Future<({double latitude, double longitude})?> readDeviceLocation({
     }
     final position =
         await (_position ??= Geolocator.getCurrentPosition(
-          locationSettings: const LocationSettings(
-            accuracy: LocationAccuracy.low,
-          ),
+          locationSettings: Platform.isAndroid
+              ? AndroidSettings(
+                  accuracy: LocationAccuracy.low,
+                  forceLocationManager: true,
+                )
+              : const LocationSettings(accuracy: LocationAccuracy.low),
         ).whenComplete(() => _position = null)).timeout(
           const Duration(seconds: 10),
         );
