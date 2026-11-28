@@ -2,18 +2,14 @@
 # language. The version must match the release being cut, or ship-winstore
 # stops.
 
-version = "0.4.0"
+version = "0.4.1"
 
 [locales."de-de"]
 whats-new = """
-Termine erscheinen in der Farbe ihres Kalenders aus Google, Outlook, iCloud oder einem anderen CalDAV-Server. Im Dialog „Kalender“ lässt sich jedem Kalender eine von zwölf Farben geben; die Wahl bleibt auf diesem Gerät.
-Beim Bearbeiten lässt sich ein Termin in einen anderen Kalender verschieben, auch in ein anderes Konto. Muss ein Termin mit Teilnehmern dafür neu eingeladen werden, zeigt die Vorschau das vorher.
-Die Suche neben „Heute“, oder Strg+F, findet Termine nach ihrem Titel, ein Jahr vor und nach heute.
+Wird ein Termin mit Teilnehmern zwischen Kalendern eines Google-Kontos verschoben, zeigt die Vorschau jetzt die Änderung, die Google den Teilnehmern schickt, auch beim Verschieben einer ganzen Serie.
 """
 
 [locales."en-us"]
 whats-new = """
-Events show in their calendar's own color from Google, Outlook, iCloud or another CalDAV server. In the Calendars dialog, give any calendar one of twelve colors; your choice stays on this device.
-When you edit an event, you can move it to another calendar, even in another account. If a meeting's attendees have to be invited again for the move, the preview says so first.
-Search, beside Today or with Ctrl+F, finds events by title a year either side of today.
+Moving a meeting between calendars of one Google account now previews the update Google sends its attendees, including when you move a whole series.
 """
