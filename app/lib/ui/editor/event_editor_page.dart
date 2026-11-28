@@ -18,6 +18,7 @@ enum _SeriesEnd { never, count, until }
 const _durations = [15, 30, 45, 60, 90, 120, 180];
 const _conflictWindow = Duration(days: 84);
 const _noteWindow = Duration(days: 365);
+const _maxCounterpartZones = 3;
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 /// Creates an event at [start], or edits [editing], which the user
@@ -71,7 +72,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
   /// Whether the event is on its way to the calendar.
   bool _saving = false;
   TimeLocale? _invitationLocale;
-  String? _counterpartZone;
+  var _counterpartZones = <String>[];
   var _conflicts = <CalendarEvent>[];
   var _conflictCheck = 0;
 
@@ -272,7 +273,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
   List<String> _dstNotes() {
     if (_validRecurrence == null) return const [];
     final occurrences = _occurrences(_noteWindow);
-    final zones = {AppScope.of(context).deviceZone, ?_counterpartZone};
+    final zones = {AppScope.of(context).deviceZone, ..._counterpartZones};
     String wall(DateTime t, Duration offset) => formatClock(t.add(offset));
     return [
       for (final zone in zones)
@@ -411,9 +412,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
               final guides = _Guides(
                 start: _start,
                 locale: _invitationLocale!,
-                counterpartZone: _counterpartZone,
-                onCounterpartZone: (zone) =>
-                    setState(() => _counterpartZone = zone),
+                counterpartZones: _counterpartZones,
+                onCounterpartZones: (zones) =>
+                    setState(() => _counterpartZones = zones),
                 onStart: _setStart,
                 conflicts: _conflicts,
                 dstNotes: _dstNotes(),
@@ -761,8 +762,8 @@ class _Guides extends StatelessWidget {
   const _Guides({
     required this.start,
     required this.locale,
-    required this.counterpartZone,
-    required this.onCounterpartZone,
+    required this.counterpartZones,
+    required this.onCounterpartZones,
     required this.onStart,
     required this.conflicts,
     required this.dstNotes,
@@ -770,8 +771,8 @@ class _Guides extends StatelessWidget {
 
   final DateTime start;
   final TimeLocale locale;
-  final String? counterpartZone;
-  final ValueChanged<String?> onCounterpartZone;
+  final List<String> counterpartZones;
+  final ValueChanged<List<String>> onCounterpartZones;
   final ValueChanged<DateTime> onStart;
   final List<CalendarEvent> conflicts;
   final List<String> dstNotes;
@@ -818,7 +819,7 @@ class _Guides extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(l.theirTime, style: heading),
-            if (counterpartZone case final zone?)
+            for (final zone in counterpartZones)
               Row(
                 children: [
                   Expanded(
@@ -830,14 +831,22 @@ class _Guides extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    tooltip: l.clear,
+                    tooltip: l.clearZone(zoneCity(zone)),
                     icon: const Icon(Icons.close),
-                    onPressed: () => onCounterpartZone(null),
+                    onPressed: () => onCounterpartZones([
+                      for (final z in counterpartZones)
+                        if (z != zone) z,
+                    ]),
                   ),
                 ],
-              )
-            else
-              _ZonePicker(onSelected: onCounterpartZone),
+              ),
+            if (counterpartZones.length < _maxCounterpartZones)
+              _ZonePicker(
+                key: ValueKey(counterpartZones.length),
+                picked: counterpartZones,
+                onSelected: (zone) =>
+                    onCounterpartZones([...counterpartZones, zone]),
+              ),
             const Divider(height: 24),
             Text(l.conflicts, style: heading),
             if (conflicts.isEmpty)
@@ -1001,14 +1010,23 @@ class _LocalTimeRow extends StatelessWidget {
 }
 
 class _ZonePicker extends StatelessWidget {
-  const _ZonePicker({required this.onSelected});
+  const _ZonePicker({
+    super.key,
+    required this.picked,
+    required this.onSelected,
+  });
 
+  /// The zones already shown, which are not offered again.
+  final List<String> picked;
   final ValueChanged<String> onSelected;
 
   @override
   Widget build(BuildContext context) {
     return Autocomplete<String>(
-      optionsBuilder: (value) => zonesMatching(value.text).take(20),
+      optionsBuilder: (value) =>
+          zonesMatching(value.text)
+              .where((zone) => !picked.contains(zone))
+              .take(20),
       displayStringForOption: (zone) => '${zoneCity(zone)} · $zone',
       onSelected: onSelected,
       fieldViewBuilder: (context, controller, focus, submit) => TextField(

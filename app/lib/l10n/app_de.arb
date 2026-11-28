@@ -18,7 +18,7 @@
   "cancelEvent": "Termin absagen",
   "cancelOccurrence": "Diesen Termin absagen",
   "cancelSeries": "Ganze Serie absagen",
-  "clear": "Entfernen",
+  "clearZone": "{zone} entfernen",
   "closeEditor": "Schließen, ohne zu speichern",
   "confirmDelete": "Diesen Termin löschen?",
   "conflicts": "Überschneidungen",

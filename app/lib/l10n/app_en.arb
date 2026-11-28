@@ -39,7 +39,14 @@
   "cancelEvent": "Cancel event",
   "cancelOccurrence": "Cancel this occurrence",
   "cancelSeries": "Cancel the whole series",
-  "clear": "Clear",
+  "clearZone": "Clear {zone}",
+  "@clearZone": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
   "closeEditor": "Close without saving",
   "confirmDelete": "Delete this event?",
   "conflicts": "Conflicts",
