@@ -10,6 +10,8 @@ import '../../state/calendar_store.dart';
 import '../days.dart';
 import '../attempt.dart';
 import '../calendar_label.dart';
+import '../clock.dart';
+import '../zone_picker.dart';
 import 'conflicts.dart';
 import 'send_preview.dart';
 
@@ -220,7 +222,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await _showClock(context, _start.hour, _start.minute);
+    final picked = await showClock(context, _start.hour, _start.minute);
     if (picked == null) return;
     _setStart(
       DateTime.utc(
@@ -739,17 +741,6 @@ class _EventEditorPageState extends State<EventEditorPage> {
   }
 }
 
-/// The time picker on a 24-hour clock, opened at [hour]:[minute].
-Future<TimeOfDay?> _showClock(BuildContext context, int hour, int minute) =>
-    showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: hour, minute: minute),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
-
 String languageName(BuildContext context, TimeLocale locale) =>
     switch (locale) {
       TimeLocale.en => context.l10n.languageEnglish,
@@ -851,9 +842,10 @@ class _Guides extends StatelessWidget {
                 ],
               ),
             if (counterpartZones.length < _maxCounterpartZones)
-              _ZonePicker(
+              ZonePicker(
                 key: ValueKey(counterpartZones.length),
                 picked: counterpartZones,
+                helper: l.zoneKeptOnDevice,
                 onSelected: (zone) =>
                     onCounterpartZones([...counterpartZones, zone]),
               ),
@@ -935,7 +927,7 @@ class _LocalTimeRow extends StatelessWidget {
   }
 
   Future<void> _pickTime(BuildContext context, LocalTime local) async {
-    final picked = await _showClock(context, local.hour, local.minute);
+    final picked = await showClock(context, local.hour, local.minute);
     if (picked == null || !context.mounted) return;
     _set(
       context,
@@ -1015,76 +1007,6 @@ class _LocalTimeRow extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// The search for another zone, with the zones used recently offered as
-/// chips. A zone picked here becomes the newest recent one.
-class _ZonePicker extends StatelessWidget {
-  const _ZonePicker({
-    super.key,
-    required this.picked,
-    required this.onSelected,
-  });
-
-  /// The zones already shown, which are not offered again.
-  final List<String> picked;
-  final ValueChanged<String> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final settings = AppScope.of(context).settings;
-    void select(String zone) {
-      settings.useZone(zone);
-      onSelected(zone);
-    }
-
-    final recent = [
-      for (final zone in settings.recentZones)
-        if (!picked.contains(zone)) zone,
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Autocomplete<String>(
-          optionsBuilder: (value) =>
-              zonesMatching(value.text)
-                  .where((zone) => !picked.contains(zone))
-                  .take(20),
-          displayStringForOption: (zone) => '${zoneCity(zone)} · $zone',
-          onSelected: select,
-          fieldViewBuilder: (context, controller, focus, submit) => TextField(
-            controller: controller,
-            focusNode: focus,
-            onSubmitted: (_) => submit(),
-            decoration: InputDecoration(
-              isDense: true,
-              hintText: context.l10n.pickZone,
-              helperText: context.l10n.zoneKeptOnDevice,
-              helperMaxLines: 2,
-              prefixIcon: const Icon(Icons.public, size: 18),
-            ),
-          ),
-        ),
-        if (recent.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                for (final zone in recent)
-                  ActionChip(
-                    avatar: const Icon(Icons.history, size: 18),
-                    label: Text(zoneCity(zone)),
-                    tooltip: zone,
-                    onPressed: () => select(zone),
-                  ),
-              ],
-            ),
-          ),
-      ],
     );
   }
 }
