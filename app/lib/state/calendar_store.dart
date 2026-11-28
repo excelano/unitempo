@@ -8,6 +8,9 @@ import '../accounts/accounts.dart';
 
 /// The events of every connected account for the range on screen, held in
 /// memory only.
+/// How far before and after now a search reaches.
+const _searchReach = Duration(days: 365);
+
 class CalendarStore extends ChangeNotifier {
   CalendarStore(
     this._providers, {
@@ -155,6 +158,35 @@ class CalendarStore extends ChangeNotifier {
   Future<void> update(CalendarEvent event, EventContent content) async {
     await _provider(event).updateEvent(event.providerId, content);
     await _reload();
+  }
+
+  /// Events a year either side of [around] whose titles contain [query],
+  /// ignoring case, soonest first, with the accounts that could not be
+  /// searched. Every account lists the range and its titles are matched
+  /// here, so a match is the same substring on every service.
+  Future<({List<CalendarEvent> events, List<String> failed})> search(
+    String query, {
+    required DateTime around,
+  }) async {
+    final from = around.subtract(_searchReach);
+    final to = around.add(_searchReach);
+    final needle = query.trim().toLowerCase();
+    final failed = <String>[];
+    final lists = await Future.wait([
+      for (final p in _providers)
+        p.listEvents(from, to).catchError((Object _) {
+          failed.add(p.accountId);
+          return <CalendarEvent>[];
+        }),
+    ]);
+    return (
+      events: _sorted([
+        for (final l in lists)
+          for (final e in l)
+            if (e.title.toLowerCase().contains(needle)) _answered(e),
+      ]),
+      failed: failed,
+    );
   }
 
   /// Whether moving [event] to [toCalendarId] keeps it as the same event,

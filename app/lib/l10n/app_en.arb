@@ -130,6 +130,25 @@
   "keyPageDown": "Page Down",
   "keyPageUp": "Page Up",
   "keySave": "Ctrl+S",
+  "keySearch": "Ctrl+F",
+  "search": "Search",
+  "searchHint": "Search event titles",
+  "searchNone": "No event title contains \u201c{query}\u201d within a year of today.",
+  "@searchNone": {
+    "placeholders": {
+      "query": {
+        "type": "String"
+      }
+    }
+  },
+  "searchFailed": "Not searched: {accounts}",
+  "@searchFailed": {
+    "placeholders": {
+      "accounts": {
+        "type": "String"
+      }
+    }
+  },
   "keyToday": "t",
   "keyWeek": "w",
   "keyboardShortcuts": "Keyboard shortcuts",

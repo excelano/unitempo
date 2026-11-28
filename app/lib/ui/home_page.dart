@@ -22,6 +22,7 @@ import 'event_detail_page.dart';
 import 'event_style.dart';
 import 'settings_page.dart';
 import 'shortcuts.dart';
+import 'search_page.dart';
 import 'views/agenda_view.dart';
 import 'views/month_view.dart';
 import 'views/time_grid.dart';
@@ -176,6 +177,15 @@ class _HomePageState extends State<HomePage> {
     ),
   );
 
+  Future<void> _search() async {
+    final found = await Navigator.of(context).push<CalendarEvent>(
+      MaterialPageRoute(builder: (_) => const SearchPage()),
+    );
+    if (found != null && mounted) {
+      _go(context.dayFrame.dayOf(found.startUtc), CalendarView.day);
+    }
+  }
+
   void _today() => _go(context.dayFrame.dayOf(AppScope.of(context).nowUtc()));
 
   void _newEvent() => _openEditor(_nextHour(AppScope.of(context).nowUtc()));
@@ -186,6 +196,7 @@ class _HomePageState extends State<HomePage> {
     const SingleActivator(LogicalKeyboardKey.pageUp): () => _step(-1),
     const SingleActivator(LogicalKeyboardKey.pageDown): () => _step(1),
     const SingleActivator(LogicalKeyboardKey.home): _today,
+    const SingleActivator(LogicalKeyboardKey.keyF, control: true): _search,
     CharacterActivator(l.keyToday): _today,
     CharacterActivator(l.keyDay): () => _go(_anchor!, CalendarView.day),
     CharacterActivator(l.keyWeek): () => _go(_anchor!, CalendarView.week),
@@ -262,6 +273,11 @@ class _HomePageState extends State<HomePage> {
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _step(-1),
             ),
+          IconButton(
+            tooltip: l.withKey(l.search, l.keySearch),
+            icon: const Icon(Icons.search),
+            onPressed: _search,
+          ),
           Tooltip(
             message: l.withKey(l.today, l.keyToday.toUpperCase()),
             child: TextButton(onPressed: _today, child: Text(l.today)),

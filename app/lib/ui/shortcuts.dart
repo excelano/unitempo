@@ -17,6 +17,7 @@ Future<void> showShortcutsDialog(BuildContext context) {
     (l.viewMonth, [l.keyMonth.toUpperCase()]),
     (l.viewAgenda, [l.keyAgenda.toUpperCase()]),
     (l.newEvent, [l.keyNewEvent.toUpperCase()]),
+    (l.search, [l.keySearch]),
     (l.showShortcuts, ['?']),
   ];
   final editor = [
