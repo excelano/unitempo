@@ -1,0 +1,15 @@
+# What this release tells Google Play it changed. The version is checked
+# against the release being shipped, so notes left from last time stop the
+# release rather than reaching the listing. Limit: 500 characters.
+
+version = "0.5.0"
+
+[locales."en-US"]
+whats-new = """
+The first release of Unitempo for Android: your Google, Microsoft, iCloud or CalDAV calendar in UTC, with your local time beside it.
+"""
+
+[locales."de-DE"]
+whats-new = """
+Die erste Version von Unitempo für Android: Ihr Google-, Microsoft-, iCloud- oder CalDAV-Kalender in UTC, mit Ihrer Ortszeit daneben.
+"""

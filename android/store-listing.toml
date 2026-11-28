@@ -1,0 +1,78 @@
+# The copy the Google Play listing is filled in from, pushed by ship-play.
+# Edit here; do not edit the listing in Play Console. The descriptions follow
+# packaging/store-listing.toml, with the sign-in line for Android.
+#
+# Limits, counted in characters: title 30, short-description 80,
+# description 4,000.
+#
+# German terms are the app's own, from app/lib/l10n/app_de.arb.
+
+website = "https://excelano.com/unitempo/"
+email = "support@excelano.com"
+privacy = "https://excelano.com/legal/#unitempo"
+
+[locales."en-US"]
+title = "Unitempo"
+short-description = "Your Google, Microsoft or iCloud calendar in UTC, with local time beside it."
+description = """
+Unitempo is a calendar over the one you already have, whether Google, Microsoft 365, Outlook.com, iCloud or a CalDAV server. It shows and schedules every meeting in UTC, with your local time beside it.
+
+"How about 15:00 UTC on Friday?" One time, the same for everyone. Scheduling across time zones goes wrong in the conversion: Houston says 7 in the evening, Berlin hears 2 in the morning, and in the week the clocks change in one country and not the other, somebody turns up an hour early. UTC is the same everywhere and does not change for summer, so 15:00 UTC means one moment to everyone who hears it.
+
+You agree on a time in UTC, on a call or in a chat, and create the meeting in Unitempo at that time. The invitation goes out through your own calendar, as any invitation from it would, and the people you invite see the meeting in their own calendar in their own local time. They never need Unitempo.
+
+WHAT YOU SEE
+
+Day, week, month and agenda views of every calendar you connect, with UTC first and your local time beside it. Days start at your local midnight, so an evening meeting stays on the evening it happens; one setting divides them at midnight UTC instead. Several accounts at once, and any calendar hidden when you do not need it. Public calendars, such as a holiday feed, can be added by their address.
+
+SCHEDULING IN UTC
+
+Pick or type a start in UTC, or paste a time from a message and have it converted. Beside it you see your local time, the other person's time if you pick their city or time zone, a flag when the local date differs, and any clash with your own calendars. A repeating meeting is fixed in UTC, and Unitempo lists the dates its local time moves for daylight saving.
+
+Every time comes with the line to say or paste, "Friday, March 13 · 15:00 UTC", in English or German. The invitation can carry a short note telling the people you invite that their calendar shows it in their local time.
+
+INVITATIONS AND ANSWERS
+
+Before anything goes to attendees, Unitempo shows what will be sent: a new invitation, a change or a cancellation. Your calendar provider sends it. Accept, decline or answer maybe, and see each attendee's answer on your own meetings. Invitations that arrive by mail in an inbox Unitempo watches, or as an .ics file you open, wait in Unitempo until you answer them.
+
+NO SERVER, NO ACCOUNT
+
+Unitempo talks only to the calendar and mail services you sign in to. Your events stay with your calendar provider: Unitempo reads them into memory to show them and keeps no copy. Your sign-ins are held in your phone's secure storage, and Google accounts sign in through Google Play services. There is no Unitempo server, no account to create with us, no analytics, no telemetry and no crash reporting.
+
+Unitempo stores and sends only UTC. A time zone is something you see on screen, and it is not saved.
+
+Free, in English and German. Unitempo is an independent app and is not affiliated with or endorsed by Google, Microsoft or Apple.
+"""
+
+[locales."de-DE"]
+title = "Unitempo"
+short-description = "Ihr Google-, Microsoft- oder iCloud-Kalender in UTC, mit Ihrer Ortszeit daneben."
+description = """
+Unitempo ist ein Kalender über dem, den Sie schon haben, ob Google, Microsoft 365, Outlook.com, iCloud oder ein CalDAV-Server. Er zeigt und plant jeden Termin in UTC, mit Ihrer Ortszeit daneben.
+
+„Wie wäre es mit Freitag, 15:00 UTC?“ Eine Zeit, für alle dieselbe. Termine über Zeitzonen hinweg gehen bei der Umrechnung schief: Houston sagt 19 Uhr, Berlin hört 2 Uhr nachts, und in der Woche, in der ein Land die Uhren umstellt und das andere nicht, kommt jemand eine Stunde zu früh. UTC ist überall gleich und kennt keine Sommerzeit, darum meint 15:00 UTC für alle denselben Moment.
+
+Sie einigen sich auf eine Zeit in UTC, am Telefon oder im Chat, und legen den Termin zu dieser Zeit in Unitempo an. Die Einladung geht über Ihren eigenen Kalender hinaus wie jede andere aus ihm, und die Eingeladenen sehen den Termin in ihrem eigenen Kalender zu ihrer Ortszeit. Unitempo brauchen sie nicht.
+
+WAS SIE SEHEN
+
+Tag, Woche, Monat und Agenda über jeden verbundenen Kalender, UTC zuerst und Ihre Ortszeit daneben. Ein Tag beginnt um Mitternacht Ortszeit, sodass ein Abendtermin an dem Abend steht, an dem er stattfindet; eine Einstellung teilt die Tage stattdessen um Mitternacht UTC. Mehrere Konten zugleich, und jeder Kalender, den Sie gerade nicht brauchen, lässt sich ausblenden. Öffentliche Kalender, etwa Feiertage, fügen Sie über ihre Adresse hinzu.
+
+IN UTC PLANEN
+
+Wählen oder tippen Sie einen Beginn in UTC, oder fügen Sie eine Zeit aus einer Nachricht ein und lassen Sie sie umrechnen. Daneben stehen Ihre Ortszeit, die Zeit der anderen Seite, wenn Sie deren Ort oder Zeitzone wählen, ein Hinweis, wenn das Datum dort ein anderes ist, und jede Überschneidung mit Ihren eigenen Kalendern. Eine Serie liegt fest in UTC, und Unitempo nennt die Tage, an denen sich ihre Ortszeit durch die Sommerzeit verschiebt.
+
+Zu jeder Zeit gibt es den Satz zum Ansagen oder Einfügen, „Freitag, 13. März · 15:00 UTC“, auf Deutsch oder Englisch. Die Einladung kann einen kurzen Hinweis tragen, dass der Kalender der Eingeladenen den Termin zu ihrer Ortszeit zeigt.
+
+EINLADUNGEN UND ANTWORTEN
+
+Bevor etwas an Teilnehmende geht, zeigt Unitempo, was gesendet wird: eine neue Einladung, eine Änderung oder eine Absage. Versendet wird sie von Ihrem Kalenderanbieter. Sagen Sie zu, ab oder vielleicht, und sehen Sie bei Ihren eigenen Terminen, wie jede teilnehmende Person geantwortet hat. Einladungen, die per E-Mail in einem Posteingang ankommen, den Unitempo beobachtet, oder als .ics-Datei, die Sie öffnen, warten in Unitempo auf Ihre Antwort.
+
+KEIN SERVER, KEIN KONTO
+
+Unitempo spricht nur mit den Kalender- und E-Mail-Diensten, bei denen Sie sich anmelden. Ihre Termine bleiben bei Ihrem Kalenderanbieter: Unitempo liest sie in den Arbeitsspeicher, um sie zu zeigen, und behält keine Kopie. Ihre Anmeldungen liegen im sicheren Speicher Ihres Telefons, und Google-Konten melden sich über die Google-Play-Dienste an. Kein Unitempo-Server, kein Konto bei uns, keine Analyse, keine Telemetrie, keine Absturzberichte.
+
+Unitempo speichert und sendet nur UTC. Eine Zeitzone sehen Sie auf dem Bildschirm, gespeichert wird sie nicht.
+
+Kostenlos, auf Deutsch und Englisch. Unitempo ist eine unabhängige App und steht in keiner Verbindung zu Google, Microsoft oder Apple.
+"""
