@@ -4,15 +4,19 @@
 import 'package:flutter/services.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
+/// An access token, and the device's name for the account it is for when
+/// Play services gives one.
+typedef GoogleGrant = ({String token, String? account});
+
 /// Google's authorization through Play services on Android, which holds the
 /// grant and hands out access tokens for the calendar scopes.
 abstract interface class GooglePlayAuthorization {
   Future<bool> available();
 
-  /// An access token for [email], or for the account the user picks when
-  /// [email] is null. Null when there is no grant and [prompt] is false;
-  /// throws `OAuthException('cancelled')` when the user backs out.
-  Future<String?> authorize({String? email, required bool prompt});
+  /// A grant for [email], or for the account the user picks when [email] is
+  /// null. Null when there is no grant and [prompt] is false; throws
+  /// `OAuthException('cancelled')` when the user backs out.
+  Future<GoogleGrant?> authorize({String? email, required bool prompt});
 
   /// Drops a token Google refused, so the next [authorize] fetches another.
   Future<void> clearToken(String token);
@@ -28,13 +32,19 @@ class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
       await _channel.invokeMethod<bool>('available') ?? false;
 
   @override
-  Future<String?> authorize({String? email, required bool prompt}) async {
+  Future<GoogleGrant?> authorize({String? email, required bool prompt}) async {
     try {
-      return await _channel.invokeMethod<String>('authorize', {
-        'email': email,
-        'prompt': prompt,
-        'scopes': GoogleCalendarProvider.scopes,
-      });
+      final grant = await _channel.invokeMapMethod<String, String>(
+        'authorize',
+        {
+          'email': email,
+          'prompt': prompt,
+          'scopes': GoogleCalendarProvider.scopes,
+        },
+      );
+      return grant == null
+          ? null
+          : (token: grant['token']!, account: grant['account']);
     } on PlatformException catch (e) {
       throw OAuthException(e.code, e.message);
     }

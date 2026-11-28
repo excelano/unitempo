@@ -71,6 +71,10 @@ class FakeGooglePlay implements GooglePlayAuthorization {
 
   bool isAvailable;
   String chosen = 'me@gmail.com';
+
+  /// The device's name for the [chosen] account, when Play services gives
+  /// one; it can differ from the address Google Calendar shows.
+  String? accountName;
   bool cancelChooser = false;
 
   /// Holds the chooser open until completed.
@@ -82,14 +86,16 @@ class FakeGooglePlay implements GooglePlayAuthorization {
   Future<bool> available() async => isAvailable;
 
   @override
-  Future<String?> authorize({String? email, required bool prompt}) async {
+  Future<GoogleGrant?> authorize({String? email, required bool prompt}) async {
     calls.add('authorize ${email ?? '-'} prompt=$prompt');
     if (email == null) {
       await hold?.future;
       if (cancelChooser) throw const OAuthException('cancelled');
-      return grants[chosen] ??= 'token-$chosen';
+      final token = grants[accountName ?? chosen] ??= 'token-$chosen';
+      return (token: token, account: accountName);
     }
-    return grants[email];
+    final token = grants[email];
+    return token == null ? null : (token: token, account: email);
   }
 
   @override

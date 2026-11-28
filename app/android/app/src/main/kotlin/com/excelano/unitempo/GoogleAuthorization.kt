@@ -28,12 +28,15 @@ class GoogleAuthorization(private val activity: Activity) {
         MethodChannel(messenger, "com.excelano.unitempo/google")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
-                    "available" -> result.success(
+                    "available" -> result.success(available())
+                    "authorize" -> if (call.argument<Boolean>("prompt") == true) {
                         GoogleApiAvailability.getInstance()
-                            .isGooglePlayServicesAvailable(activity) ==
-                            ConnectionResult.SUCCESS,
-                    )
-                    "authorize" -> authorize(call, result)
+                            .makeGooglePlayServicesAvailable(activity)
+                            .addOnSuccessListener { authorize(call, result) }
+                            .addOnFailureListener { result.error("failed", it.message, null) }
+                    } else {
+                        authorize(call, result)
+                    }
                     "clearToken" -> client
                         .clearToken(
                             ClearTokenRequest.builder()
@@ -71,7 +74,7 @@ class GoogleAuthorization(private val activity: Activity) {
         client.authorize(request)
             .addOnSuccessListener { authorization ->
                 if (!authorization.hasResolution()) {
-                    result.success(authorization.accessToken)
+                    result.success(grant(authorization))
                 } else if (call.argument<Boolean>("prompt") != true) {
                     result.success(null)
                 } else {
@@ -109,12 +112,23 @@ class GoogleAuthorization(private val activity: Activity) {
             return true
         }
         try {
-            result.success(client.getAuthorizationResultFromIntent(data).accessToken)
+            result.success(grant(client.getAuthorizationResultFromIntent(data)))
         } catch (e: ApiException) {
             result.error("failed", e.message, null)
         }
         return true
     }
+
+    private fun available(): Boolean {
+        val availability = GoogleApiAvailability.getInstance()
+        val status = availability.isGooglePlayServicesAvailable(activity)
+        return status == ConnectionResult.SUCCESS || availability.isUserResolvableError(status)
+    }
+
+    private fun grant(authorization: AuthorizationResult) = mapOf(
+        "token" to authorization.accessToken,
+        "account" to authorization.toGoogleSignInAccount()?.account?.name,
+    )
 
     private fun account(email: String) = Account(email, "com.google")
 
