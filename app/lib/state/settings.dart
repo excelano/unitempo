@@ -178,7 +178,7 @@ class Settings extends ChangeNotifier {
 
   static const _recentZoneLimit = 5;
 
-  /// The counterpart zones last picked in the editor, newest first.
+  /// The zones last picked in the editor or for working hours, newest first.
   List<String> get recentZones => List.unmodifiable(_recentZones);
 
   void useZone(String zone) => _set(
@@ -194,7 +194,7 @@ class Settings extends ChangeNotifier {
   bool get workingHours => _workingHours;
   set workingHours(bool value) => _set(() => _workingHours = value);
 
-  /// The counterpart zone whose working hours are shaded.
+  /// The zone whose working hours are shaded.
   String? get workingZone => _workingZone;
   set workingZone(String? value) => _set(() => _workingZone = value);
 

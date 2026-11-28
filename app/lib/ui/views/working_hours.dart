@@ -4,7 +4,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
-/// A counterpart's zone and working day, in minutes past midnight on its
+/// A zone and its working day, in minutes past midnight on its
 /// clock.
 typedef WorkingHours = ({String zone, int startMinute, int endMinute});
 
@@ -37,7 +37,7 @@ List<(double, double)> workingHoursMarks(
   ];
 }
 
-/// Shades a counterpart's working hours across a day column, with a stripe
+/// Shades a zone's working hours across a day column, with a stripe
 /// down its leading edge that stays clear where daylight shades the same
 /// hours.
 class WorkingHoursPainter extends CustomPainter {

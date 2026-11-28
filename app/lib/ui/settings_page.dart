@@ -214,7 +214,12 @@ class _WorkingHoursSection extends StatelessWidget {
               ],
             )
           else
-            ZonePicker(onSelected: (zone) => settings.workingZone = zone),
+            ZonePicker(
+              hint: l.zoneSearch,
+              helper: l.workingZoneMissing,
+              ownZone: AppScope.of(context).deviceZone,
+              onSelected: (zone) => settings.workingZone = zone,
+            ),
           const SizedBox(height: 8),
           Wrap(
             spacing: 8,

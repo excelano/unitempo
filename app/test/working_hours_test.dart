@@ -51,15 +51,19 @@ void main() {
     await tester.pumpAndSettle();
     final scrollable = find.byType(Scrollable).first;
     await tester.scrollUntilVisible(
-      find.text('Their working hours'),
+      find.text('Working hours'),
       200,
       scrollable: scrollable,
     );
-    await tester.tap(find.text('Their working hours'));
+    await tester.tap(find.text('Working hours'));
     await tester.pumpAndSettle();
     expect(scope.settings.workingHours, isTrue);
+    expect(
+      find.text('Pick a time zone to shade its working hours'),
+      findsOneWidget,
+    );
 
-    final field = find.widgetWithText(TextField, 'Their city or time zone');
+    final field = find.widgetWithText(TextField, 'City or time zone');
     await tester.scrollUntilVisible(field, 200, scrollable: scrollable);
     await tester.enterText(field, 'Berlin');
     await tester.pumpAndSettle();
@@ -88,5 +92,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(scope.settings.workingZone, isNull);
     expect(field, findsOneWidget);
+  });
+
+  testWidgets("this device's own zone is offered for working hours", (
+    tester,
+  ) async {
+    final scope = await pumpApp(
+      tester,
+      settings: Settings()..workingHours = true,
+    );
+    await tester.tap(find.byTooltip('Settings'));
+    await tester.pumpAndSettle();
+    final own = find.widgetWithText(ActionChip, 'Chicago');
+    await tester.scrollUntilVisible(
+      own,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(own);
+    await tester.pumpAndSettle();
+    expect(scope.settings.workingZone, 'America/Chicago');
+    expect(scope.settings.recentZones, isEmpty);
   });
 }

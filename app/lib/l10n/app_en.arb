@@ -554,8 +554,10 @@
   "coordinatesHelp": "Degrees, north and east positive. Kept on this device, deleted when daylight is off.",
   "useCoordinates": "Use These",
   "useDeviceLocation": "Use This Device's Location",
-  "workingHours": "Their working hours",
-  "workingHoursHelp": "Shade a counterpart's working day, Monday to Friday on their clock, in the day and week views",
+  "workingHours": "Working hours",
+  "workingHoursHelp": "Shade a working day, Monday to Friday, in a time zone you pick, in the day and week views",
+  "workingZoneMissing": "Pick a time zone to shade its working hours",
+  "zoneSearch": "City or time zone",
   "workFrom": "From {time}",
   "@workFrom": {
     "placeholders": {
