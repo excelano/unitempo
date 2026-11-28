@@ -53,6 +53,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
   var _end = _SeriesEnd.never;
   DateTime? _untilDay;
   String? _calendarId;
+
+  /// Whether the event is on its way to the calendar.
+  bool _saving = false;
   TimeLocale? _invitationLocale;
   String? _counterpartZone;
   var _conflicts = <CalendarEvent>[];
@@ -319,6 +322,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
       if (!confirmed) return;
     }
     if (!mounted) return;
+    setState(() => _saving = true);
     final saved = await attempt(
       context,
       () => _editing
@@ -331,7 +335,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
               ),
             ),
     );
-    if (!saved) return;
+    if (!saved) {
+      if (mounted) setState(() => _saving = false);
+      return;
+    }
     navigator.pop(true);
   }
 
@@ -345,12 +352,19 @@ class _EventEditorPageState extends State<EventEditorPage> {
         _badEmails.isEmpty &&
         !_seriesInvalid &&
         !_seriesTakesNoAttendees &&
-        _calendarId != null;
+        _calendarId != null &&
+        !_saving;
     final hasAttendees = _emails.isNotEmpty;
 
     return Scaffold(
       appBar: AppBar(
         title: Text(_editing ? l.editEvent : l.newEvent),
+        bottom: _saving
+            ? const PreferredSize(
+                preferredSize: Size.fromHeight(2),
+                child: LinearProgressIndicator(minHeight: 2),
+              )
+            : null,
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 12),
@@ -763,15 +777,13 @@ class _Guides extends StatelessWidget {
               ],
             ),
             const Divider(height: 24),
-            if (context.showLocalTime) ...[
-              Text(l.yourTime, style: heading),
-              _LocalTimeRow(
-                start: start,
-                zone: scope.deviceZone,
-                label: zoneAbbreviation(scope.deviceZone, start),
-                onStart: onStart,
-              ),
-            ],
+            Text(l.yourTime, style: heading),
+            _LocalTimeRow(
+              start: start,
+              zone: scope.deviceZone,
+              label: zoneAbbreviation(scope.deviceZone, start),
+              onStart: onStart,
+            ),
             const SizedBox(height: 12),
             Text(l.theirTime, style: heading),
             if (counterpartZone case final zone?)

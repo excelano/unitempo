@@ -552,12 +552,14 @@ void main() {
     expect(find.text('Sunday, March 14 · 07:00 UTC'), findsOneWidget);
   });
 
-  testWidgets('their time takes the start in their zone, even with local '
-      'time off', (tester) async {
+  testWidgets('both local rows take the start, even with local times off', (
+    tester,
+  ) async {
     final scope = await _pump(tester);
     scope.settings.showLocalTime = false;
     await _newEventAt(tester, '2026-11-27T12:00Z');
-    expect(find.byTooltip('Pick a time in CST'), findsNothing);
+    expect(find.text('Your time'), findsOneWidget);
+    expect(find.byTooltip('Pick a time in CST'), findsOneWidget);
     await tester.enterText(
       find.widgetWithText(TextField, 'Their city or time zone'),
       'Berlin',
@@ -584,6 +586,29 @@ void main() {
     await tester.tap(find.text('Port-au-Prince · America/Port-au-Prince'));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('saving shows a bar until the calendar has the event', (
+    tester,
+  ) async {
+    final provider = _SlowSaves();
+    await _pump(tester, store: CalendarStore([provider]));
+    await _newEventAt(tester, '2026-11-27T12:00Z');
+    await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Pickup');
+    await tester.pumpAndSettle();
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+
+    await tester.tap(find.text('Save'));
+    await tester.pump();
+    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(
+      tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+      isNull,
+    );
+
+    provider.gate.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(EventEditorPage), findsNothing);
   });
 
   testWidgets('answering an invitation is read back from the provider', (
@@ -1803,3 +1828,16 @@ class _OneEvent implements CalendarProvider {
 
 FilledButton _sendButton(WidgetTester tester) =>
     tester.widget(find.widgetWithText(FilledButton, 'Preview and send'));
+
+/// The sample calendar, saving only once the test opens [gate].
+class _SlowSaves extends SampleProvider {
+  _SlowSaves() : super(now: _now);
+
+  final gate = Completer<void>();
+
+  @override
+  Future<CalendarEvent> createEvent(NewEvent event) async {
+    await gate.future;
+    return super.createEvent(event);
+  }
+}
