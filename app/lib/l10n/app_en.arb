@@ -127,6 +127,7 @@
     }
   },
   "lineToSay": "The line to say",
+  "localTime": "Local time",
   "localTimeMoves": "Daylight saving",
   "location": "Location (optional)",
   "meetingLink": "Meeting link (optional)",
@@ -353,7 +354,6 @@
     }
   },
   "yourAnswer": "Your answer",
-  "yourTime": "Your time",
   "zoneNotKept": "Shown here only, never saved",
   "sendYourAnswer": "Send your answer",
   "answerTo": "To: {organizer}",

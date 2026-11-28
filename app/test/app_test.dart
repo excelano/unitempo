@@ -558,7 +558,7 @@ void main() {
     final scope = await _pump(tester);
     scope.settings.showLocalTime = false;
     await _newEventAt(tester, '2026-11-27T12:00Z');
-    expect(find.text('Your time'), findsOneWidget);
+    expect(find.text('Local time'), findsOneWidget);
     expect(find.byTooltip('Pick a time in CST'), findsOneWidget);
     await tester.enterText(
       find.widgetWithText(TextField, 'Their city or time zone'),

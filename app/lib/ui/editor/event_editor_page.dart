@@ -777,7 +777,7 @@ class _Guides extends StatelessWidget {
               ],
             ),
             const Divider(height: 24),
-            Text(l.yourTime, style: heading),
+            Text(l.localTime, style: heading),
             _LocalTimeRow(
               start: start,
               zone: scope.deviceZone,
