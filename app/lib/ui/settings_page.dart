@@ -82,6 +82,13 @@ class SettingsPage extends StatelessWidget {
             const SizedBox(height: 8),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
+              title: Text(l.showWeekends),
+              subtitle: Text(l.showWeekendsHelp),
+              value: settings.showWeekends,
+              onChanged: (on) => settings.showWeekends = on,
+            ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
               title: Text(l.localDays),
               subtitle: Text(l.localDaysHelp),
               value: settings.localDays,

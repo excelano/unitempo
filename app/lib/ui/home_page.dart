@@ -397,12 +397,21 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _body(List<CalendarEvent> events) {
-    final (from, _) = _range;
+    final (from, to) = _range;
+    final days = [for (var d = from; d.isBefore(to); d = addDays(d, 1)) d];
+    final hideWeekends =
+        _view == CalendarView.week &&
+        !AppScope.of(context).settings.showWeekends;
+    bool hidden(DateTime day) => hideWeekends && day.weekday > DateTime.friday;
     return switch (_view) {
       CalendarView.day || CalendarView.week => TimeGrid(
         days: [
-          for (var d = 0; d < (_view == CalendarView.day ? 1 : 7); d++)
-            addDays(from, d),
+          for (final d in days)
+            if (!hidden(d)) d,
+        ],
+        hiddenDays: [
+          for (final d in days)
+            if (hidden(d)) d,
         ],
         events: events,
         onSlot: _openEditor,

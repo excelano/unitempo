@@ -76,6 +76,7 @@ class Settings extends ChangeNotifier {
   int? _firstDayOfWeek;
   bool _showLocalTime = true;
   bool _localDays = true;
+  bool _showWeekends = true;
   bool _daylight = false;
   Place? _place;
   Set<String> _hiddenCalendars = {};
@@ -96,6 +97,7 @@ class Settings extends ChangeNotifier {
     _firstDayOfWeek = values['firstDayOfWeek'] as int?;
     _showLocalTime = values['showLocalTime'] != false;
     _localDays = values['localDays'] != false;
+    _showWeekends = values['showWeekends'] != false;
     _daylight = values['daylight'] == true;
     _place = switch (values['place']) {
       {
@@ -135,6 +137,10 @@ class Settings extends ChangeNotifier {
   /// Whether the views' days run from local midnight rather than 00:00 UTC.
   bool get localDays => _localDays;
   set localDays(bool value) => _set(() => _localDays = value);
+
+  /// Whether the week view shows Saturday and Sunday.
+  bool get showWeekends => _showWeekends;
+  set showWeekends(bool value) => _set(() => _showWeekends = value);
 
   /// Whether the day and week views shade daylight at [place]. Turning it
   /// off forgets the place.
@@ -181,6 +187,7 @@ class Settings extends ChangeNotifier {
       'firstDayOfWeek': ?_firstDayOfWeek,
       'showLocalTime': _showLocalTime,
       'localDays': _localDays,
+      'showWeekends': _showWeekends,
       'daylight': _daylight,
       if (_place case final place?)
         'place': {

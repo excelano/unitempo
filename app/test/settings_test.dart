@@ -19,6 +19,7 @@ void main() {
       ..firstDayOfWeek = DateTime.sunday
       ..showLocalTime = false
       ..localDays = false
+      ..showWeekends = false
       ..daylight = true
       ..place = const Place(29.7604, -95.3698, pinned: true)
       ..showCalendar('me@example.com', 'family', false);
@@ -31,6 +32,7 @@ void main() {
     expect(again.firstDayOfWeek, DateTime.sunday);
     expect(again.showLocalTime, isFalse);
     expect(again.localDays, isFalse);
+    expect(again.showWeekends, isFalse);
     expect(again.daylight, isTrue);
     expect(again.place, const Place(29.76, -95.37, pinned: true));
     expect(again.shows('me@example.com', 'family'), isFalse);
@@ -45,6 +47,7 @@ void main() {
     expect(settings.courtesyLine, isTrue);
     expect(settings.showLocalTime, isTrue);
     expect(settings.localDays, isTrue);
+    expect(settings.showWeekends, isTrue);
     expect(settings.daylight, isFalse);
     expect(settings.place, isNull);
     expect(settings.shows('me@example.com', 'family'), isTrue);

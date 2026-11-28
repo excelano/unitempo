@@ -68,6 +68,28 @@
   "disconnect": "Disconnect",
   "disconnectBody": "Unitempo forgets this account's sign-in. Your calendar and its events stay as they are.",
   "disconnectRevokeBody": "Unitempo forgets this account's sign-in and withdraws its access at Google. Your calendar and its events stay as they are.",
+  "hiddenDay": "{day} +{count}",
+  "@hiddenDay": {
+    "placeholders": {
+      "day": {
+        "type": "String"
+      },
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "hiddenDayEvents": "{count, plural, =1{1 event} other{{count} events}} on {day}",
+  "@hiddenDayEvents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "day": {
+        "type": "String"
+      }
+    }
+  },
   "keyAgenda": "a",
   "keyClose": "Esc",
   "keyDay": "d",
@@ -294,6 +316,8 @@
   "settings": "Settings",
   "returnToApp": "Return to Unitempo",
   "showShortcuts": "Show this list",
+  "showWeekends": "Show weekends in the week view",
+  "showWeekendsHelp": "Off, the week shows Monday to Friday",
   "signedInClose": "Signed in to Unitempo. You can close this tab.",
   "answerInAppleApps": "Answer this invitation in Apple Calendar or Mail. iCloud does not send answers from other apps to the organizer.",
   "answersByMailMayBeMissing": "Some calendars, Microsoft 365 and Outlook.com among them, send their answers by email to the organizer's address. Those answers show here when Unitempo looks for invitations in that inbox.",

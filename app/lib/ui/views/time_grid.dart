@@ -24,6 +24,7 @@ class TimeGrid extends StatefulWidget {
   const TimeGrid({
     super.key,
     required this.days,
+    this.hiddenDays = const [],
     required this.events,
     required this.onSlot,
     required this.onEvent,
@@ -32,6 +33,10 @@ class TimeGrid extends StatefulWidget {
 
   /// The dates shown.
   final List<DateTime> days;
+
+  /// Dates of the week left out, each marked beside the shown days when it
+  /// holds events.
+  final List<DateTime> hiddenDays;
   final List<CalendarEvent> events;
   final ValueChanged<DateTime> onSlot;
   final ValueChanged<CalendarEvent> onEvent;
@@ -111,6 +116,18 @@ class _TimeGridState extends State<TimeGrid> {
             ],
           ),
         ),
+        if (_hiddenWithEvents(frame) case final hidden when hidden.isNotEmpty)
+          _HiddenDays(
+            before: [
+              for (final h in hidden)
+                if (h.$1.isBefore(widget.days.first)) h,
+            ],
+            after: [
+              for (final h in hidden)
+                if (h.$1.isAfter(widget.days.last)) h,
+            ],
+            onDay: widget.onDay,
+          ),
         if (widget.events.any((e) => e.allDay))
           _AllDayRow(
             days: widget.days,
@@ -164,6 +181,84 @@ class _TimeGridState extends State<TimeGrid> {
       ],
     );
   }
+
+  /// The hidden days that hold events, with how many.
+  List<(DateTime, int)> _hiddenWithEvents(DayFrame frame) => [
+    for (final day in widget.hiddenDays)
+      if (_eventsOn(day, frame) case final count when count > 0) (day, count),
+  ];
+
+  /// The events on [day]: timed ones within it in [frame], and date-only
+  /// ones on its date.
+  int _eventsOn(DateTime day, DayFrame frame) => widget.events.where((e) {
+    final (start, end) = e.allDay
+        ? (day, addDays(day, 1))
+        : (frame.start(day), frame.end(day));
+    return e.startUtc.isBefore(end) && e.endUtc.isAfter(start);
+  }).length;
+}
+
+/// A strip under the day names marking the hidden days that hold events:
+/// those before the shown days at its start, those after at its end. Each
+/// marker opens its day.
+class _HiddenDays extends StatelessWidget {
+  const _HiddenDays({
+    required this.before,
+    required this.after,
+    required this.onDay,
+  });
+
+  final List<(DateTime, int)> before, after;
+  final ValueChanged<DateTime> onDay;
+
+  Widget _marker(BuildContext context, (DateTime, int) hidden) {
+    final (day, count) = hidden;
+    final l = context.l10n;
+    final locale = context.timeLocale;
+    final scheme = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2),
+      child: Tooltip(
+        message: l.hiddenDayEvents(
+          count,
+          '${locale.shortWeekday(day.weekday)} ${day.day}',
+        ),
+        child: Material(
+          color: scheme.secondaryContainer,
+          borderRadius: BorderRadius.circular(4),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(4),
+            onTap: () => onDay(day),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Text(
+                l.hiddenDay(locale.shortWeekday(day.weekday), count),
+                style: TextStyle(
+                  fontSize: 11,
+                  color: scheme.onSecondaryContainer,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(
+      left: _utcGutter + (context.showLocalTime ? _localGutter : 0),
+      bottom: 4,
+    ),
+    child: Row(
+      children: [
+        for (final h in before) _marker(context, h),
+        const Spacer(),
+        for (final h in after) _marker(context, h),
+      ],
+    ),
+  );
 }
 
 /// The clock at each hour from [start], in [zone] or else in UTC, with the
