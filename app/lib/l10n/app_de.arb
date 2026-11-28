@@ -25,6 +25,7 @@
   "connectGoogle": "Google-Konto verbinden",
   "connectMicrosoft": "Microsoft-Konto verbinden",
   "copy": "Kopieren",
+  "copyWithLocalTimes": "Mit Ortszeiten kopieren",
   "courtesyLineSetting": "Einladungen einen UTC-Hinweis hinzufügen",
   "daysUnit": "{count, plural, =1{Tag} other{Tage}}",
   "decline": "Absagen",

@@ -53,6 +53,7 @@
   "connectGoogle": "Connect a Google account",
   "connectMicrosoft": "Connect a Microsoft account",
   "copy": "Copy",
+  "copyWithLocalTimes": "Copy with local times",
   "courtesyLineSetting": "Add a UTC note to invitations",
   "daysUnit": "{count, plural, =1{day} other{days}}",
   "@daysUnit": {

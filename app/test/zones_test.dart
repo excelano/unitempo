@@ -1,6 +1,7 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -121,6 +122,55 @@ void main() {
       await tester.pumpAndSettle();
       expect(scope.settings.recentZones, isEmpty);
       expect(find.text('Berlin, Tokyo'), findsNothing);
+    });
+  });
+
+  group('the line to say', () {
+    /// What the editor's copy buttons put on the clipboard.
+    String? copied;
+
+    setUp(() {
+      copied = null;
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          });
+    });
+
+    testWidgets('is copied alone, or with the local time of every zone', (
+      tester,
+    ) async {
+      await pumpApp(tester);
+      await _newEventAt(tester, '2026-11-27T15:00Z');
+      await _addZone(tester, 'Berlin', 'Berlin · Europe/Berlin');
+      await _addZone(tester, 'Kolkata', 'Kolkata · Asia/Kolkata');
+
+      await tester.tap(find.byTooltip('Copy'));
+      expect(copied, 'Friday, November 27 · 15:00 UTC');
+      await tester.tap(find.byTooltip('Copy with local times'));
+      expect(
+        copied,
+        'Friday, November 27 · 15:00 UTC '
+        '(09:00 Chicago, 16:00 Berlin, 20:30 Kolkata)',
+      );
+    });
+
+    testWidgets('with local times follows the invitation language', (
+      tester,
+    ) async {
+      await pumpApp(tester, locale: const Locale('de'));
+      await tester.tap(find.text('Neuer Termin'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Beginn (UTC)'),
+        '2026-11-27T23:00Z',
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byTooltip('Mit Ortszeiten kopieren'));
+      expect(copied, 'Freitag, 27. November · 23:00 UTC (17:00 Chicago)');
     });
   });
 }

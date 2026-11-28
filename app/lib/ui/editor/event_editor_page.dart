@@ -783,6 +783,10 @@ class _Guides extends StatelessWidget {
     final theme = Theme.of(context);
     final scope = AppScope.of(context);
     final line = formatLong(start, locale: locale);
+    final lineWithZones = formatLongWithZones(start, [
+      scope.deviceZone,
+      ...counterpartZones,
+    ], locale: locale);
     final heading = theme.textTheme.labelLarge?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
@@ -806,6 +810,12 @@ class _Guides extends StatelessWidget {
                   tooltip: l.copy,
                   icon: const Icon(Icons.copy),
                   onPressed: () => Clipboard.setData(ClipboardData(text: line)),
+                ),
+                IconButton(
+                  tooltip: l.copyWithLocalTimes,
+                  icon: const Icon(Icons.public),
+                  onPressed: () =>
+                      Clipboard.setData(ClipboardData(text: lineWithZones)),
                 ),
               ],
             ),

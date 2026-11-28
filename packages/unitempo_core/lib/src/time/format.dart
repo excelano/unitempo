@@ -8,6 +8,28 @@ import 'zone.dart';
 String formatLong(DateTime instant, {TimeLocale locale = TimeLocale.en}) =>
     '${formatLongDate(instant, locale: locale)} · ${formatClock(instant)} UTC';
 
+/// `Friday, March 13 · 15:00 UTC (10:00 Chicago, 16:00 Berlin)`: the line
+/// to say with the local time in each of [zones], named by its city. A zone
+/// whose date differs from the UTC date gives its weekday: `Sat 02:00`.
+String formatLongWithZones(
+  DateTime instant,
+  Iterable<String> zones, {
+  TimeLocale locale = TimeLocale.en,
+}) {
+  final line = formatLong(instant, locale: locale);
+  if (zones.isEmpty) return line;
+  final times = [
+    for (final zone in zones.toSet())
+      switch (localTime(instant, zone)) {
+        final local when local.dayOffset == 0 =>
+          '${_two(local.hour)}:${_two(local.minute)} ${zoneCity(zone)}',
+        final local =>
+          '${formatLocal(local, locale: locale)} ${zoneCity(zone)}',
+      },
+  ];
+  return '$line (${times.join(', ')})';
+}
+
 /// `Friday, March 13`, or with [year] `Friday, March 13, 2026`
 String formatLongDate(
   DateTime instant, {

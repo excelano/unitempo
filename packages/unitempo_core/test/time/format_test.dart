@@ -117,4 +117,42 @@ void moreFormats() {
       'Ihr Kalender zeigt den Termin in Ihrer Ortszeit an.',
     );
   });
+
+  group('the line to say with local times', () {
+    final friday13 = DateTime.utc(2026, 3, 13, 15);
+
+    test('names each zone by its city, in the order given', () {
+      expect(
+        formatLongWithZones(friday13, ['America/Chicago', 'Europe/Berlin']),
+        'Friday, March 13 · 15:00 UTC (10:00 Chicago, 16:00 Berlin)',
+      );
+      expect(
+        formatLongWithZones(friday13, [
+          'America/Chicago',
+          'Europe/Berlin',
+        ], locale: TimeLocale.de),
+        'Freitag, 13. März · 15:00 UTC (10:00 Chicago, 16:00 Berlin)',
+      );
+    });
+
+    test('gives the weekday where the local date is not the UTC date', () {
+      final late = DateTime.utc(2026, 3, 13, 20, 30);
+      expect(
+        formatLongWithZones(late, ['America/Los_Angeles', 'Asia/Kolkata']),
+        'Friday, March 13 · 20:30 UTC (13:30 Los Angeles, Sat 02:00 Kolkata)',
+      );
+      expect(
+        formatLongWithZones(late, ['Asia/Kolkata'], locale: TimeLocale.de),
+        'Freitag, 13. März · 20:30 UTC (Sa 02:00 Kolkata)',
+      );
+    });
+
+    test('names a zone once, and with none is the line to say', () {
+      expect(
+        formatLongWithZones(friday13, ['Europe/Berlin', 'Europe/Berlin']),
+        'Friday, March 13 · 15:00 UTC (16:00 Berlin)',
+      );
+      expect(formatLongWithZones(friday13, const []), formatLong(friday13));
+    });
+  });
 }
