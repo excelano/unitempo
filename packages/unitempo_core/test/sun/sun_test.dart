@@ -125,4 +125,34 @@ void main() {
     expect(bands.single.start, dayFrom);
     expect(bands.single.end, dayTo);
   });
+
+  test('the night beside a polar day straddles its solar midnight', () {
+    for (final (last, first) in [
+      (DateTime.utc(2027, 5, 18), DateTime.utc(2027, 5, 19)),
+      (DateTime.utc(2027, 7, 26), DateTime.utc(2027, 7, 27)),
+    ]) {
+      final midnight = DateTime.fromMicrosecondsSinceEpoch(
+        (sunDay(last, 69.65, 18.96).noon.microsecondsSinceEpoch +
+                sunDay(first, 69.65, 18.96).noon.microsecondsSinceEpoch) ~/
+            2,
+        isUtc: true,
+      );
+      final bands = daylightBetween(
+        69.65,
+        18.96,
+        midnight.subtract(const Duration(hours: 12)),
+        midnight.add(const Duration(hours: 12)),
+      );
+      expect(bands, hasLength(2), reason: '$last');
+      final dusk = midnight.difference(bands.first.end);
+      final dawn = bands.last.start.difference(midnight);
+      expect(dusk, greaterThan(Duration.zero), reason: '$last');
+      expect(dawn, greaterThan(Duration.zero), reason: '$last');
+      expect(
+        (dusk - dawn).abs(),
+        lessThan(const Duration(minutes: 1)),
+        reason: '$last',
+      );
+    }
+  });
 }

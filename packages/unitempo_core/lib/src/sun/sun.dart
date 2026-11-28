@@ -49,7 +49,9 @@ SunDay sunDay(DateTime date, double latitude, double longitude) {
 }
 
 /// The daylight within [from, to), sorted: from each sunrise to its sunset,
-/// and over a polar day from the solar midnight before it to the one after.
+/// and over a polar day from the solar midnight before it to the one after,
+/// or where a neighbor sets or rises, from that instant mirrored about the
+/// solar midnight between them, so that the night centers on it.
 List<({DateTime start, DateTime end})> daylightBetween(
   double latitude,
   double longitude,
@@ -62,8 +64,8 @@ List<({DateTime start, DateTime end})> daylightBetween(
     final day = days[i];
     final (start, end) = day.polarDay
         ? (
-            _between(days[i - 1].noon, day.noon),
-            _between(day.noon, days[i + 1].noon),
+            _mirror(days[i - 1].sunset, _between(days[i - 1].noon, day.noon)),
+            _mirror(days[i + 1].sunrise, _between(day.noon, days[i + 1].noon)),
           )
         : (day.sunrise, day.sunset);
     if (start == null || end == null) continue;
@@ -114,6 +116,9 @@ List<SunDay> _daysAround(
 
 DateTime _between(DateTime a, DateTime b) =>
     a.add(Duration(microseconds: b.difference(a).inMicroseconds ~/ 2));
+
+DateTime _mirror(DateTime? instant, DateTime midnight) =>
+    instant == null ? midnight : midnight.add(midnight.difference(instant));
 
 DateTime _noon(DateTime midnight, double longitude) {
   final (equationOfTime, _) = _terms(midnight, 12 - longitude / 15);
