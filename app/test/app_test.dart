@@ -578,6 +578,23 @@ void main() {
     expect(find.text('Friday, November 27 · 08:00 UTC'), findsOneWidget);
   });
 
+  testWidgets('their time fits a phone beside its pickers', (tester) async {
+    await _pump(tester, size: const Size(360, 800));
+    await _newEventAt(tester, '2026-11-27T23:00Z');
+    await tester.ensureVisible(
+      find.widgetWithText(TextField, 'Their city or time zone'),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Their city or time zone'),
+      'Port-au-Prince',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Port-au-Prince · America/Port-au-Prince'));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('answering an invitation is read back from the provider', (
     tester,
   ) async {

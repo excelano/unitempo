@@ -910,28 +910,36 @@ class _LocalTimeRow extends StatelessWidget {
       padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          Text('$label  ', style: theme.textTheme.bodyMedium),
-          Text(
-            formatLocal(local, locale: context.timeLocale),
-            style: theme.textTheme.titleMedium,
-          ),
-          if (flag.isNotEmpty) ...[
-            const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.tertiaryContainer,
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: Text(
-                flag,
-                style: theme.textTheme.labelLarge?.copyWith(
-                  color: theme.colorScheme.onTertiaryContainer,
+          Expanded(
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(label, style: theme.textTheme.bodyMedium),
+                Text(
+                  formatLocal(local, locale: context.timeLocale),
+                  style: theme.textTheme.titleMedium,
                 ),
-              ),
+                if (flag.isNotEmpty)
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 2,
+                    ),
+                    decoration: BoxDecoration(
+                      color: theme.colorScheme.tertiaryContainer,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      flag,
+                      style: theme.textTheme.labelLarge?.copyWith(
+                        color: theme.colorScheme.onTertiaryContainer,
+                      ),
+                    ),
+                  ),
+              ],
             ),
-          ],
-          const Spacer(),
+          ),
           IconButton(
             tooltip: l.pickLocalDate,
             onPressed: () => _pickDate(context, local),
