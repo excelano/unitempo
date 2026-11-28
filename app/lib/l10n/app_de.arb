@@ -81,6 +81,7 @@
   "endOn": "An einem Datum",
   "every": "Alle",
   "finishInBrowser": "Melden Sie sich im Browser an und kehren Sie dann hierher zurück.",
+  "googleNeedsPlayServices": "Google-Konten brauchen die Google-Play-Dienste, die auf diesem Gerät fehlen.",
   "googleNotConfigured": "Dieser Build enthält keinen Google-Client; Google-Konten lassen sich nicht verbinden.",
   "invitationLanguage": "Sprache der Einladung",
   "invitationLanguageHelp": "Die Sprache der Zeitansage und des Hinweises in Einladungen. Eingeladene sprechen vielleicht nicht Ihre Sprache.",

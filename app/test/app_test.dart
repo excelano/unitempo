@@ -652,6 +652,56 @@ void main() {
     expect(find.text('iCloud verbinden'), findsOneWidget);
   });
 
+  testWidgets('Google is off on a phone without Play services', (tester) async {
+    final accounts = Accounts(
+      secrets: MemorySecretStore(),
+      clients: const {},
+      openBrowser: (_) async {},
+      googlePlay: FakeGooglePlay(isAvailable: false),
+    );
+    await accounts.load();
+    await pumpApp(tester, accounts: accounts);
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    final l = lookupAppLocalizations(const Locale('en'));
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, l.connectGoogle),
+          )
+          .onPressed,
+      isNull,
+    );
+    expect(find.text(l.googleNeedsPlayServices), findsOneWidget);
+    expect(find.text(l.googleNotConfigured), findsNothing);
+  });
+
+  testWidgets('a Play services sign-in does not send the user to a browser', (
+    tester,
+  ) async {
+    final play = FakeGooglePlay()..hold = Completer<void>();
+    final accounts = Accounts(
+      secrets: MemorySecretStore(),
+      clients: const {},
+      openBrowser: (_) async => fail('no browser on Play services'),
+      googlePlay: play,
+    );
+    await accounts.load();
+    await pumpApp(tester, accounts: accounts);
+    await tester.tap(find.byTooltip('Accounts'));
+    await tester.pumpAndSettle();
+    final l = lookupAppLocalizations(const Locale('en'));
+    await tester.tap(find.widgetWithText(FilledButton, l.connectGoogle));
+    await tester.pump();
+    expect(play.calls, ['authorize - prompt=true']);
+    expect(find.text(l.finishInBrowser), findsNothing);
+    expect(find.widgetWithText(TextButton, l.cancel), findsNothing);
+    play
+      ..cancelChooser = true
+      ..hold!.complete();
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('an iCloud sign-in iCloud refuses says so and keeps nothing', (
     tester,
   ) async {

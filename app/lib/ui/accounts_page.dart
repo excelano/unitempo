@@ -64,8 +64,9 @@ class _AccountsPageState extends State<AccountsPage> {
     final messenger = ScaffoldMessenger.of(context);
     final l = context.l10n;
     final cancel = Completer<void>();
+    final inBrowser = !(kind == AccountKind.google && accounts.usesGooglePlay);
     setState(() {
-      _cancel = cancel;
+      _cancel = inBrowser ? cancel : null;
       _connecting = kind;
     });
     try {
@@ -205,9 +206,7 @@ class _AccountsPageState extends State<AccountsPage> {
                   (AccountKind.microsoft, l.connectMicrosoft),
                 ])
                   FilledButton.icon(
-                    onPressed:
-                        !accounts.clients.containsKey(kind) ||
-                            _connecting != null
+                    onPressed: !accounts.canConnect(kind) || _connecting != null
                         ? null
                         : () => _connect(kind),
                     icon: _connecting == kind
@@ -259,11 +258,13 @@ class _AccountsPageState extends State<AccountsPage> {
                   ],
                 ),
               ),
-            if (!accounts.clients.containsKey(AccountKind.google))
+            if (!accounts.canConnect(AccountKind.google))
               Padding(
                 padding: const EdgeInsets.only(top: 8),
                 child: Text(
-                  l.googleNotConfigured,
+                  accounts.usesGooglePlay
+                      ? l.googleNeedsPlayServices
+                      : l.googleNotConfigured,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.error,
                   ),
