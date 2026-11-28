@@ -1,3 +1,9 @@
+unitempo (0.4.1) unstable; urgency=medium
+
+  * Preview the update a Google move sends to a meeting's attendees
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 27 Nov 2026 22:55:46 -0600
+
 unitempo (0.4.0) unstable; urgency=medium
 
   * Search events by title
