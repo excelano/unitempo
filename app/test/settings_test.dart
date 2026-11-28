@@ -75,4 +75,40 @@ void main() {
     expect(settings.place, isNull);
     expect(kept.values.containsKey('place'), isFalse);
   });
+
+  test('the last five zones used are kept, newest first', () async {
+    final kept = MemorySettingsStore();
+    final settings = Settings(kept: kept);
+    for (final zone in [
+      'Europe/Berlin',
+      'Asia/Tokyo',
+      'Asia/Kolkata',
+      'America/New_York',
+      'Europe/London',
+      'Australia/Sydney',
+      'Asia/Tokyo',
+    ]) {
+      settings.useZone(zone);
+    }
+    await settings.saved;
+    final again = Settings(kept: kept);
+    await again.load();
+    expect(again.recentZones, [
+      'Asia/Tokyo',
+      'Australia/Sydney',
+      'Europe/London',
+      'America/New_York',
+      'Asia/Kolkata',
+    ]);
+  });
+
+  test('recent zones can be cleared', () async {
+    final kept = MemorySettingsStore();
+    final settings = Settings(kept: kept)
+      ..useZone('Europe/Berlin')
+      ..clearRecentZones();
+    await settings.saved;
+    expect(settings.recentZones, isEmpty);
+    expect(kept.values['recentZones'], isEmpty);
+  });
 }

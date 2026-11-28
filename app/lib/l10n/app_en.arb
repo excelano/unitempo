@@ -412,7 +412,7 @@
     }
   },
   "yourAnswer": "Your answer",
-  "zoneNotKept": "Shown here only, never saved",
+  "zoneKeptOnDevice": "Never saved with an event. The last five are kept on this device.",
   "sendYourAnswer": "Send your answer",
   "answerTo": "To: {organizer}",
   "@answerTo": {
@@ -553,6 +553,9 @@
   "coordinatesHelp": "Degrees, north and east positive. Kept on this device, deleted when daylight is off.",
   "useCoordinates": "Use These",
   "useDeviceLocation": "Use This Device's Location",
+  "recentZones": "Recent time zones",
+  "recentZonesNone": "None yet. The editor keeps the last five zones picked for their time.",
+  "clearRecentZones": "Clear",
   "nowUtc": "Now {utc} UTC",
   "@nowUtc": {
     "placeholders": {

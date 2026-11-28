@@ -86,4 +86,41 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   });
+
+  group('recent zones', () {
+    testWidgets('a zone picked once is offered before anything is typed', (
+      tester,
+    ) async {
+      final scope = await pumpApp(tester);
+      await _newEventAt(tester, '2026-11-27T15:00Z');
+      expect(find.widgetWithText(ActionChip, 'Berlin'), findsNothing);
+      await _addZone(tester, 'Berlin', 'Berlin · Europe/Berlin');
+      expect(scope.settings.recentZones, ['Europe/Berlin']);
+      expect(find.widgetWithText(ActionChip, 'Berlin'), findsNothing);
+      await tester.tap(find.byTooltip('Clear Berlin'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.widgetWithText(ActionChip, 'Berlin'));
+      await tester.pumpAndSettle();
+      expect(find.byTooltip('Pick a time in Berlin'), findsOneWidget);
+    });
+
+    testWidgets('are cleared from the settings', (tester) async {
+      final scope = await pumpApp(tester);
+      scope.settings
+        ..useZone('Asia/Tokyo')
+        ..useZone('Europe/Berlin');
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Berlin, Tokyo'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('Clear'));
+      await tester.pumpAndSettle();
+      expect(scope.settings.recentZones, isEmpty);
+      expect(find.text('Berlin, Tokyo'), findsNothing);
+    });
+  });
 }

@@ -117,6 +117,21 @@ class SettingsPage extends StatelessWidget {
                 reading: scope.locator.reading,
                 unavailable: scope.locator.unavailable,
               ),
+            ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text(l.recentZones),
+              subtitle: Text(
+                settings.recentZones.isEmpty
+                    ? l.recentZonesNone
+                    : settings.recentZones.map(zoneCity).join(', '),
+              ),
+              trailing: TextButton(
+                onPressed: settings.recentZones.isEmpty
+                    ? null
+                    : settings.clearRecentZones,
+                child: Text(l.clearRecentZones),
+              ),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(l.courtesyLineSetting),

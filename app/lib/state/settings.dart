@@ -79,6 +79,7 @@ class Settings extends ChangeNotifier {
   bool _showWeekends = true;
   bool _daylight = false;
   Place? _place;
+  List<String> _recentZones = [];
   Set<String> _hiddenCalendars = {};
 
   /// Completes when the latest change is written.
@@ -108,6 +109,9 @@ class Settings extends ChangeNotifier {
         Place(latitude.toDouble(), longitude.toDouble(), pinned: pinned),
       _ => null,
     };
+    _recentZones = [
+      ...((values['recentZones'] as List?) ?? const []).cast<String>(),
+    ];
     _hiddenCalendars = {
       ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
     };
@@ -164,6 +168,20 @@ class Settings extends ChangeNotifier {
 
   static double _rounded(double degrees) => (degrees * 100).round() / 100;
 
+  static const recentZoneLimit = 5;
+
+  /// The counterpart zones last picked in the editor, newest first.
+  List<String> get recentZones => List.unmodifiable(_recentZones);
+
+  void useZone(String zone) => _set(
+    () => _recentZones = [
+      zone,
+      ..._recentZones.where((z) => z != zone),
+    ].take(recentZoneLimit).toList(),
+  );
+
+  void clearRecentZones() => _set(() => _recentZones = []);
+
   /// Whether the views and the conflict check include a calendar.
   bool shows(String accountId, String calendarId) =>
       !_hiddenCalendars.contains(_calendarKey(accountId, calendarId));
@@ -195,6 +213,7 @@ class Settings extends ChangeNotifier {
           'longitude': place.longitude,
           'pinned': place.pinned,
         },
+      'recentZones': _recentZones,
       'hiddenCalendars': [..._hiddenCalendars]..sort(),
     });
   }
