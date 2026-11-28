@@ -224,6 +224,60 @@ void main() {
     );
   });
 
+  testWidgets('with local days an evening event after midnight UTC stays '
+      'under its own day, above the next day\'s all-day events', (
+    tester,
+  ) async {
+    CalendarEvent event(
+      String title,
+      DateTime start,
+      DateTime end, {
+      bool allDay = false,
+    }) => CalendarEvent(
+      providerId: 'home/$title',
+      accountId: 'me@example.com',
+      calendarId: 'home',
+      title: title,
+      startUtc: start,
+      endUtc: end,
+      allDay: allDay,
+      userIsOrganizer: true,
+    );
+    await pumpApp(
+      tester,
+      store: CalendarStore([
+        _Events([
+          event(
+            'Holiday',
+            DateTime.utc(2026, 3, 12),
+            DateTime.utc(2026, 3, 13),
+            allDay: true,
+          ),
+          event(
+            'Evening call',
+            DateTime.utc(2026, 3, 12, 1),
+            DateTime.utc(2026, 3, 12, 2),
+          ),
+        ]),
+      ]),
+      localDays: true,
+    );
+    await tester.tap(find.text('Agenda'));
+    await tester.pumpAndSettle();
+    double y(Finder f) => tester.getCenter(f).dy;
+    final wednesday = find.text(
+      formatLongDate(DateTime.utc(2026, 3, 11), year: true),
+    );
+    final thursday = find.text(
+      formatLongDate(DateTime.utc(2026, 3, 12), year: true),
+    );
+    expect(wednesday, findsOneWidget);
+    expect(thursday, findsOneWidget);
+    expect(y(find.text('Evening call')), greaterThan(y(wednesday)));
+    expect(y(find.text('Evening call')), lessThan(y(thursday)));
+    expect(y(find.text('Holiday')), greaterThan(y(thursday)));
+  });
+
   testWidgets('turning local days on loads the evening of the last day shown', (
     tester,
   ) async {
