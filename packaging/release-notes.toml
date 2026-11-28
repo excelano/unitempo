@@ -2,18 +2,20 @@
 # language. The version must match the release being cut, or ship-winstore
 # stops.
 
-version = "0.1.7"
+version = "0.2.0"
 
 [locales."de-de"]
 whats-new = """
-Tageslicht: Eine Einstellung schattiert in der Tages- und Wochenansicht die Zeit von Sonnenaufgang bis -untergang und markiert den Sonnenhöchststand, am Standort des Geräts oder an eingegebenen Koordinaten.
-Der Beginn eines Termins lässt sich in Ihrer Ortszeit wählen oder in der Ihres Gegenübers, sobald dessen Zeitzone gewählt ist. Gespeichert und versendet wird er weiterhin in UTC.
-Beim Speichern eines Termins zeigt ein Balken, dass gespeichert wird.
+Tastenkürzel: Bild ↑ und Bild ↓ blättern im Kalender, Pos1 oder H springt zu heute, T, W, M und A wechseln die Ansicht, N legt einen neuen Termin an, und ? zeigt alle Kürzel. Im Termineditor speichert Strg+S, und Esc schließt ihn.
+Ziehen Sie in der Tages- oder Wochenansicht über freie Zeit, um einen Termin mit diesem Beginn und dieser Dauer anzulegen.
+Duplizieren Sie einen Termin, um einen ähnlichen anzulegen, ohne alles neu einzugeben.
+Eine Einstellung blendet die Wochenenden in der Wochenansicht aus. Ein Wochenendtag mit Terminen wird markiert.
 """
 
 [locales."en-us"]
 whats-new = """
-Daylight: a setting shades sunrise to sunset in the day and week views and marks solar noon, at the device's location or at coordinates you enter.
-An event's start can be picked in your local time, or in the other person's once their zone is chosen. It is still saved and sent in UTC.
-Saving an event shows a bar while it is saved.
+Keyboard shortcuts: Page Up and Page Down page the calendar, Home or T goes to today, D, W, M and A switch the view, N starts a new event, and ? lists them all. In the editor, Ctrl+S saves and Esc closes.
+Drag across empty time in the day or week view to create an event with that start and length.
+Duplicate an event to make a similar one without retyping it.
+A setting leaves weekends out of the week view, and a weekend day that holds events is marked.
 """
