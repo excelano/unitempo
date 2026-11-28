@@ -30,11 +30,22 @@ class AgendaView extends StatelessWidget {
     final zone = AppScope.of(context).deviceZone;
     final locale = context.timeLocale;
     final frame = context.dayFrame;
+    DateTime dayOf(CalendarEvent e) {
+      final start = e.allDay ? utcDay(e.startUtc) : frame.dayOf(e.startUtc);
+      return start.isBefore(from) ? from : start;
+    }
+
+    final listed = [for (final e in events) (day: dayOf(e), event: e)];
+    listed.sort(
+      (a, b) => a.day != b.day
+          ? a.day.compareTo(b.day)
+          : a.event.allDay != b.event.allDay
+          ? (a.event.allDay ? -1 : 1)
+          : a.event.startUtc.compareTo(b.event.startUtc),
+    );
     final rows = <Widget>[];
     DateTime? heading;
-    for (final e in events) {
-      final start = e.allDay ? utcDay(e.startUtc) : frame.dayOf(e.startUtc);
-      final day = start.isBefore(from) ? from : start;
+    for (final (:day, event: e) in listed) {
       if (day != heading) {
         heading = day;
         rows.add(
