@@ -2,20 +2,14 @@
 # language. The version must match the release being cut, or ship-winstore
 # stops.
 
-version = "0.3.0"
+version = "0.3.1"
 
 [locales."de-de"]
 whats-new = """
-Der Termineditor zeigt die Ortszeit von bis zu drei Gegenübern, jede in einer eigenen Zeile.
-Die zuletzt gewählten Zeitzonen stehen im Editor als Vorschläge bereit, bevor Sie etwas eingeben. Sie bleiben nur auf diesem Gerät und lassen sich in den Einstellungen leeren.
-Ein zweiter Knopf kopiert die Zeile „Zum Ansagen“ mit den Ortszeiten aller gewählten Zonen, etwa für einen Chat oder eine E-Mail.
-Eine Einstellung schattiert die Arbeitszeit der anderen Seite, Montag bis Freitag nach ihrer Uhr, in der Tages- und Wochenansicht.
+Die Arbeitszeit-Einstellung schattiert die Arbeitszeit in jeder Zeitzone, auch in Ihrer eigenen, die als erste angeboten wird. Solange keine Zone gewählt ist, sagt die Einstellung, dass eine fehlt.
 """
 
 [locales."en-us"]
 whats-new = """
-The event editor shows the local time of up to three counterparts, each on its own row.
-Time zones you picked recently are offered in the editor before you type. They stay on this device and can be cleared in Settings.
-A second button copies the line to say with the local time of every zone picked, for pasting into a chat or an email.
-A setting shades a counterpart's working hours, Monday to Friday on their clock, in the day and week views.
+The working hours setting shades working hours in any time zone, your own included, which is offered first. Until a zone is picked, the setting says one is needed.
 """
