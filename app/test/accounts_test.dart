@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:unitempo/accounts/accounts.dart';
+import 'package:unitempo/accounts/google_play.dart';
 import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/ui/accounts_page.dart';
@@ -17,6 +18,7 @@ const _multistatus = '<?xml version="1.0"?><multistatus xmlns="DAV:">';
 
 void main() {
   group('sign-in page', donePageTests);
+  group('on Play services', playServicesTests);
   final clients = {
     AccountKind.google: GoogleCalendarProvider.oauthClient(
       clientId: 'id',
@@ -672,5 +674,230 @@ void donePageTests() {
     expect(page, contains('href="com.excelano.unitempo://signed-in"'));
     expect(page, contains(l.returnToApp));
     expect(page, contains('charset="utf-8"'));
+  });
+}
+
+/// Play services as the tests need it: a token per account, a chooser that
+/// picks [chosen], and a record of every call.
+class FakeGooglePlay implements GooglePlayAuthorization {
+  FakeGooglePlay({this.isAvailable = true});
+
+  bool isAvailable;
+  String chosen = 'me@gmail.com';
+  bool cancelChooser = false;
+  final grants = <String, String>{};
+  final calls = <String>[];
+
+  @override
+  Future<bool> available() async => isAvailable;
+
+  @override
+  Future<String?> authorize({String? email, required bool prompt}) async {
+    calls.add('authorize ${email ?? '-'} prompt=$prompt');
+    if (email == null) {
+      if (cancelChooser) throw const OAuthException('cancelled');
+      return grants[chosen] ??= 'token-$chosen';
+    }
+    return grants[email];
+  }
+
+  @override
+  Future<void> clearToken(String token) async {
+    calls.add('clear $token');
+    grants.updateAll((_, t) => t == token ? '$token-renewed' : t);
+  }
+
+  @override
+  Future<void> revoke(String email) async {
+    calls.add('revoke $email');
+    grants.remove(email);
+  }
+}
+
+void playServicesTests() {
+  late FakeGooglePlay play;
+  late List<http.Request> sent;
+  var refused = <String>{};
+
+  http.Client google() => MockClient((request) async {
+    sent.add(request);
+    final token = request.headers['authorization']?.substring(7);
+    if (refused.contains(token)) return http.Response('{}', 401);
+    final owner = token
+        ?.replaceFirst('token-', '')
+        .replaceFirst('-renewed', '');
+    return http.Response(
+      jsonEncode({
+        'items': [
+          {'id': owner, 'primary': true, 'accessRole': 'owner'},
+        ],
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  });
+
+  setUp(() {
+    play = FakeGooglePlay();
+    sent = [];
+    refused = {};
+  });
+
+  Future<Accounts> loaded(SecretStore secrets) async {
+    final accounts = Accounts(
+      secrets: secrets,
+      clients: {
+        AccountKind.microsoft: MicrosoftCalendarProvider.oauthClient(
+          clientId: 'id',
+        ),
+      },
+      openBrowser: (_) async => fail('no browser on Play services'),
+      httpClient: google(),
+      googlePlay: play,
+    );
+    await accounts.load();
+    return accounts;
+  }
+
+  MemorySecretStore storing(List<Map<String, Object?>> calendars) =>
+      MemorySecretStore()
+        ..values['accounts'] = jsonEncode({'calendars': calendars});
+
+  List<Object?> storedCalendars(MemorySecretStore secrets) =>
+      (jsonDecode(secrets.values['accounts']!) as Map)['calendars'] as List;
+
+  GoogleCalendarProvider providerOf(Accounts accounts, String email) =>
+      accounts.accounts.firstWhere((a) => a.email == email).provider
+          as GoogleCalendarProvider;
+
+  test('connecting stores the address and no tokens', () async {
+    final secrets = MemorySecretStore();
+    final accounts = await loaded(secrets);
+    await accounts.connect(AccountKind.google);
+    expect(play.calls.first, 'authorize - prompt=true');
+    expect(storedCalendars(secrets), [
+      {'kind': 'google', 'email': 'me@gmail.com'},
+    ]);
+  });
+
+  test('each account asks for its own token without a prompt', () async {
+    play.grants.addAll({
+      'a@gmail.com': 'token-a@gmail.com',
+      'b@gmail.com': 'token-b@gmail.com',
+    });
+    final accounts = await loaded(
+      storing([
+        {'kind': 'google', 'email': 'a@gmail.com'},
+        {'kind': 'google', 'email': 'b@gmail.com'},
+      ]),
+    );
+    expect(
+      await providerOf(accounts, 'a@gmail.com').primaryCalendarId(),
+      'a@gmail.com',
+    );
+    expect(
+      await providerOf(accounts, 'b@gmail.com').primaryCalendarId(),
+      'b@gmail.com',
+    );
+    expect(
+      [for (final r in sent) r.headers['authorization']],
+      ['Bearer token-a@gmail.com', 'Bearer token-b@gmail.com'],
+    );
+    expect(play.calls, [
+      'authorize a@gmail.com prompt=false',
+      'authorize b@gmail.com prompt=false',
+    ]);
+  });
+
+  test('no grant reads as an error', () async {
+    final accounts = await loaded(
+      storing([
+        {'kind': 'google', 'email': 'a@gmail.com'},
+      ]),
+    );
+    await expectLater(
+      providerOf(accounts, 'a@gmail.com').primaryCalendarId(),
+      throwsA(
+        isA<OAuthException>().having((e) => e.code, 'code', 'not_authorized'),
+      ),
+    );
+    expect(sent, isEmpty);
+  });
+
+  test('a rejected token is cleared', () async {
+    play.grants['a@gmail.com'] = 'token-a@gmail.com';
+    refused = {'token-a@gmail.com'};
+    final accounts = await loaded(
+      storing([
+        {'kind': 'google', 'email': 'a@gmail.com'},
+      ]),
+    );
+    expect(
+      await providerOf(accounts, 'a@gmail.com').primaryCalendarId(),
+      'a@gmail.com',
+    );
+    expect(play.calls, [
+      'authorize a@gmail.com prompt=false',
+      'clear token-a@gmail.com',
+      'authorize a@gmail.com prompt=false',
+    ]);
+  });
+
+  test('stored tokens are ignored', () async {
+    play.grants['a@gmail.com'] = 'token-a@gmail.com';
+    final secrets = storing([
+      {
+        'kind': 'google',
+        'email': 'a@gmail.com',
+        'tokens': OAuthTokens(
+          accessToken: 'old',
+          refreshToken: 'r',
+          expiresAt: DateTime.utc(2000),
+        ).toJson(),
+      },
+    ]);
+    final accounts = await loaded(secrets);
+    await providerOf(accounts, 'a@gmail.com').primaryCalendarId();
+    expect([
+      for (final r in sent) r.url.host,
+    ], everyElement('www.googleapis.com'));
+    expect(sent.single.headers['authorization'], 'Bearer token-a@gmail.com');
+    await accounts.connect(AccountKind.google);
+    expect(storedCalendars(secrets), [
+      {'kind': 'google', 'email': 'a@gmail.com'},
+      {'kind': 'google', 'email': 'me@gmail.com'},
+    ]);
+  });
+
+  test('disconnect revokes the grant', () async {
+    play.grants['a@gmail.com'] = 'token-a@gmail.com';
+    final secrets = storing([
+      {'kind': 'google', 'email': 'a@gmail.com'},
+    ]);
+    final accounts = await loaded(secrets);
+    final account = accounts.accounts.single;
+    expect(accounts.revokesOnDisconnect(account), isTrue);
+    expect(await accounts.disconnect(account), isTrue);
+    expect(play.calls, ['revoke a@gmail.com']);
+    expect(storedCalendars(secrets), isEmpty);
+  });
+
+  test('a cancelled chooser adds nothing', () async {
+    play.cancelChooser = true;
+    final secrets = MemorySecretStore();
+    final accounts = await loaded(secrets);
+    await expectLater(
+      accounts.connect(AccountKind.google),
+      throwsA(isA<OAuthException>().having((e) => e.code, 'code', 'cancelled')),
+    );
+    expect(accounts.accounts, isEmpty);
+  });
+
+  test('without Play services Google cannot be connected', () async {
+    play.isAvailable = false;
+    final accounts = await loaded(MemorySecretStore());
+    expect(accounts.googlePlayAvailable, isFalse);
+    expect(accounts.canConnect(AccountKind.google), isFalse);
+    expect(accounts.canConnect(AccountKind.microsoft), isTrue);
   });
 }
