@@ -296,14 +296,16 @@ class Accounts extends ChangeNotifier {
   }
 
   Future<void> _connectThroughPlay(GooglePlayAuthorization play) async {
-    final token =
+    final grant =
         await play.authorize(prompt: true) ??
         (throw const OAuthException('not_authorized'));
-    final email = await GoogleCalendarProvider(
-      accountId: '',
-      accessToken: () async => token,
-      httpClient: httpClient,
-    ).primaryCalendarId();
+    final email =
+        grant.account ??
+        await GoogleCalendarProvider(
+          accountId: '',
+          accessToken: () async => grant.token,
+          httpClient: httpClient,
+        ).primaryCalendarId();
     _replace(_playAccount(email));
     await _save();
     notifyListeners();
@@ -316,7 +318,7 @@ class Accounts extends ChangeNotifier {
     GoogleCalendarProvider(
       accountId: email,
       accessToken: () async =>
-          await googlePlay!.authorize(email: email, prompt: false) ??
+          (await googlePlay!.authorize(email: email, prompt: false))?.token ??
           (throw const OAuthException('not_authorized')),
       rejectToken: googlePlay!.clearToken,
       httpClient: httpClient,

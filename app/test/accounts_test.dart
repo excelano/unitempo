@@ -744,6 +744,21 @@ void playServicesTests() {
     ]);
   });
 
+  test('the device\'s own name for the account is the one kept', () async {
+    play.accountName = 'Me@googlemail.com';
+    final secrets = MemorySecretStore();
+    final accounts = await loaded(secrets);
+    await accounts.connect(AccountKind.google);
+    expect(storedCalendars(secrets), [
+      {'kind': 'google', 'email': 'Me@googlemail.com'},
+    ]);
+    expect(
+      await providerOf(accounts, 'Me@googlemail.com').primaryCalendarId(),
+      'me@gmail.com',
+    );
+    expect(play.calls.last, 'authorize Me@googlemail.com prompt=false');
+  });
+
   test('each account asks for its own token without a prompt', () async {
     play.grants.addAll({
       'a@gmail.com': 'token-a@gmail.com',
