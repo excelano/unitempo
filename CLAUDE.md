@@ -9,6 +9,10 @@ The root `pubspec.yaml` is a pub workspace, with one `pubspec.lock` for every me
 - `packages/unitempo_core/` is pure Dart with no Flutter dependency: the time core in `lib/src/time/`, the domain model and the `CalendarProvider` interface in `lib/src/model/`, OAuth with PKCE and a loopback redirect in `lib/src/auth/`, an iCalendar reader and writer in `lib/src/ical/`, and one provider per service in `lib/src/providers/` (Google Calendar API, Microsoft Graph, iCloud over CalDAV). Its public API is exported from `lib/unitempo_core.dart`.
 - `app/` is the Flutter app, identifier `com.excelano.unitempo`. `lib/state/` holds the settings and the `CalendarStore` over every connected provider, `lib/sample/` an in-memory provider with sample events, and `lib/ui/` the screens. The icon is drawn in `packaging/icon/` and every platform's icon file is rendered from those SVGs, never edited by hand. The display name is the `appName` constant in `lib/app.dart`; the Linux window title in `linux/runner/my_application.cc` repeats it.
 
+## Platforms
+
+Unitempo ships on Linux and Windows, and Android and iOS (iPhone and iPad) follow on the same codebase, so every feature works by touch at phone width as well as with a mouse and keyboard: a keyboard shortcut repeats something on screen, a mouse gesture has a touch equivalent, and nothing new depends on the loopback redirect or on a desktop-only API without a path for the phones.
+
 ## Toolchain
 
 Flutter stable lives in `~/.local/share/flutter`, with `flutter` and `dart` linked into `~/.local/bin`. Material widgets come from the `material_ui` package and its localization delegates; `package:flutter/material.dart` and the Material and Cupertino delegates in `flutter_localizations` are deprecated in this Flutter and must not be used.
