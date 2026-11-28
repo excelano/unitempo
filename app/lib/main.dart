@@ -2,6 +2,7 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'accounts/accounts.dart';
+import 'accounts/google_play.dart';
 import 'accounts/secret_store.dart';
 import 'app.dart';
 import 'language.dart';
@@ -45,7 +47,7 @@ Future<void> main() async {
         settings.invitationLocale ??
         (appLanguage().languageCode == 'de' ? TimeLocale.de : TimeLocale.en),
     clients: {
-      if (_googleClientId.isNotEmpty)
+      if (_googleClientId.isNotEmpty && !Platform.isAndroid)
         AccountKind.google: GoogleCalendarProvider.oauthClient(
           clientId: _googleClientId,
           clientSecret: _googleClientSecret,
@@ -54,6 +56,7 @@ Future<void> main() async {
         clientId: _microsoftClientId,
       ),
     },
+    googlePlay: Platform.isAndroid ? ChannelGooglePlayAuthorization() : null,
     openBrowser: (url) async {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     },

@@ -19,9 +19,11 @@ class MainActivity : FlutterActivity() {
     private val pending = mutableListOf<Map<String, String>>()
     private var files: MethodChannel? = null
     private var dartReady = false
+    private val google = GoogleAuthorization(this)
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        google.register(flutterEngine.dartExecutor.binaryMessenger)
         files = MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.excelano.unitempo/files",
@@ -37,6 +39,12 @@ class MainActivity : FlutterActivity() {
             }
         }
         take(intent)
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!google.onActivityResult(requestCode, resultCode, data)) {
+            super.onActivityResult(requestCode, resultCode, data)
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
