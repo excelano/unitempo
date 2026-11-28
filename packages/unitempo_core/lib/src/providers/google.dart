@@ -16,7 +16,8 @@ const _api = 'https://www.googleapis.com/calendar/v3';
 
 /// Google Calendar API v3 for one signed-in account. Event ids carry their
 /// calendar, as `<calendar id, URI-encoded>/<event id>`.
-class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
+class GoogleCalendarProvider
+    implements CalendarProvider, FindsInvitations, MovesEvents {
   GoogleCalendarProvider({
     required this.accountId,
     required this.accessToken,
@@ -207,6 +208,18 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
             a['self'] == true ? {...a, 'responseStatus': status} : a,
         ],
       },
+    );
+  }
+
+  @override
+  Future<void> moveEvent(String id, String toCalendarId) async {
+    final (calendarId, eventId) = _split(id);
+    await _send(
+      'POST',
+      Uri.parse(
+        '${_events(calendarId, eventId)}/move',
+      ).replace(queryParameters: {'destination': toCalendarId}),
+      notify: false,
     );
   }
 

@@ -231,6 +231,35 @@ void main() {
     );
   });
 
+  test('moving an event or a series keeps it and notifies no one', () async {
+    const team = 'team@group.calendar.google.com';
+    Map<String, Object?> moved(http.Request r) => {
+      'id': r.url.pathSegments[r.url.pathSegments.length - 2],
+      'summary': 'Plan',
+      'start': {'dateTime': '2026-03-13T15:00:00Z'},
+      'end': {'dateTime': '2026-03-13T16:00:00Z'},
+      'organizer': {'email': _me, 'self': true},
+    };
+    final google = FakeGoogle({
+      'POST $_base/e1/move': moved,
+      'POST $_base/series1/move': moved,
+    });
+    final google1 = google.provider();
+    await google1.moveEvent('$_cal/e1', team);
+    await google1.moveEvent('$_cal/series1', team);
+    expect(
+      [
+        for (final r in google.requests)
+          (
+            r.url.pathSegments[r.url.pathSegments.length - 2],
+            r.url.queryParameters['destination'],
+            r.url.queryParameters['sendUpdates'],
+          ),
+      ],
+      [('e1', team, null), ('series1', team, null)],
+    );
+  });
+
   test('cancelling one occurrence deletes that instance only', () async {
     final google = FakeGoogle({
       'GET $_base/series1/instances': (r) {

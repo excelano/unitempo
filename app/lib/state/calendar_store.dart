@@ -157,6 +157,48 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
+  /// Whether moving [event] to [toCalendarId] keeps it as the same event,
+  /// which sends its attendees nothing. Otherwise a move makes the event
+  /// anew in the other calendar and cancels it in its own.
+  bool movesQuietly(CalendarEvent event, String toCalendarId) =>
+      calendar(toCalendarId)?.accountId == event.accountId &&
+      _provider(event) is MovesEvents;
+
+  /// Whether the whole series of [occurrence] can move to [toCalendarId]:
+  /// only as itself, within an account whose service moves events.
+  bool movesSeries(CalendarEvent occurrence, String toCalendarId) =>
+      occurrence.seriesId != null && movesQuietly(occurrence, toCalendarId);
+
+  /// Saves [content] on [event] and moves it to [toCalendarId]: as itself
+  /// where [movesQuietly], or else made anew there before it is cancelled
+  /// in its own calendar.
+  Future<void> move(
+    CalendarEvent event,
+    String toCalendarId,
+    EventContent content,
+  ) async {
+    final source = _provider(event);
+    if (movesQuietly(event, toCalendarId)) {
+      await source.updateEvent(event.providerId, content);
+      await (source as MovesEvents).moveEvent(event.providerId, toCalendarId);
+    } else {
+      await _providerOfCalendar(toCalendarId)
+          .createEvent(NewEvent(calendarId: toCalendarId, content: content));
+      await source.cancelEvent(event.providerId);
+    }
+    await _reload();
+  }
+
+  /// Moves the whole series of [occurrence] to [toCalendarId], where
+  /// [movesSeries].
+  Future<void> moveSeries(CalendarEvent occurrence, String toCalendarId) async {
+    await (_provider(occurrence) as MovesEvents).moveEvent(
+      occurrence.seriesId!,
+      toCalendarId,
+    );
+    await _reload();
+  }
+
   Future<void> respond(CalendarEvent event, Response response) async {
     await _provider(event).respond(event.providerId, response);
     await _reload();

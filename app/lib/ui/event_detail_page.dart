@@ -144,6 +144,38 @@ class _EventDetailPageState extends State<EventDetailPage> {
     if (done) navigator.pop();
   }
 
+  /// The calendars the whole series can move to as itself.
+  List<Calendar> get _seriesTargets {
+    final store = AppScope.of(context).store;
+    return [
+      if (_event.seriesId != null && _event.userIsOrganizer)
+        for (final c in store.writableCalendars)
+          if (c.id != _event.calendarId && store.movesSeries(_event, c.id)) c,
+    ];
+  }
+
+  Future<void> _moveSeries() async {
+    final store = AppScope.of(context).store;
+    final navigator = Navigator.of(context);
+    final target = await showDialog<Calendar>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: Text(context.l10n.moveSeriesTo),
+        children: [
+          for (final c in _seriesTargets)
+            SimpleDialogOption(
+              onPressed: () => Navigator.of(context).pop(c),
+              child: Text(c.name),
+            ),
+        ],
+      ),
+    );
+    if (target == null || !mounted) return;
+    if (await attempt(context, () => store.moveSeries(_event, target.id))) {
+      navigator.pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
@@ -307,6 +339,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       onPressed: () => _cancel(wholeSeries: true),
                       icon: const Icon(Icons.delete_sweep_outlined),
                       label: Text(l.cancelSeries),
+                    ),
+                  if (_seriesTargets.isNotEmpty)
+                    OutlinedButton.icon(
+                      onPressed: _moveSeries,
+                      icon: const Icon(Icons.drive_file_move_outline),
+                      label: Text(l.moveSeries),
                     ),
                 ],
                 if (!e.allDay)

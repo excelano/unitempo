@@ -6,7 +6,16 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../../app.dart';
 
-enum SendKind { invitation, update, cancel, cancelOccurrence, cancelSeries }
+enum SendKind {
+  invitation,
+  update,
+
+  /// A meeting made anew in another calendar and cancelled in its own.
+  move,
+  cancel,
+  cancelOccurrence,
+  cancelSeries,
+}
 
 /// Shows what the change sends, before anything is sent, and resolves to
 /// whether the user confirmed it. With no recipients it is a plain
@@ -22,6 +31,7 @@ Future<bool> showSendPreview(
   String? repeats,
   String? description,
   List<String> notes = const [],
+  String? explanation,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -35,6 +45,7 @@ Future<bool> showSendPreview(
       repeats: repeats,
       description: description,
       notes: notes,
+      explanation: explanation,
     ),
   );
   return confirmed ?? false;
@@ -51,6 +62,7 @@ class _SendPreview extends StatelessWidget {
     required this.repeats,
     required this.description,
     required this.notes,
+    required this.explanation,
   });
 
   final SendKind kind;
@@ -61,16 +73,24 @@ class _SendPreview extends StatelessWidget {
   final String? repeats, description;
   final List<String> notes;
 
+  /// Why the change sends what it does, above the provider's part.
+  final String? explanation;
+
   @override
   Widget build(BuildContext context) {
     final l = context.l10n;
     final theme = Theme.of(context);
     final sends = recipients.isNotEmpty;
-    final cancelling = kind != SendKind.invitation && kind != SendKind.update;
+    final cancelling = const {
+      SendKind.cancel,
+      SendKind.cancelOccurrence,
+      SendKind.cancelSeries,
+    }.contains(kind);
 
     final heading = switch (kind) {
       SendKind.invitation => l.previewInvitation,
       SendKind.update => l.previewUpdate,
+      SendKind.move => l.previewMove,
       SendKind.cancel => sends ? l.previewCancellation : l.confirmDelete,
       SendKind.cancelOccurrence => l.previewCancelOccurrence,
       SendKind.cancelSeries => l.previewCancelSeries,
@@ -131,6 +151,11 @@ class _SendPreview extends StatelessWidget {
                       ),
                     ],
                   ),
+                ),
+              if (explanation case final text?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(text),
                 ),
               if (sends)
                 Padding(

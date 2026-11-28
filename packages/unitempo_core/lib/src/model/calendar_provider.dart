@@ -45,6 +45,14 @@ abstract interface class CalendarProvider {
   Future<void> cancelOccurrence(String seriesId, DateTime occurrenceStartUtc);
 }
 
+/// A provider that moves an event between its own calendars as the same
+/// event, so its attendees are sent nothing.
+abstract interface class MovesEvents {
+  /// Moves the event, or the whole series by its series id, to
+  /// [toCalendarId] in the same account.
+  Future<void> moveEvent(String id, String toCalendarId);
+}
+
 /// A provider whose invitations from outside organizers are answered by
 /// mail ([CalendarEvent.answerByMail]): Unitempo sends the answer and the
 /// provider keeps it on the event.

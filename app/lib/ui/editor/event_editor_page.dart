@@ -316,6 +316,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
     final locale = _invitationLocale!;
     final emails = _emails;
     final recurrence = _validRecurrence;
+    final editing = widget.editing;
+    final moving = editing != null && _calendarId != editing.calendarId;
+    final reinvites = moving && !store.movesQuietly(editing, _calendarId!);
     final content = EventContent(
       title: _title.text.trim(),
       startUtc: _start,
@@ -330,7 +333,17 @@ class _EventEditorPageState extends State<EventEditorPage> {
     if (emails.isNotEmpty) {
       final confirmed = await showSendPreview(
         context,
-        kind: _editing ? SendKind.update : SendKind.invitation,
+        kind: reinvites
+            ? SendKind.move
+            : _editing
+            ? SendKind.update
+            : SendKind.invitation,
+        explanation: reinvites
+            ? context.l10n.previewMoveExplained(
+                store.calendar(_calendarId!)!.name,
+                store.calendar(editing.calendarId)?.name ?? '',
+              )
+            : null,
         title: content.title,
         startUtc: content.startUtc,
         endUtc: content.endUtc,
@@ -346,8 +359,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
     setState(() => _saving = true);
     final saved = await attempt(
       context,
-      () => _editing
-          ? store.update(widget.editing!, content)
+      () => moving
+          ? store.move(editing, _calendarId!, content)
+          : editing != null
+          ? store.update(editing, content)
           : store.create(
               NewEvent(
                 calendarId: _calendarId!,
@@ -362,6 +377,13 @@ class _EventEditorPageState extends State<EventEditorPage> {
     }
     navigator.pop(true);
   }
+
+  /// Whether a meeting being edited would lose its attendees in [calendar],
+  /// whose server sends no invitations, so it is not offered as a move.
+  bool _movingMeetingLosesAttendees(Calendar calendar) =>
+      (widget.editing?.attendees.isNotEmpty ?? false) &&
+      !calendar.canInvite &&
+      calendar.id != widget.editing!.calendarId;
 
   bool get _canSave =>
       _title.text.trim().isNotEmpty &&
@@ -561,15 +583,16 @@ class _EventEditorPageState extends State<EventEditorPage> {
         ),
         items: [
           for (final c in store.writableCalendars)
-            DropdownMenuItem(
-              value: c.id,
-              child: Text(
-                calendarLabel(c, manyAccounts: store.manyAccounts),
-                overflow: TextOverflow.ellipsis,
+            if (!_movingMeetingLosesAttendees(c))
+              DropdownMenuItem(
+                value: c.id,
+                child: Text(
+                  calendarLabel(c, manyAccounts: store.manyAccounts),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
         ],
-        onChanged: _editing ? null : (id) => setState(() => _calendarId = id),
+        onChanged: (id) => setState(() => _calendarId = id),
       ),
       gap,
       TextField(

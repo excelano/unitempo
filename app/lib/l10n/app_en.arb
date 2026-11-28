@@ -279,6 +279,20 @@
   "previewSubject": "Title",
   "previewTo": "To",
   "previewUpdate": "Send this update?",
+  "previewMove": "Move this meeting?",
+  "moveSeries": "Move series",
+  "moveSeriesTo": "Move the whole series to",
+  "previewMoveExplained": "The meeting cannot move to {to} as it is, so each attendee gets a new invitation from {to} and a cancellation of the meeting in {from}.",
+  "@previewMoveExplained": {
+    "placeholders": {
+      "to": {
+        "type": "String"
+      },
+      "from": {
+        "type": "String"
+      }
+    }
+  },
   "previewWhen": "When",
   "previous": "Previous",
   "noAnswerWithin": "no answer within {seconds} seconds",
