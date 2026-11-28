@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../../app.dart';
+import '../calendar_colors.dart';
 import '../event_style.dart';
 
 /// An event drawn in the day and week grids.
@@ -16,7 +17,11 @@ class EventBlock extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (fill, ink) = calendarColors(context, event.calendarId);
+    final (fill, ink) = calendarColors(
+      context,
+      event.accountId,
+      event.calendarId,
+    );
     final scheme = Theme.of(context).colorScheme;
     final awaiting = event.awaitingAnswer;
     final declined = event.userResponse == Response.declined;

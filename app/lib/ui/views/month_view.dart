@@ -6,7 +6,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../../app.dart';
 import '../days.dart';
-import '../event_style.dart';
+import '../calendar_colors.dart';
 
 const _shownPerDay = 3;
 
@@ -174,7 +174,11 @@ class _MonthEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (fill, ink) = calendarColors(context, event.calendarId);
+    final (fill, ink) = calendarColors(
+      context,
+      event.accountId,
+      event.calendarId,
+    );
     final declined = event.userResponse == Response.declined;
     return InkWell(
       onTap: () => onEvent(event),

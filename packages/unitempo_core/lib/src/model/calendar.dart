@@ -9,6 +9,7 @@ final class Calendar {
     required this.writable,
     this.canInvite = true,
     bool? canInviteToSeries,
+    this.color,
   }) : canInviteToSeries = canInviteToSeries ?? canInvite;
 
   final String id, accountId, name;
@@ -22,4 +23,8 @@ final class Calendar {
   /// single meeting, as cPanel's does, which takes a series without
   /// attendees only.
   final bool canInviteToSeries;
+
+  /// The colour the service gives the calendar, as an opaque 0xAARRGGBB, or
+  /// null where it gives none.
+  final int? color;
 }

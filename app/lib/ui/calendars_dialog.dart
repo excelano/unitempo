@@ -2,10 +2,11 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'package:material_ui/material_ui.dart';
+import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
 import 'calendar_label.dart';
-import 'event_style.dart';
+import 'calendar_colors.dart';
 
 /// Every connected calendar under its account, each with a checkbox that
 /// shows or hides it.
@@ -42,9 +43,17 @@ Future<void> showCalendarsDialog(BuildContext context) => showDialog<void>(
                           horizontal: 24,
                         ),
                         controlAffinity: ListTileControlAffinity.leading,
-                        secondary: CircleAvatar(
-                          radius: 6,
-                          backgroundColor: calendarColors(context, c.id).$1,
+                        secondary: IconButton(
+                          tooltip: l.calendarColor(c.name),
+                          onPressed: () => _pickColor(context, c),
+                          icon: CircleAvatar(
+                            radius: 9,
+                            backgroundColor: calendarColors(
+                              context,
+                              c.accountId,
+                              c.id,
+                            ).$1,
+                          ),
                         ),
                         title: Text(c.name),
                         value: scope.settings.shows(c.accountId, c.id),
@@ -69,3 +78,71 @@ Future<void> showCalendarsDialog(BuildContext context) => showDialog<void>(
     );
   },
 );
+
+/// The swatches a calendar can be given, and a way back to its own color.
+Future<void> _pickColor(BuildContext context, Calendar calendar) =>
+    showDialog<void>(
+      context: context,
+      builder: (context) {
+        final l = context.l10n;
+        final settings = AppScope.of(context).settings;
+        final chosen = settings.calendarColor(calendar.accountId, calendar.id);
+        final current = baseColor(calendar, override: chosen);
+        final names = [
+          l.swatchRed,
+          l.swatchOrange,
+          l.swatchAmber,
+          l.swatchLime,
+          l.swatchGreen,
+          l.swatchTeal,
+          l.swatchBlue,
+          l.swatchNavy,
+          l.swatchPurple,
+          l.swatchPink,
+          l.swatchBrown,
+          l.swatchGrey,
+        ];
+        void choose(int? color) {
+          settings.colorCalendar(calendar.accountId, calendar.id, color);
+          Navigator.of(context).pop();
+        }
+
+        return AlertDialog(
+          title: Text(l.calendarColor(calendar.name)),
+          content: SizedBox(
+            width: 280,
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final (i, swatch) in calendarSwatches.indexed)
+                  IconButton(
+                    tooltip: names[i],
+                    onPressed: () => choose(swatch),
+                    style: IconButton.styleFrom(
+                      backgroundColor: Color(swatch),
+                      fixedSize: const Size(48, 48),
+                    ),
+                    icon: Icon(
+                      Icons.check,
+                      color: current == swatch
+                          ? blockColors(swatch, Brightness.light).$2
+                          : Colors.transparent,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: chosen == null ? null : () => choose(null),
+              child: Text(
+                calendar.color == null
+                    ? l.calendarAutomaticColor
+                    : l.calendarOwnColor,
+              ),
+            ),
+          ],
+        );
+      },
+    );

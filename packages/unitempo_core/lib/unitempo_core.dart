@@ -10,6 +10,7 @@ export 'src/time/recurrence.dart';
 export 'src/time/working_hours.dart';
 export 'src/sun/sun.dart';
 export 'src/model/calendar.dart';
+export 'src/model/calendar_color.dart';
 export 'src/model/calendar_event.dart';
 export 'src/model/calendar_provider.dart';
 export 'src/auth/oauth.dart';

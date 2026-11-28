@@ -97,6 +97,7 @@ void main() {
                   'id': _shared,
                   'name': 'Team',
                   'canEdit': false,
+                  'hexColor': '',
                   'owner': {'address': 'boss@contoso.com'},
                 },
               ],
@@ -108,6 +109,7 @@ void main() {
                   'name': 'Calendar',
                   'canEdit': true,
                   'isDefaultCalendar': true,
+                  'hexColor': '#4a8bd6',
                   'owner': {'address': _me, 'name': 'Me'},
                 },
               ],
@@ -123,6 +125,7 @@ void main() {
         [for (final c in list) (c.id, c.name, c.writable)],
         [(_main, 'Calendar', true), (_shared, 'Team', false)],
       );
+      expect([for (final c in list) c.color], [0xFF4A8BD6, null]);
       expect(list.first.accountId, _me);
       expect(graph.requests.first.headers['authorization'], 'Bearer token-1');
     });

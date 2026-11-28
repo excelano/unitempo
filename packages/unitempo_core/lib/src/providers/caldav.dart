@@ -13,6 +13,7 @@ import '../ical/invitation.dart';
 import '../mail/imip.dart';
 import '../mail/mail.dart';
 import '../model/calendar.dart';
+import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import '../time/recurrence.dart';
@@ -21,6 +22,7 @@ import 'remembered.dart';
 
 const _davNs = 'DAV:';
 const _caldavNs = 'urn:ietf:params:xml:ns:caldav';
+const _appleNs = 'http://apple.com/ns/ical/';
 
 /// A calendar account on a CalDAV server (RFC 4791), signed in with a user
 /// name and password, found from the server's address through
@@ -123,6 +125,7 @@ class CalDavCalendarProvider
         writable: c.writable,
         canInvite: (await _discover()).schedules,
         canInviteToSeries: _invitesToSeries(await _discover()),
+        color: c.color,
       ),
   ];
 
@@ -884,7 +887,7 @@ class CalDavCalendarProvider
       depth: '1',
       body: _propfind(
         '<d:displayname/><d:resourcetype/><c:supported-calendar-component-set/>'
-        '<d:current-user-privilege-set/>',
+        '<d:current-user-privilege-set/><a:calendar-color/>',
       ),
     );
     return [
@@ -911,6 +914,9 @@ class CalDavCalendarProvider
                         }.contains(e.localName),
                       ) ??
                   true,
+              parseCalendarColor(
+                _prop(item, 'calendar-color', _appleNs)?.innerText,
+              ),
             ),
     ];
   }
@@ -918,7 +924,7 @@ class CalDavCalendarProvider
   Future<_DavCalendar> _calendar(String path) async =>
       (await _calendars()).firstWhere(
         (c) => c.path == path,
-        orElse: () => _DavCalendar(path, path, true),
+        orElse: () => _DavCalendar(path, path, true, null),
       );
 
   Future<(String, String?)> _get(_Account account, _Ref ref) async {
@@ -999,10 +1005,11 @@ final class _Account {
 }
 
 final class _DavCalendar {
-  const _DavCalendar(this.path, this.name, this.writable);
+  const _DavCalendar(this.path, this.name, this.writable, this.color);
 
   final String path, name;
   final bool writable;
+  final int? color;
 }
 
 final class _Ref {
@@ -1082,7 +1089,8 @@ bool _holdsEvents(_DavResponse item) {
 
 String _propfind(String props) =>
     '<?xml version="1.0" encoding="UTF-8"?>'
-    '<d:propfind xmlns:d="DAV:" xmlns:c="$_caldavNs"><d:prop>$props</d:prop>'
+    '<d:propfind xmlns:d="DAV:" xmlns:c="$_caldavNs" xmlns:a="$_appleNs">'
+    '<d:prop>$props</d:prop>'
     '</d:propfind>';
 
 String _lastSegment(String href) => Uri.decodeComponent(

@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import '../auth/oauth.dart';
 import '../model/calendar.dart';
+import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import '../time/recurrence.dart';
@@ -81,6 +82,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
         accountId: accountId,
         name: c['name'] as String? ?? '',
         writable: c['canEdit'] == true,
+        color: parseCalendarColor(c['hexColor'] as String?),
       ),
   ];
 

@@ -53,6 +53,28 @@
   "connectGoogle": "Connect a Google account",
   "connectMicrosoft": "Connect a Microsoft account",
   "copy": "Copy",
+  "calendarColor": "Color of {calendar}",
+  "@calendarColor": {
+    "placeholders": {
+      "calendar": {
+        "type": "String"
+      }
+    }
+  },
+  "calendarOwnColor": "Use the calendar's own color",
+  "calendarAutomaticColor": "Use the automatic color",
+  "swatchRed": "Red",
+  "swatchOrange": "Orange",
+  "swatchAmber": "Amber",
+  "swatchLime": "Lime",
+  "swatchGreen": "Green",
+  "swatchTeal": "Teal",
+  "swatchBlue": "Blue",
+  "swatchNavy": "Navy",
+  "swatchPurple": "Purple",
+  "swatchPink": "Pink",
+  "swatchBrown": "Brown",
+  "swatchGrey": "Gray",
   "copyWithLocalTimes": "Copy with local times",
   "courtesyLineSetting": "Add a UTC note to invitations",
   "daysUnit": "{count, plural, =1{day} other{days}}",

@@ -21,6 +21,7 @@ final _calendarList = [
         'accessRole': 'owner',
         'primary': true,
         'selected': true,
+        'backgroundColor': '#9fe1e7',
       },
       {
         'id': 'hidden@group.calendar.google.com',
@@ -187,6 +188,10 @@ void main() {
         (_team, 'Team (shared)', false),
         (_feed, 'School', false),
       ],
+    );
+    expect(
+      [for (final c in calendars) c.color],
+      [0xFF9FE1E7, null, null, null],
     );
   });
 

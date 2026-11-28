@@ -6,6 +6,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../../app.dart';
 import '../days.dart';
+import '../calendar_colors.dart';
 import '../event_style.dart';
 
 /// The events ahead, one heading per day that has any.
@@ -48,7 +49,7 @@ class AgendaView extends StatelessWidget {
           ),
         );
       }
-      final (fill, ink) = calendarColors(context, e.calendarId);
+      final (fill, ink) = calendarColors(context, e.accountId, e.calendarId);
       rows.add(
         ListTile(
           onTap: () => onEvent(e),

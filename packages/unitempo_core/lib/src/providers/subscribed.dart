@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import '../ical/expand.dart';
 import '../ical/ical.dart';
 import '../model/calendar.dart';
+import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 
@@ -62,6 +63,10 @@ class SubscribedCalendarProvider implements CalendarProvider {
         name: feed.calendar.text('X-WR-CALNAME') ?? url.host,
         writable: false,
         canInvite: false,
+        color: parseCalendarColor(
+          feed.calendar.text('X-APPLE-CALENDAR-COLOR') ??
+              feed.calendar.text('COLOR'),
+        ),
       ),
     ];
   }

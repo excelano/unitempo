@@ -57,9 +57,11 @@ String _calendarResponse(
   bool write = true,
   String comp = 'VEVENT',
   String extraType = '',
+  String? color,
 }) =>
     '<response><href>$href</href><propstat><prop>'
     '<displayname>$name</displayname>'
+    '${color == null ? '' : '<calendar-color xmlns="http://apple.com/ns/ical/">$color</calendar-color>'}'
     '<resourcetype><collection/>'
     '${calendar ? '<calendar xmlns="urn:ietf:params:xml:ns:caldav"/>' : ''}'
     '$extraType</resourcetype>'
@@ -120,7 +122,7 @@ Map<String, Answer Function(http.Request)> _discovery() => {
     207,
     _multistatus(
       _calendarResponse('/1/calendars/', 'Me', calendar: false) +
-          _calendarResponse(_home, 'Home') +
+          _calendarResponse(_home, 'Home', color: '#FF2968FF') +
           _calendarResponse(_family, 'Family', write: false) +
           _calendarResponse('/1/calendars/tasks/', 'Reminders', comp: 'VTODO') +
           _calendarResponse(
@@ -279,6 +281,8 @@ void main() {
         [for (final c in calendars) (c.id, c.name, c.writable)],
         [(_home, 'Home', true), (_family, 'Family', false)],
       );
+      expect([for (final c in calendars) c.color], [0xFFFF2968, null]);
+      expect(dav.requests.last.body, contains('calendar-color'));
       expect(dav.requests.last.url.host, 'p1-caldav.example.com');
       expect(
         dav.requests.first.headers['authorization'],

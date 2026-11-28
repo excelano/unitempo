@@ -110,8 +110,22 @@ void main() {
     expect(calendar.name, 'School');
     expect(calendar.writable, isFalse);
     expect(calendar.canInvite, isFalse);
+    expect(calendar.color, isNull);
     expect(feed.accountId, 'https://feeds.example.org/school.ics');
     expect(server.requests.single.url.scheme, 'https');
+  });
+
+  test('a feed gives its colour as Apple or RFC 7986 writes it', () async {
+    server.feed = _feed().replaceFirst(
+      'X-WR-CALNAME:School\r\n',
+      'X-WR-CALNAME:School\r\nX-APPLE-CALENDAR-COLOR:#0B8043\r\n',
+    );
+    expect((await subscribe().listCalendars()).single.color, 0xFF0B8043);
+    server.feed = _feed().replaceFirst(
+      'X-WR-CALNAME:School\r\n',
+      'X-WR-CALNAME:School\r\nCOLOR:turquoise\r\n',
+    );
+    expect((await subscribe().listCalendars()).single.color, 0xFF40E0D0);
   });
 
   test('a feed without a name is named by its host', () async {

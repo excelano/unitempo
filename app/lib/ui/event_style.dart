@@ -6,19 +6,6 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../app.dart';
 
-/// The fill and text colors of a calendar, by its place in the list.
-(Color, Color) calendarColors(BuildContext context, String calendarId) {
-  final scheme = Theme.of(context).colorScheme;
-  final palette = [
-    (scheme.primaryContainer, scheme.onPrimaryContainer),
-    (scheme.tertiaryContainer, scheme.onTertiaryContainer),
-    (scheme.secondaryContainer, scheme.onSecondaryContainer),
-  ];
-  final calendars = AppScope.of(context).store.calendars;
-  final index = calendars.indexWhere((c) => c.id == calendarId);
-  return palette[index < 0 ? 0 : index % palette.length];
-}
-
 IconData attendeeStatusIcon(AttendeeStatus status) => switch (status) {
   AttendeeStatus.accepted => Icons.check_circle_outline,
   AttendeeStatus.tentative => Icons.help_outline,

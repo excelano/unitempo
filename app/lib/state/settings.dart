@@ -85,6 +85,7 @@ class Settings extends ChangeNotifier {
   int _workStart = 9 * 60;
   int _workEnd = 17 * 60;
   Set<String> _hiddenCalendars = {};
+  Map<String, int> _calendarColors = {};
 
   /// Completes when the latest change is written.
   Future<void> saved = Future.value();
@@ -122,6 +123,9 @@ class Settings extends ChangeNotifier {
     _workEnd = values['workEnd'] as int? ?? 17 * 60;
     _hiddenCalendars = {
       ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
+    };
+    _calendarColors = {
+      ...((values['calendarColors'] as Map?) ?? const {}).cast<String, int>(),
     };
     notifyListeners();
   }
@@ -216,6 +220,17 @@ class Settings extends ChangeNotifier {
         : _hiddenCalendars.add(_calendarKey(accountId, calendarId)),
   );
 
+  /// The colour the user gave a calendar, as 0xAARRGGBB, or null to show
+  /// its own.
+  int? calendarColor(String accountId, String calendarId) =>
+      _calendarColors[_calendarKey(accountId, calendarId)];
+
+  void colorCalendar(String accountId, String calendarId, int? color) => _set(
+    () => color == null
+        ? _calendarColors.remove(_calendarKey(accountId, calendarId))
+        : _calendarColors[_calendarKey(accountId, calendarId)] = color,
+  );
+
   static String _calendarKey(String accountId, String calendarId) =>
       '$accountId $calendarId';
 
@@ -243,6 +258,7 @@ class Settings extends ChangeNotifier {
       'workStart': _workStart,
       'workEnd': _workEnd,
       'hiddenCalendars': [..._hiddenCalendars]..sort(),
+      'calendarColors': _calendarColors,
     });
   }
 }

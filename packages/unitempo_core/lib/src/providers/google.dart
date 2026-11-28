@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import '../auth/oauth.dart';
 import '../model/calendar.dart';
+import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import 'remembered.dart';
@@ -70,6 +71,7 @@ class GoogleCalendarProvider implements CalendarProvider, FindsInvitations {
         accountId: accountId,
         name: (c['summaryOverride'] ?? c['summary'] ?? c['id'])! as String,
         writable: _writable(c),
+        color: parseCalendarColor(c['backgroundColor'] as String?),
       ),
   ];
 
