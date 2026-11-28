@@ -1,3 +1,11 @@
+unitempo (0.4.0) unstable; urgency=medium
+
+  * Search events by title
+  * Move an event to another calendar
+  * Show each calendar's own color, and let you pick another
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 27 Nov 2026 22:35:47 -0600
+
 unitempo (0.3.1) unstable; urgency=medium
 
   * Working hours can follow any time zone, your own included
