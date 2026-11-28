@@ -213,6 +213,66 @@ void main() {
     expect(await provider().primaryCalendarId(), _me);
   });
 
+  group('a rejected token', () {
+    late List<String> sent;
+    late List<String> rejected;
+
+    GoogleCalendarProvider rejecting({
+      required Set<String> refused,
+      bool handBack = true,
+    }) {
+      sent = [];
+      rejected = [];
+      final tokens = ['stale', 'fresh'];
+      final client = MockClient((request) async {
+        final token = request.headers['authorization']!.substring(7);
+        sent.add(token);
+        if (refused.contains(token)) return http.Response('{}', 401);
+        return http.Response(
+          jsonEncode({..._calendarList.first}..remove('nextPageToken')),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      });
+      return GoogleCalendarProvider(
+        accountId: _me,
+        accessToken: () async => tokens.removeAt(0),
+        rejectToken: handBack ? (token) async => rejected.add(token) : null,
+        httpClient: client,
+      );
+    }
+
+    test('is handed back and the request sent once more', () async {
+      final google = rejecting(refused: {'stale'});
+      expect(await google.primaryCalendarId(), _me);
+      expect(rejected, ['stale']);
+      expect(sent, ['stale', 'fresh']);
+    });
+
+    test('is not retried without rejectToken', () async {
+      final google = rejecting(refused: {'stale'}, handBack: false);
+      await expectLater(
+        google.primaryCalendarId(),
+        throwsA(
+          isA<ProviderException>().having((e) => e.statusCode, 'status', 401),
+        ),
+      );
+      expect(sent, ['stale']);
+    });
+
+    test('a second 401 surfaces', () async {
+      final google = rejecting(refused: {'stale', 'fresh'});
+      await expectLater(
+        google.primaryCalendarId(),
+        throwsA(
+          isA<ProviderException>().having((e) => e.statusCode, 'status', 401),
+        ),
+      );
+      expect(sent, ['stale', 'fresh']);
+      expect(rejected, ['stale']);
+    });
+  });
+
   group('events', () {
     late List<CalendarEvent> events;
     late GoogleCalendarProvider google;
