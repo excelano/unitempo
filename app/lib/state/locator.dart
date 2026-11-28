@@ -10,11 +10,15 @@ typedef ReadLocation = Future<({double latitude, double longitude})?> Function({
   required bool ask,
 });
 
+/// The device's position request still waiting for an answer.
+Future<Position>? _position;
+
 /// The device's position, or null when it is off, refused or takes longer
 /// than ten seconds. Permission is asked for only when [ask] is set, since
 /// on Android the dialog itself brings the app back to the front.
-/// GeoClue without a source never answers, and geolocator's own time limit
-/// does not end that wait on Linux.
+/// GeoClue without an agent never answers, and neither a time limit here nor
+/// geolocator's own ends that request on Linux, so a request still waiting
+/// is waited on again rather than joined by another.
 Future<({double latitude, double longitude})?> readDeviceLocation({
   required bool ask,
 }) async {
@@ -28,9 +32,14 @@ Future<({double latitude, double longitude})?> readDeviceLocation({
         permission == LocationPermission.deniedForever) {
       return null;
     }
-    final position = await Geolocator.getCurrentPosition(
-      locationSettings: const LocationSettings(accuracy: LocationAccuracy.low),
-    ).timeout(const Duration(seconds: 10));
+    final position =
+        await (_position ??= Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.low,
+          ),
+        ).whenComplete(() => _position = null)).timeout(
+          const Duration(seconds: 10),
+        );
     return (latitude: position.latitude, longitude: position.longitude);
   } catch (_) {
     return null;
@@ -46,23 +55,40 @@ class Locator extends ChangeNotifier {
   final ReadLocation _read;
   bool _unavailable = false;
 
+  /// The reading out, whether it asks for permission, and how many have
+  /// been started, so that only the newest one is taken.
+  Future<void>? _reading;
+  bool _asking = false;
+  int _started = 0;
+
   /// Whether the last reading gave no location.
   bool get unavailable => _unavailable;
 
   /// Reads the device again at launch and on return, without asking for
-  /// permission, unless the place was entered by hand.
+  /// permission, unless the place was entered by hand. A reading already out
+  /// is shared.
   Future<void> refresh() async {
     if (!_follows) return;
-    final reading = await _read(ask: false);
-    if (_follows) _take(reading);
+    await (_reading ?? _start(ask: false));
   }
 
   /// Reads the device at the user's request, asking for permission. An
-  /// entered place is replaced only once the device gives one.
+  /// entered place is replaced only once the device gives one. A reading
+  /// already out is shared only if it asks too.
   Future<void> useDevice() async {
     if (!_settings.daylight) return;
-    final reading = await _read(ask: true);
-    if (_settings.daylight) _take(reading);
+    final reading = _reading;
+    await (reading != null && _asking ? reading : _start(ask: true));
+  }
+
+  Future<void> _start({required bool ask}) {
+    final number = ++_started;
+    _asking = ask;
+    return _reading = _read(ask: ask).then((reading) {
+      if (number != _started) return;
+      _reading = null;
+      if (ask ? _settings.daylight : _follows) _take(reading);
+    });
   }
 
   void _take(({double latitude, double longitude})? reading) {

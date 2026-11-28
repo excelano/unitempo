@@ -1,11 +1,34 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
 import 'package:unitempo/state/locator.dart';
 import 'package:unitempo/state/settings.dart';
 
 const _houston = (latitude: 29.7604, longitude: -95.3698);
+const _berlin = (latitude: 52.52, longitude: 13.40);
+
+/// A device whose position request never answers, as GeoClue without an
+/// agent does.
+class _SilentDevice extends GeolocatorPlatform {
+  var requests = 0;
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+
+  @override
+  Future<Position> getCurrentPosition({LocationSettings? locationSettings}) {
+    requests++;
+    return Completer<Position>().future;
+  }
+}
 
 void main() {
   test('a reading fills the place while daylight is on', () async {
@@ -120,5 +143,89 @@ void main() {
     await locator.useDevice();
     expect(settings.place, const Place(52.52, 13.40, pinned: true));
     expect(locator.unavailable, isTrue);
+  });
+
+  testWidgets('a device that never answers holds one request, however often '
+      'it is read', (tester) async {
+    final device = _SilentDevice();
+    GeolocatorPlatform.instance = device;
+    for (var i = 0; i < 3; i++) {
+      final reading = readDeviceLocation(ask: false);
+      await tester.pump(const Duration(seconds: 11));
+      expect(await reading, isNull);
+    }
+    expect(device.requests, 1);
+  });
+
+  test('a refresh while a reading is out shares it', () async {
+    final settings = Settings()..daylight = true;
+    final device = Completer<({double latitude, double longitude})?>();
+    var reads = 0;
+    final locator = Locator(
+      settings,
+      read: ({required ask}) {
+        reads++;
+        return device.future;
+      },
+    );
+    final first = locator.refresh();
+    final second = locator.refresh();
+    device.complete(_houston);
+    await Future.wait([first, second]);
+    expect(reads, 1);
+    expect(settings.place, const Place(29.76, -95.37));
+  });
+
+  test(
+    'choosing the device twice while it is asked shares the reading',
+    () async {
+      final settings = Settings()..daylight = true;
+      final device = Completer<({double latitude, double longitude})?>();
+      var reads = 0;
+      final locator = Locator(
+        settings,
+        read: ({required ask}) {
+          reads++;
+          return device.future;
+        },
+      );
+      final first = locator.useDevice();
+      final second = locator.useDevice();
+      device.complete(_houston);
+      await Future.wait([first, second]);
+      expect(reads, 1);
+    },
+  );
+
+  test('a reading that finishes after a newer one is dropped', () async {
+    final settings = Settings()..daylight = true;
+    final older = Completer<({double latitude, double longitude})?>();
+    final newer = Completer<({double latitude, double longitude})?>();
+    final locator = Locator(
+      settings,
+      read: ({required ask}) => ask ? newer.future : older.future,
+    );
+    final refresh = locator.refresh();
+    final chosen = locator.useDevice();
+    newer.complete(_houston);
+    await chosen;
+    older.complete(_berlin);
+    await refresh;
+    expect(settings.place, const Place(29.76, -95.37));
+    expect(locator.unavailable, isFalse);
+
+    final stale = Completer<({double latitude, double longitude})?>();
+    final fresh = Completer<({double latitude, double longitude})?>();
+    final second = Locator(
+      settings,
+      read: ({required ask}) => ask ? fresh.future : stale.future,
+    );
+    final late = second.refresh();
+    final now = second.useDevice();
+    fresh.complete(_berlin);
+    await now;
+    stale.complete(null);
+    await late;
+    expect(second.unavailable, isFalse);
   });
 }
