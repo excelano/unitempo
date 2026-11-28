@@ -1,9 +1,12 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo/accounts/accounts.dart';
+import 'package:unitempo/accounts/google_play.dart';
 import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/app.dart';
 import 'package:unitempo/sample/sample_provider.dart';
@@ -11,6 +14,7 @@ import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/invitations.dart';
 import 'package:unitempo/state/locator.dart';
 import 'package:unitempo/state/settings.dart';
+import 'package:unitempo_core/unitempo_core.dart';
 
 /// The instant the sample events are laid out around: Wed 11 Mar 2026.
 final testNow = DateTime.utc(2026, 3, 11, 12);
@@ -58,4 +62,45 @@ Future<AppScope> pumpApp(
   await tester.pumpWidget(scope);
   await tester.pumpAndSettle();
   return scope;
+}
+
+/// Play services as the tests need it: a token per account, a chooser that
+/// picks [chosen], and a record of every call.
+class FakeGooglePlay implements GooglePlayAuthorization {
+  FakeGooglePlay({this.isAvailable = true});
+
+  bool isAvailable;
+  String chosen = 'me@gmail.com';
+  bool cancelChooser = false;
+
+  /// Holds the chooser open until completed.
+  Completer<void>? hold;
+  final grants = <String, String>{};
+  final calls = <String>[];
+
+  @override
+  Future<bool> available() async => isAvailable;
+
+  @override
+  Future<String?> authorize({String? email, required bool prompt}) async {
+    calls.add('authorize ${email ?? '-'} prompt=$prompt');
+    if (email == null) {
+      await hold?.future;
+      if (cancelChooser) throw const OAuthException('cancelled');
+      return grants[chosen] ??= 'token-$chosen';
+    }
+    return grants[email];
+  }
+
+  @override
+  Future<void> clearToken(String token) async {
+    calls.add('clear $token');
+    grants.updateAll((_, t) => t == token ? '$token-renewed' : t);
+  }
+
+  @override
+  Future<void> revoke(String email) async {
+    calls.add('revoke $email');
+    grants.remove(email);
+  }
 }

@@ -8,11 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:unitempo/accounts/accounts.dart';
-import 'package:unitempo/accounts/google_play.dart';
 import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/ui/accounts_page.dart';
 import 'package:unitempo_core/unitempo_core.dart';
+
+import 'harness.dart';
 
 const _multistatus = '<?xml version="1.0"?><multistatus xmlns="DAV:">';
 
@@ -675,43 +676,6 @@ void donePageTests() {
     expect(page, contains(l.returnToApp));
     expect(page, contains('charset="utf-8"'));
   });
-}
-
-/// Play services as the tests need it: a token per account, a chooser that
-/// picks [chosen], and a record of every call.
-class FakeGooglePlay implements GooglePlayAuthorization {
-  FakeGooglePlay({this.isAvailable = true});
-
-  bool isAvailable;
-  String chosen = 'me@gmail.com';
-  bool cancelChooser = false;
-  final grants = <String, String>{};
-  final calls = <String>[];
-
-  @override
-  Future<bool> available() async => isAvailable;
-
-  @override
-  Future<String?> authorize({String? email, required bool prompt}) async {
-    calls.add('authorize ${email ?? '-'} prompt=$prompt');
-    if (email == null) {
-      if (cancelChooser) throw const OAuthException('cancelled');
-      return grants[chosen] ??= 'token-$chosen';
-    }
-    return grants[email];
-  }
-
-  @override
-  Future<void> clearToken(String token) async {
-    calls.add('clear $token');
-    grants.updateAll((_, t) => t == token ? '$token-renewed' : t);
-  }
-
-  @override
-  Future<void> revoke(String email) async {
-    calls.add('revoke $email');
-    grants.remove(email);
-  }
 }
 
 void playServicesTests() {

@@ -197,6 +197,7 @@
   "endOn": "On a date",
   "every": "Every",
   "finishInBrowser": "Finish signing in in your browser, then come back here.",
+  "googleNeedsPlayServices": "Google accounts need Google Play services, which this device does not have.",
   "googleNotConfigured": "This build carries no Google client, so Google accounts can't be connected.",
   "invitationLanguage": "Invitation language",
   "invitationLanguageHelp": "The language of the line to say and the note in invitations. The person you invite may not share your language.",
