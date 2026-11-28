@@ -68,6 +68,7 @@
   "disconnect": "Disconnect",
   "disconnectBody": "Unitempo forgets this account's sign-in. Your calendar and its events stay as they are.",
   "disconnectRevokeBody": "Unitempo forgets this account's sign-in and withdraws its access at Google. Your calendar and its events stay as they are.",
+  "duplicate": "Duplicate",
   "hiddenDay": "{day} +{count}",
   "@hiddenDay": {
     "placeholders": {

@@ -28,6 +28,7 @@ class EventEditorPage extends StatefulWidget {
     required this.start,
     this.length,
     this.editing,
+    this.copying,
   });
 
   final DateTime start;
@@ -36,27 +37,31 @@ class EventEditorPage extends StatefulWidget {
   final Duration? length;
   final CalendarEvent? editing;
 
+  /// An event the new one starts as a copy of: its title, length, place,
+  /// link and calendar, and its attendees when the user organizes it.
+  final CalendarEvent? copying;
+
   @override
   State<EventEditorPage> createState() => _EventEditorPageState();
 }
 
 class _EventEditorPageState extends State<EventEditorPage> {
-  late final _title = TextEditingController(text: widget.editing?.title);
+  late final _source = widget.editing ?? widget.copying;
+  late final _title = TextEditingController(text: _source?.title);
   late final _startText = TextEditingController(text: formatIso(widget.start));
   late final _attendees = TextEditingController(
-    text: widget.editing?.attendees.map((a) => a.email).join(', '),
+    text: (_source?.userIsOrganizer ?? false)
+        ? _source!.attendees.map((a) => a.email).join(', ')
+        : null,
   );
-  late final _location = TextEditingController(text: widget.editing?.location);
-  late final _link = TextEditingController(
-    text: widget.editing?.onlineMeetingUrl,
-  );
+  late final _location = TextEditingController(text: _source?.location);
+  late final _link = TextEditingController(text: _source?.onlineMeetingUrl);
   late final _interval = TextEditingController(text: '1');
   late final _count = TextEditingController(text: '10');
 
   late DateTime _start = widget.start;
   String? _startError;
-  late int _minutes =
-      (widget.editing?.duration ?? widget.length)?.inMinutes ?? 60;
+  late int _minutes = (_source?.duration ?? widget.length)?.inMinutes ?? 60;
   RecurrenceFrequency? _frequency;
   late Set<int> _weekdays = {_start.weekday};
   var _end = _SeriesEnd.never;
@@ -79,6 +84,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
     final writable = AppScope.of(context).store.writableCalendars;
     _calendarId ??=
         widget.editing?.calendarId ??
+        writable
+            .where((c) => c.id == widget.copying?.calendarId)
+            .firstOrNull
+            ?.id ??
         (writable.where((c) => settings.shows(c.accountId, c.id)).firstOrNull ??
                 writable.firstOrNull)
             ?.id;

@@ -111,6 +111,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
     if (saved == true) await _refresh();
   }
 
+  Future<void> _duplicate() => Navigator.of(context).push<bool>(
+    MaterialPageRoute(
+      builder: (_) => EventEditorPage(start: _event.startUtc, copying: _event),
+    ),
+  );
+
   Future<void> _cancel({required bool wholeSeries}) async {
     final store = AppScope.of(context).store;
     final navigator = Navigator.of(context);
@@ -273,12 +279,12 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   subtitle: Text(attendeeStatusLabel(context, a.status)),
                 ),
             ],
-            if (e.userIsOrganizer) ...[
-              const SizedBox(height: 24),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
+            const SizedBox(height: 24),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (e.userIsOrganizer) ...[
                   if (e.seriesId == null)
                     FilledButton.tonalIcon(
                       onPressed: _edit,
@@ -303,16 +309,22 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       label: Text(l.cancelSeries),
                     ),
                 ],
-              ),
-              if (e.seriesId != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  l.seriesNotEditable,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
+                if (!e.allDay)
+                  OutlinedButton.icon(
+                    onPressed: _duplicate,
+                    icon: const Icon(Icons.content_copy_outlined),
+                    label: Text(l.duplicate),
                   ),
-                ),
               ],
+            ),
+            if (e.userIsOrganizer && e.seriesId != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                l.seriesNotEditable,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
             ],
           ],
         ),
