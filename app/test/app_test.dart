@@ -24,52 +24,7 @@ import 'package:unitempo/ui/views/daylight.dart';
 import 'package:unitempo/ui/views/event_block.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
-final _now = DateTime.utc(2026, 3, 11, 12);
-
-Future<AppScope> _pump(
-  WidgetTester tester, {
-  Locale? locale,
-  Size size = const Size(1280, 900),
-  Accounts? accounts,
-  CalendarStore? store,
-  PendingStore? pending,
-  bool localDays = false,
-  DateTime? now,
-  Settings? settings,
-  ReadLocation? read,
-}) async {
-  tester.view.physicalSize = size;
-  tester.view.devicePixelRatio = 1;
-  addTearDown(tester.view.reset);
-  final calendarStore = store ?? CalendarStore([SampleProvider(now: _now)]);
-  final invitations = Invitations(
-    store: calendarStore,
-    kept: pending ?? MemoryPendingStore(),
-  );
-  await invitations.load();
-  final kept = (settings ?? Settings())
-    ..appLocale = locale
-    ..localDays = localDays;
-  final scope = AppScope(
-    settings: kept,
-    locator: Locator(kept, read: read ?? ({required ask}) async => null),
-    accounts:
-        accounts ??
-        Accounts(
-          secrets: MemorySecretStore(),
-          clients: const {},
-          openBrowser: (_) async {},
-        ),
-    store: calendarStore,
-    invitations: invitations,
-    deviceZone: 'America/Chicago',
-    clock: () => now ?? _now,
-    child: const UnitempoApp(),
-  );
-  await tester.pumpWidget(scope);
-  await tester.pumpAndSettle();
-  return scope;
-}
+import 'harness.dart';
 
 Future<void> _newEventAt(WidgetTester tester, String start) async {
   await tester.tap(find.text('New event'));
@@ -103,7 +58,7 @@ void main() {
   testWidgets('a week starts on Sunday in English, Monday in German, or as '
       'set', (tester) async {
     double left(String text) => tester.getTopLeft(find.text(text)).dx;
-    final scope = await _pump(tester);
+    final scope = await pumpApp(tester);
     expect(left('Sun 8'), lessThan(left('Mon 9')));
     expect(find.text('Sun 15'), findsNothing);
     expect(find.text('March 2026 · Week 11'), findsOneWidget);
@@ -111,7 +66,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(left('Mon 9'), lessThan(left('Sun 15')));
     expect(find.text('Sun 8'), findsNothing);
-    await _pump(tester, locale: const Locale('de'));
+    await pumpApp(tester, locale: const Locale('de'));
     expect(find.text('So 8'), findsNothing);
     expect(find.text('So 15'), findsOneWidget);
   });
@@ -119,7 +74,7 @@ void main() {
   testWidgets('on a wide window the view switcher sits centred in the title '
       'row', (tester) async {
     double top(Finder f) => tester.getCenter(f).dy;
-    await _pump(tester, size: const Size(1280, 900));
+    await pumpApp(tester, size: const Size(1280, 900));
     final title = find.text('March 2026 · Week 11');
     final switcher = find.byType(SegmentedButton<CalendarView>);
     expect((top(switcher) - top(title)).abs(), lessThan(20));
@@ -129,7 +84,7 @@ void main() {
     expect(find.text('March 2026'), findsOneWidget);
     await tester.tap(find.text('Week'));
     await tester.pumpAndSettle();
-    await _pump(tester, size: const Size(800, 900));
+    await pumpApp(tester, size: const Size(800, 900));
     expect(top(switcher), greaterThan(top(title) + 20));
   });
 
@@ -139,10 +94,10 @@ void main() {
     final daylight = find.byWidgetPredicate(
       (w) => w is CustomPaint && w.painter is DaylightPainter,
     );
-    await _pump(tester);
+    await pumpApp(tester);
     expect(daylight, findsNothing);
 
-    await _pump(
+    await pumpApp(
       tester,
       settings: Settings()
         ..daylight = true
@@ -152,7 +107,7 @@ void main() {
   });
 
   testWidgets('local times can be switched off', (tester) async {
-    final scope = await _pump(tester);
+    final scope = await pumpApp(tester);
     expect(find.text('CDT'), findsOneWidget);
     expect(find.text('Now 12:00 UTC · CDT Wed 07:00'), findsOneWidget);
     scope.settings.showLocalTime = false;
@@ -168,7 +123,7 @@ void main() {
   testWidgets('week view shows UTC days, events and the local scale', (
     tester,
   ) async {
-    await _pump(tester);
+    await pumpApp(tester);
     expect(find.text('March 2026 · Week 11'), findsOneWidget);
     expect(find.text('Mon 9'), findsOneWidget);
     expect(find.text('Lunch with Lena'), findsOneWidget);
@@ -179,7 +134,7 @@ void main() {
   testWidgets('the top bar keeps the surface shade while the week scrolls', (
     tester,
   ) async {
-    await _pump(tester);
+    await pumpApp(tester);
     final bar = find.byType(AppBar);
     final surface = Theme.of(tester.element(bar)).colorScheme.surface;
     await tester.drag(find.text('Lunch with Lena'), const Offset(0, -300));
@@ -192,7 +147,7 @@ void main() {
 
   testWidgets('with local days the week follows Chicago\'s dates and the UTC '
       'scale starts at local midnight', (tester) async {
-    await _pump(tester, localDays: true);
+    await pumpApp(tester, localDays: true);
     expect(find.text('Wed 11'), findsOneWidget);
     expect(find.text('05:00'), findsNWidgets(2));
     expect(find.text('00:00 +1d'), findsOneWidget);
@@ -209,7 +164,7 @@ void main() {
 
   testWidgets('with local days an evening call is on its Chicago date in '
       'month and agenda', (tester) async {
-    final scope = await _pump(tester, localDays: true);
+    final scope = await pumpApp(tester, localDays: true);
     double y(Finder f) => tester.getCenter(f).dy;
     final wednesday = find.text(
       formatLongDate(DateTime.utc(2026, 3, 11), year: true),
@@ -246,7 +201,7 @@ void main() {
       allDay: true,
       userIsOrganizer: true,
     );
-    await _pump(
+    await pumpApp(
       tester,
       store: CalendarStore([
         _Events([holiday]),
@@ -281,7 +236,7 @@ void main() {
       endUtc: DateTime.utc(2026, 3, 15, 4),
       userIsOrganizer: true,
     );
-    final scope = await _pump(
+    final scope = await pumpApp(
       tester,
       store: CalendarStore([
         _Ranged([late]),
@@ -294,16 +249,16 @@ void main() {
   });
 
   testWidgets('today is the local date in the evening', (tester) async {
-    await _pump(tester, localDays: true, now: DateTime.utc(2026, 3, 12, 3));
+    await pumpApp(tester, localDays: true, now: DateTime.utc(2026, 3, 12, 3));
     final style = tester.widget<Text>(find.text('Wed 11')).style;
     expect(style?.fontWeight, FontWeight.bold);
   });
 
   testWidgets('an account that does not answer is named, and the others '
       'are shown', (tester) async {
-    await _pump(
+    await pumpApp(
       tester,
-      store: CalendarStore([_Silent(), SampleProvider(now: _now)]),
+      store: CalendarStore([_Silent(), SampleProvider(now: testNow)]),
     );
     expect(find.text('Lunch with Lena'), findsOneWidget);
     await tester.pump(const Duration(seconds: 31));
@@ -319,7 +274,7 @@ void main() {
   testWidgets('the range before and after the one shown are read with it, '
       'in every view', (tester) async {
     final provider = _Asked();
-    await _pump(tester, store: CalendarStore([provider]));
+    await pumpApp(tester, store: CalendarStore([provider]));
     (DateTime, DateTime) march(int from, int to) =>
         (DateTime.utc(2026, 3, from), DateTime.utc(2026, 3, to));
     expect(provider.asked, [march(8, 15), march(1, 8), march(15, 22)]);
@@ -351,7 +306,7 @@ void main() {
     tester,
   ) async {
     final provider = _Asked();
-    await _pump(tester, store: CalendarStore([provider]));
+    await pumpApp(tester, store: CalendarStore([provider]));
     expect(find.byType(LinearProgressIndicator), findsNothing);
 
     provider.gate = Completer<void>();
@@ -365,7 +320,7 @@ void main() {
   });
 
   testWidgets('every view renders in German', (tester) async {
-    await _pump(tester, locale: const Locale('de'));
+    await pumpApp(tester, locale: const Locale('de'));
     expect(find.text('März 2026 · KW 11'), findsOneWidget);
     for (final view in ['Tag', 'Monat', 'Agenda', 'Woche']) {
       await tester.tap(find.text(view));
@@ -380,7 +335,7 @@ void main() {
   for (final locale in const [Locale('en'), Locale('de')]) {
     testWidgets('every screen fits a phone, in $locale', (tester) async {
       final l = lookupAppLocalizations(locale);
-      await _pump(tester, locale: locale, size: const Size(411, 915));
+      await pumpApp(tester, locale: locale, size: const Size(411, 915));
       Future<void> back() async {
         Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
         await tester.pumpAndSettle();
@@ -408,7 +363,7 @@ void main() {
 
   testWidgets('a calendar whose server sends no invitations takes no '
       'attendees', (tester) async {
-    await _pump(
+    await pumpApp(
       tester,
       store: CalendarStore([_Events(const [], canInvite: false)]),
     );
@@ -429,7 +384,7 @@ void main() {
 
   testWidgets('a calendar whose server mails a series as one meeting takes '
       'a series without attendees only', (tester) async {
-    await _pump(
+    await pumpApp(
       tester,
       store: CalendarStore([_Events(const [], canInviteToSeries: false)]),
     );
@@ -455,12 +410,16 @@ void main() {
 
   testWidgets('a hidden calendar leaves the views, the conflict check and '
       'the editor\'s first choice', (tester) async {
-    final scope = await _pump(
+    final scope = await pumpApp(
       tester,
       store: CalendarStore([
         _TwoCalendars([
-          _event('Family dinner', 'family', _now.add(const Duration(hours: 1))),
-          _event('Work standup', 'work', _now.add(const Duration(hours: 3))),
+          _event(
+            'Family dinner',
+            'family',
+            testNow.add(const Duration(hours: 1)),
+          ),
+          _event('Work standup', 'work', testNow.add(const Duration(hours: 3))),
         ]),
       ]),
     );
@@ -490,7 +449,7 @@ void main() {
   testWidgets('the editor converts a pasted time and flags the local day', (
     tester,
   ) async {
-    await _pump(tester);
+    await pumpApp(tester);
     await tester.tap(find.text('New event'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -504,7 +463,7 @@ void main() {
   });
 
   testWidgets('the start field rejects a mismatched weekday', (tester) async {
-    await _pump(tester);
+    await pumpApp(tester);
     await tester.tap(find.text('New event'));
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -516,7 +475,7 @@ void main() {
   });
 
   testWidgets('the editor takes the start as your local time', (tester) async {
-    await _pump(tester);
+    await pumpApp(tester);
     await _newEventAt(tester, '2026-11-27T12:00Z');
     await _pickLocalTime(tester, find.byTooltip('Pick a time in CST'), 18);
     expect(find.text('Saturday, November 28 · 00:00 UTC'), findsOneWidget);
@@ -540,7 +499,7 @@ void main() {
   });
 
   testWidgets('a local time the clocks skip is refused', (tester) async {
-    await _pump(tester);
+    await pumpApp(tester);
     await _newEventAt(tester, '2027-03-14T07:00Z');
     await _pickLocalTime(tester, find.byTooltip('Pick a time in CST'), 2, 30);
     expect(
@@ -555,7 +514,7 @@ void main() {
   testWidgets('both local rows take the start, even with local times off', (
     tester,
   ) async {
-    final scope = await _pump(tester);
+    final scope = await pumpApp(tester);
     scope.settings.showLocalTime = false;
     await _newEventAt(tester, '2026-11-27T12:00Z');
     expect(find.text('Local time'), findsOneWidget);
@@ -572,7 +531,7 @@ void main() {
   });
 
   testWidgets('their time fits a phone beside its pickers', (tester) async {
-    await _pump(tester, size: const Size(360, 800));
+    await pumpApp(tester, size: const Size(360, 800));
     await _newEventAt(tester, '2026-11-27T23:00Z');
     await tester.ensureVisible(
       find.widgetWithText(TextField, 'Their city or time zone'),
@@ -592,7 +551,7 @@ void main() {
     tester,
   ) async {
     final provider = _SlowSaves();
-    await _pump(tester, store: CalendarStore([provider]));
+    await pumpApp(tester, store: CalendarStore([provider]));
     await _newEventAt(tester, '2026-11-27T12:00Z');
     await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Pickup');
     await tester.pumpAndSettle();
@@ -614,7 +573,7 @@ void main() {
   testWidgets('answering an invitation is read back from the provider', (
     tester,
   ) async {
-    final scope = await _pump(tester);
+    final scope = await pumpApp(tester);
     await tester.tap(find.text('Agenda'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Roadmap review'));
@@ -630,7 +589,7 @@ void main() {
   });
 
   testWidgets('a plain event saves without a preview', (tester) async {
-    final scope = await _pump(tester);
+    final scope = await pumpApp(tester);
     await tester.tap(find.text('New event'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Planning');
@@ -648,7 +607,7 @@ void main() {
   testWidgets('an invitation is sent only after its preview is confirmed', (
     tester,
   ) async {
-    final scope = await _pump(tester);
+    final scope = await pumpApp(tester);
     await tester.tap(find.text('New event'));
     await tester.pumpAndSettle();
     await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Sync');
@@ -679,7 +638,11 @@ void main() {
   });
 
   testWidgets('the iCloud sign-in fits a phone, in German', (tester) async {
-    await _pump(tester, locale: const Locale('de'), size: const Size(411, 915));
+    await pumpApp(
+      tester,
+      locale: const Locale('de'),
+      size: const Size(411, 915),
+    );
     await tester.tap(find.byTooltip('Mehr'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Konten'));
@@ -699,7 +662,7 @@ void main() {
       openBrowser: (_) async {},
       httpClient: MockClient((_) async => http.Response('', 401)),
     );
-    await _pump(tester, accounts: accounts);
+    await pumpApp(tester, accounts: accounts);
     await tester.tap(find.byTooltip('Accounts'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Connect an iCloud account'));
@@ -753,7 +716,7 @@ void main() {
       httpClient: MockClient((_) async => throw http.ClientException('off')),
     );
     await accounts.load();
-    await _pump(tester, accounts: accounts);
+    await pumpApp(tester, accounts: accounts);
     await tester.tap(find.byTooltip('Accounts'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Disconnect'));
@@ -805,7 +768,7 @@ void main() {
       httpClient: MockClient((_) async => fail('no request expected')),
     );
     await accounts.load();
-    await _pump(tester, accounts: accounts);
+    await pumpApp(tester, accounts: accounts);
     await tester.tap(find.byTooltip('Accounts'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(TextButton, 'Disconnect'));
@@ -834,7 +797,7 @@ void main() {
             : http.Response('', 404),
       ),
     );
-    await _pump(tester, accounts: accounts);
+    await pumpApp(tester, accounts: accounts);
     await tester.tap(find.byTooltip('Accounts'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Subscribe to a calendar'));
@@ -885,7 +848,7 @@ void main() {
           if (refuse != null) throw refuse;
         },
       );
-      await _pump(tester, accounts: accounts);
+      await pumpApp(tester, accounts: accounts);
       await tester.tap(find.byTooltip('Accounts'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Add a mail account'));
@@ -968,7 +931,7 @@ void main() {
       final keeper = _Keeper();
       final sent = <MailMessage>[];
       final kept = MemoryPendingStore();
-      await _pump(
+      await pumpApp(
         tester,
         accounts: _Senders([work]),
         store: CalendarStore([
@@ -1041,7 +1004,7 @@ void main() {
         ),
       );
       await accounts.setDefaultReplyAddress('me@work.example');
-      await _pump(
+      await pumpApp(
         tester,
         accounts: accounts,
         store: CalendarStore([_Keeper()]),
@@ -1056,7 +1019,7 @@ void main() {
     testWidgets('opened before the calendars load, it offers them once '
         'they do', (tester) async {
       final keeper = _LateKeeper();
-      await _pump(
+      await pumpApp(
         tester,
         accounts: _Senders([work]),
         store: CalendarStore([keeper]),
@@ -1074,7 +1037,7 @@ void main() {
     testWidgets('a cancelled occurrence opens on that occurrence', (
       tester,
     ) async {
-      await _pump(tester, store: CalendarStore([_KeptSeries()]));
+      await pumpApp(tester, store: CalendarStore([_KeptSeries()]));
       await openInvitationFile(
         file
             .replaceFirst('METHOD:REQUEST', 'METHOD:CANCEL')
@@ -1089,7 +1052,7 @@ void main() {
     });
 
     testWidgets('a file that is no invitation says so', (tester) async {
-      await _pump(tester);
+      await pumpApp(tester);
       await openInvitationFile('hello');
       await tester.pumpAndSettle();
       expect(
@@ -1116,7 +1079,7 @@ void main() {
       cancelled: true,
     );
     final provider = _OneEvent(cancelled);
-    await _pump(tester, store: CalendarStore([provider]));
+    await pumpApp(tester, store: CalendarStore([provider]));
     await tester.tap(find.text('Roadmap'));
     await tester.pumpAndSettle();
     expect(find.text('The organizer cancelled this event.'), findsOneWidget);
@@ -1145,7 +1108,7 @@ void main() {
           userIsOrganizer: true,
         ),
     ];
-    await _pump(tester, store: CalendarStore([_Events(holidays)]));
+    await pumpApp(tester, store: CalendarStore([_Events(holidays)]));
     expect(find.text('Alpha'), findsOneWidget);
     expect(find.text('Bravo'), findsNothing);
     expect(find.text('+3 more'), findsOneWidget);
@@ -1167,7 +1130,7 @@ void main() {
       Settings? settings,
       ReadLocation? read,
     }) async {
-      final scope = await _pump(tester, settings: settings, read: read);
+      final scope = await pumpApp(tester, settings: settings, read: read);
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
       return scope.settings;
@@ -1255,7 +1218,10 @@ void main() {
     });
 
     testWidgets('a device with no location says so', (tester) async {
-      final scope = await _pump(tester, settings: Settings()..daylight = true);
+      final scope = await pumpApp(
+        tester,
+        settings: Settings()..daylight = true,
+      );
       await scope.locator.refresh();
       await tester.tap(find.byTooltip('Settings'));
       await tester.pumpAndSettle();
@@ -1271,7 +1237,7 @@ void main() {
   testWidgets('settings name the device\'s zone by abbreviation and offset', (
     tester,
   ) async {
-    await _pump(tester);
+    await pumpApp(tester);
     await tester.tap(find.byTooltip('Settings'));
     await tester.pumpAndSettle();
     expect(
@@ -1286,7 +1252,7 @@ void main() {
   testWidgets('a series notes daylight saving by the zone\'s abbreviations', (
     tester,
   ) async {
-    await _pump(tester);
+    await pumpApp(tester);
     await tester.tap(find.text('New event'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Does not repeat'));
@@ -1315,7 +1281,7 @@ void main() {
       canRespond: false,
       cancelled: true,
     );
-    await _pump(tester, store: CalendarStore([_OneEvent(cancelled)]));
+    await pumpApp(tester, store: CalendarStore([_OneEvent(cancelled)]));
     await tester.tap(find.text('Canceled: Roadmap'));
     await tester.pumpAndSettle();
     expect(find.text('The organizer cancelled this event.'), findsOneWidget);
@@ -1342,7 +1308,7 @@ void main() {
       cancelled: true,
     );
     final provider = _OneEvent(occurrence);
-    await _pump(tester, store: CalendarStore([provider]));
+    await pumpApp(tester, store: CalendarStore([provider]));
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Remove'));
@@ -1373,7 +1339,7 @@ void main() {
         ),
       ],
     );
-    await _pump(tester, store: CalendarStore([_OneEvent(invitation)]));
+    await pumpApp(tester, store: CalendarStore([_OneEvent(invitation)]));
     await tester.tap(find.text('Roadmap'));
     await tester.pumpAndSettle();
     expect(
@@ -1417,7 +1383,7 @@ void main() {
     }) async {
       final provider = _MailEvent(invitation, invited);
       final sent = <(MailMessage, MailAccount, String)>[];
-      await _pump(
+      await pumpApp(
         tester,
         accounts: _Senders(senders, defaultReply: defaultReply),
         store: CalendarStore(
@@ -1578,7 +1544,7 @@ void main() {
         ),
       ],
     );
-    await _pump(tester, store: CalendarStore([_OneEvent(meeting)]));
+    await pumpApp(tester, store: CalendarStore([_OneEvent(meeting)]));
     await tester.tap(find.text('Sync'));
     await tester.pumpAndSettle();
     expect(
@@ -1858,7 +1824,7 @@ FilledButton _sendButton(WidgetTester tester) =>
 
 /// The sample calendar, saving only once the test opens [gate].
 class _SlowSaves extends SampleProvider {
-  _SlowSaves() : super(now: _now);
+  _SlowSaves() : super(now: testNow);
 
   final gate = Completer<void>();
 
