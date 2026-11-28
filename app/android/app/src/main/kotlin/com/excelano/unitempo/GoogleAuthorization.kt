@@ -57,9 +57,16 @@ class GoogleAuthorization(private val activity: Activity) {
     }
 
     private fun authorize(call: MethodCall, result: MethodChannel.Result) {
+        val email = call.argument<String>("email")
         val request = AuthorizationRequest.builder()
             .setRequestedScopes(scopes(call))
-            .apply { call.argument<String>("email")?.let { setAccount(account(it)) } }
+            .apply {
+                if (email != null) {
+                    setAccount(account(email))
+                } else if (call.argument<Boolean>("prompt") == true) {
+                    setPrompt(AuthorizationRequest.Prompt.SELECT_ACCOUNT)
+                }
+            }
             .build()
         client.authorize(request)
             .addOnSuccessListener { authorization ->
