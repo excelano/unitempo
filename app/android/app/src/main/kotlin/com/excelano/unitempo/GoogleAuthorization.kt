@@ -1,0 +1,120 @@
+// Author: David M. Anderson
+// Built with AI assistance (Claude, Anthropic)
+
+package com.excelano.unitempo
+
+import android.accounts.Account
+import android.app.Activity
+import android.content.Intent
+import android.content.IntentSender
+import com.google.android.gms.auth.api.identity.AuthorizationRequest
+import com.google.android.gms.auth.api.identity.AuthorizationResult
+import com.google.android.gms.auth.api.identity.ClearTokenRequest
+import com.google.android.gms.auth.api.identity.Identity
+import com.google.android.gms.auth.api.identity.RevokeAccessRequest
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
+import com.google.android.gms.common.api.ApiException
+import com.google.android.gms.common.api.Scope
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+
+class GoogleAuthorization(private val activity: Activity) {
+    private val client get() = Identity.getAuthorizationClient(activity)
+    private var pending: MethodChannel.Result? = null
+
+    fun register(messenger: BinaryMessenger) {
+        MethodChannel(messenger, "com.excelano.unitempo/google")
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "available" -> result.success(
+                        GoogleApiAvailability.getInstance()
+                            .isGooglePlayServicesAvailable(activity) ==
+                            ConnectionResult.SUCCESS,
+                    )
+                    "authorize" -> authorize(call, result)
+                    "clearToken" -> client
+                        .clearToken(
+                            ClearTokenRequest.builder()
+                                .setToken(call.argument<String>("token")!!)
+                                .build(),
+                        )
+                        .addOnSuccessListener { result.success(null) }
+                        .addOnFailureListener { result.error("failed", it.message, null) }
+                    "revoke" -> client
+                        .revokeAccess(
+                            RevokeAccessRequest.builder()
+                                .setAccount(account(call.argument<String>("email")!!))
+                                .setScopes(scopes(call))
+                                .build(),
+                        )
+                        .addOnSuccessListener { result.success(null) }
+                        .addOnFailureListener { result.error("failed", it.message, null) }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun authorize(call: MethodCall, result: MethodChannel.Result) {
+        val request = AuthorizationRequest.builder()
+            .setRequestedScopes(scopes(call))
+            .apply { call.argument<String>("email")?.let { setAccount(account(it)) } }
+            .build()
+        client.authorize(request)
+            .addOnSuccessListener { authorization ->
+                if (!authorization.hasResolution()) {
+                    result.success(authorization.accessToken)
+                } else if (call.argument<Boolean>("prompt") != true) {
+                    result.success(null)
+                } else {
+                    prompt(authorization, result)
+                }
+            }
+            .addOnFailureListener { result.error("failed", it.message, null) }
+    }
+
+    private fun prompt(authorization: AuthorizationResult, result: MethodChannel.Result) {
+        pending?.error("cancelled", "replaced by a newer request", null)
+        pending = result
+        try {
+            activity.startIntentSenderForResult(
+                authorization.pendingIntent!!.intentSender,
+                REQUEST_CODE,
+                null,
+                0,
+                0,
+                0,
+                null,
+            )
+        } catch (e: IntentSender.SendIntentException) {
+            pending = null
+            result.error("failed", e.message, null)
+        }
+    }
+
+    fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQUEST_CODE) return false
+        val result = pending ?: return true
+        pending = null
+        if (resultCode != Activity.RESULT_OK) {
+            result.error("cancelled", null, null)
+            return true
+        }
+        try {
+            result.success(client.getAuthorizationResultFromIntent(data).accessToken)
+        } catch (e: ApiException) {
+            result.error("failed", e.message, null)
+        }
+        return true
+    }
+
+    private fun account(email: String) = Account(email, "com.google")
+
+    private fun scopes(call: MethodCall) =
+        call.argument<List<String>>("scopes")!!.map { Scope(it) }
+
+    private companion object {
+        const val REQUEST_CODE = 0x6F0A
+    }
+}

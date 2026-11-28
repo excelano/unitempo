@@ -45,6 +45,8 @@ class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
       _channel.invokeMethod<void>('clearToken', {'token': token});
 
   @override
-  Future<void> revoke(String email) =>
-      _channel.invokeMethod<void>('revoke', {'email': email});
+  Future<void> revoke(String email) => _channel.invokeMethod<void>('revoke', {
+    'email': email,
+    'scopes': GoogleCalendarProvider.scopes,
+  });
 }
