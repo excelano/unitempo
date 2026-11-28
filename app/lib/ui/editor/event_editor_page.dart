@@ -198,14 +198,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
   }
 
   Future<void> _pickTime() async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: _start.hour, minute: _start.minute),
-      builder: (context, child) => MediaQuery(
-        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
-        child: child!,
-      ),
-    );
+    final picked = await _showClock(context, _start.hour, _start.minute);
     if (picked == null) return;
     _setStart(
       DateTime.utc(
@@ -377,6 +370,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
             counterpartZone: _counterpartZone,
             onCounterpartZone: (zone) =>
                 setState(() => _counterpartZone = zone),
+            onStart: _setStart,
             conflicts: _conflicts,
             dstNotes: _dstNotes(),
           );
@@ -698,6 +692,17 @@ class _EventEditorPageState extends State<EventEditorPage> {
   }
 }
 
+/// The time picker on a 24-hour clock, opened at [hour]:[minute].
+Future<TimeOfDay?> _showClock(BuildContext context, int hour, int minute) =>
+    showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(hour: hour, minute: minute),
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(context).copyWith(alwaysUse24HourFormat: true),
+        child: child!,
+      ),
+    );
+
 String languageName(BuildContext context, TimeLocale locale) =>
     switch (locale) {
       TimeLocale.en => context.l10n.languageEnglish,
@@ -712,6 +717,7 @@ class _Guides extends StatelessWidget {
     required this.locale,
     required this.counterpartZone,
     required this.onCounterpartZone,
+    required this.onStart,
     required this.conflicts,
     required this.dstNotes,
   });
@@ -720,6 +726,7 @@ class _Guides extends StatelessWidget {
   final TimeLocale locale;
   final String? counterpartZone;
   final ValueChanged<String?> onCounterpartZone;
+  final ValueChanged<DateTime> onStart;
   final List<CalendarEvent> conflicts;
   final List<String> dstNotes;
 
@@ -762,6 +769,7 @@ class _Guides extends StatelessWidget {
                 start: start,
                 zone: scope.deviceZone,
                 label: zoneAbbreviation(scope.deviceZone, start),
+                onStart: onStart,
               ),
             ],
             const SizedBox(height: 12),
@@ -774,6 +782,7 @@ class _Guides extends StatelessWidget {
                       start: start,
                       zone: zone,
                       label: zoneCity(zone),
+                      onStart: onStart,
                     ),
                   ),
                   IconButton(
@@ -826,11 +835,13 @@ class _Guides extends StatelessWidget {
   }
 }
 
+/// The start in one zone, with pickers that set it from that zone's clock.
 class _LocalTimeRow extends StatelessWidget {
   const _LocalTimeRow({
     required this.start,
     required this.zone,
     required this.label,
+    required this.onStart,
   });
 
   final DateTime start;
@@ -838,10 +849,61 @@ class _LocalTimeRow extends StatelessWidget {
 
   /// The device's zone by its abbreviation, a chosen one by its city.
   final String label;
+  final ValueChanged<DateTime> onStart;
+
+  Future<void> _pickDate(BuildContext context, LocalTime local) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: DateTime(local.year, local.month, local.day),
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (picked == null || !context.mounted) return;
+    _set(
+      context,
+      DateTime.utc(
+        picked.year,
+        picked.month,
+        picked.day,
+        local.hour,
+        local.minute,
+      ),
+    );
+  }
+
+  Future<void> _pickTime(BuildContext context, LocalTime local) async {
+    final picked = await _showClock(context, local.hour, local.minute);
+    if (picked == null || !context.mounted) return;
+    _set(
+      context,
+      DateTime.utc(
+        local.year,
+        local.month,
+        local.day,
+        picked.hour,
+        picked.minute,
+      ),
+    );
+  }
+
+  void _set(BuildContext context, DateTime wallClock) {
+    if (utcFromExistingWallClock(wallClock, zone) case final utc?) {
+      onStart(utc);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.l10n.skippedTime(formatClock(wallClock), label),
+          ),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l = context.l10n;
     final local = localTime(start, zone);
     final flag = formatDayOffset(local.dayOffset);
     return Padding(
@@ -869,6 +931,17 @@ class _LocalTimeRow extends StatelessWidget {
               ),
             ),
           ],
+          const Spacer(),
+          IconButton(
+            tooltip: l.pickLocalDate,
+            onPressed: () => _pickDate(context, local),
+            icon: const Icon(Icons.event),
+          ),
+          IconButton(
+            tooltip: l.pickLocalTime,
+            onPressed: () => _pickTime(context, local),
+            icon: const Icon(Icons.schedule),
+          ),
         ],
       ),
     );

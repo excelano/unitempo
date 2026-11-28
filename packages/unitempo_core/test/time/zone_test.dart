@@ -225,4 +225,28 @@ void zoneNames() {
     expect(zones, containsAll(['America/Chicago', 'Asia/Kolkata', 'UTC']));
     expect(zones, orderedEquals([...zones]..sort()));
   });
+
+  test('utcFromExistingWallClock refuses a time the clocks skip', () {
+    expect(
+      utcFromExistingWallClock(
+        DateTime.utc(2026, 11, 27, 18),
+        'America/Chicago',
+      ),
+      DateTime.utc(2026, 11, 28),
+    );
+    expect(
+      utcFromExistingWallClock(
+        DateTime.utc(2027, 3, 14, 2, 30),
+        'America/Chicago',
+      ),
+      isNull,
+    );
+    expect(
+      utcFromExistingWallClock(
+        DateTime.utc(2026, 11, 1, 1, 30),
+        'America/Chicago',
+      ),
+      DateTime.utc(2026, 11, 1, 6, 30),
+    );
+  });
 }

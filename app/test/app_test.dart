@@ -71,6 +71,34 @@ Future<AppScope> _pump(
   return scope;
 }
 
+Future<void> _newEventAt(WidgetTester tester, String start) async {
+  await tester.tap(find.text('New event'));
+  await tester.pumpAndSettle();
+  await tester.enterText(find.widgetWithText(TextField, 'Start (UTC)'), start);
+  await tester.pumpAndSettle();
+}
+
+/// Picks [hour]:[minute] with [button]'s time picker, typed in its text mode.
+Future<void> _pickLocalTime(
+  WidgetTester tester,
+  Finder button,
+  int hour, [
+  int minute = 0,
+]) async {
+  await tester.tap(button);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byTooltip('Switch to text input mode'));
+  await tester.pumpAndSettle();
+  final fields = find.descendant(
+    of: find.byType(Dialog),
+    matching: find.byType(TextField),
+  );
+  await tester.enterText(fields.at(0), '$hour');
+  await tester.enterText(fields.at(1), '$minute');
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+}
+
 void main() {
   testWidgets('a week starts on Sunday in English, Monday in German, or as '
       'set', (tester) async {
@@ -485,6 +513,69 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('March 13, 2026 is a Friday'), findsOneWidget);
+  });
+
+  testWidgets('the editor takes the start as your local time', (tester) async {
+    await _pump(tester);
+    await _newEventAt(tester, '2026-11-27T12:00Z');
+    await _pickLocalTime(
+      tester,
+      find.byTooltip('Pick a time in this zone'),
+      18,
+    );
+    expect(find.text('Saturday, November 28 · 00:00 UTC'), findsOneWidget);
+    expect(find.text('2026-11-28T00:00Z'), findsOneWidget);
+    expect(find.text('−1d'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Pick a date in this zone'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Switch to input'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.descendant(
+        of: find.byType(Dialog),
+        matching: find.byType(TextField),
+      ),
+      '11/26/2026',
+    );
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    expect(find.text('Friday, November 27 · 00:00 UTC'), findsOneWidget);
+  });
+
+  testWidgets('a local time the clocks skip is refused', (tester) async {
+    await _pump(tester);
+    await _newEventAt(tester, '2027-03-14T07:00Z');
+    await _pickLocalTime(
+      tester,
+      find.byTooltip('Pick a time in this zone'),
+      2,
+      30,
+    );
+    expect(
+      find.text(
+        '02:30 does not exist that day in CST: the clocks skip an hour',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Sunday, March 14 · 07:00 UTC'), findsOneWidget);
+  });
+
+  testWidgets('their time takes the start in their zone, even with local '
+      'time off', (tester) async {
+    final scope = await _pump(tester);
+    scope.settings.showLocalTime = false;
+    await _newEventAt(tester, '2026-11-27T12:00Z');
+    expect(find.byTooltip('Pick a time in this zone'), findsNothing);
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Their city or time zone'),
+      'Berlin',
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Berlin · Europe/Berlin'));
+    await tester.pumpAndSettle();
+    await _pickLocalTime(tester, find.byTooltip('Pick a time in this zone'), 9);
+    expect(find.text('Friday, November 27 · 08:00 UTC'), findsOneWidget);
   });
 
   testWidgets('answering an invitation is read back from the provider', (

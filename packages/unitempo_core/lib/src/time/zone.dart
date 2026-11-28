@@ -140,7 +140,6 @@ List<String> zonesMatching(String query) {
 DateTime localDayStart(DateTime date, String zone) =>
     utcFromWallClock(DateTime.utc(date.year, date.month, date.day), zone);
 
-/// Every IANA zone name, sorted.
 /// The UTC instant at which the wall clock in [zone] reads [wallClock]'s
 /// date and time; [wallClock]'s own zone is ignored.
 DateTime utcFromWallClock(DateTime wallClock, String zone) =>
@@ -157,6 +156,22 @@ DateTime utcFromWallClock(DateTime wallClock, String zone) =>
       isUtc: true,
     );
 
+/// The UTC instant at which the wall clock in [zone] reads [wallClock]'s
+/// date, hour and minute, or null where the zone's clocks skip that time.
+/// A time the clocks pass twice is the first.
+DateTime? utcFromExistingWallClock(DateTime wallClock, String zone) {
+  final utc = utcFromWallClock(wallClock, zone);
+  final back = localTime(utc, zone);
+  return back.year == wallClock.year &&
+          back.month == wallClock.month &&
+          back.day == wallClock.day &&
+          back.hour == wallClock.hour &&
+          back.minute == wallClock.minute
+      ? utc
+      : null;
+}
+
+/// Every IANA zone name, sorted.
 List<String> ianaZones() {
   _loadDatabase();
   return tz.timeZoneDatabase.locations.keys.toList()..sort();

@@ -181,6 +181,8 @@
   },
   "partOfSeries": "Part of a series",
   "pickDate": "Pick a date",
+  "pickLocalDate": "Pick a date in this zone",
+  "pickLocalTime": "Pick a time in this zone",
   "pickTime": "Pick a time",
   "pickZone": "Their city or time zone",
   "previewAndSend": "Preview and send",
@@ -277,6 +279,17 @@
   "@signInFailed": {
     "placeholders": {
       "reason": {
+        "type": "String"
+      }
+    }
+  },
+  "skippedTime": "{time} does not exist that day in {zone}: the clocks skip an hour",
+  "@skippedTime": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      },
+      "zone": {
         "type": "String"
       }
     }
