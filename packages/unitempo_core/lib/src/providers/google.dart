@@ -21,6 +21,7 @@ class GoogleCalendarProvider
   GoogleCalendarProvider({
     required this.accountId,
     required this.accessToken,
+    this.rejectToken,
     http.Client? httpClient,
   }) : _http = httpClient ?? http.Client();
 
@@ -53,6 +54,10 @@ class GoogleCalendarProvider
 
   /// A valid access token, refreshed by the caller as needed.
   final Future<String> Function() accessToken;
+
+  /// Told of a token Google refused, before the request is sent once more
+  /// with a new one; without it a refusal surfaces.
+  final Future<void> Function(String token)? rejectToken;
   final http.Client _http;
 
   /// The calendar list [listCalendars] read last, which [listEvents] reuses.
@@ -384,14 +389,24 @@ class GoogleCalendarProvider
             queryParameters: {...url.queryParameters, 'sendUpdates': 'all'},
           )
         : url;
-    final request = http.Request(method, target)
-      ..headers['authorization'] = 'Bearer ${await accessToken()}';
-    if (body != null) {
-      request
-        ..headers['content-type'] = 'application/json'
-        ..body = jsonEncode(body);
+    Future<http.Response> sendWith(String token) async {
+      final request = http.Request(method, target)
+        ..headers['authorization'] = 'Bearer $token';
+      if (body != null) {
+        request
+          ..headers['content-type'] = 'application/json'
+          ..body = jsonEncode(body);
+      }
+      return http.Response.fromStream(await _http.send(request));
     }
-    final response = await http.Response.fromStream(await _http.send(request));
+
+    final token = await accessToken();
+    var response = await sendWith(token);
+    final reject = rejectToken;
+    if (response.statusCode == 401 && reject != null) {
+      await reject(token);
+      response = await sendWith(await accessToken());
+    }
     final decoded = response.body.isEmpty
         ? const <String, Object?>{}
         : jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, Object?>;
