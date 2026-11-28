@@ -941,12 +941,12 @@ class _LocalTimeRow extends StatelessWidget {
             ),
           ),
           IconButton(
-            tooltip: l.pickLocalDate,
+            tooltip: l.pickLocalDate(label),
             onPressed: () => _pickDate(context, local),
             icon: const Icon(Icons.event),
           ),
           IconButton(
-            tooltip: l.pickLocalTime,
+            tooltip: l.pickLocalTime(label),
             onPressed: () => _pickTime(context, local),
             icon: const Icon(Icons.schedule),
           ),

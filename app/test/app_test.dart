@@ -518,16 +518,12 @@ void main() {
   testWidgets('the editor takes the start as your local time', (tester) async {
     await _pump(tester);
     await _newEventAt(tester, '2026-11-27T12:00Z');
-    await _pickLocalTime(
-      tester,
-      find.byTooltip('Pick a time in this zone'),
-      18,
-    );
+    await _pickLocalTime(tester, find.byTooltip('Pick a time in CST'), 18);
     expect(find.text('Saturday, November 28 · 00:00 UTC'), findsOneWidget);
     expect(find.text('2026-11-28T00:00Z'), findsOneWidget);
     expect(find.text('−1d'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Pick a date in this zone'));
+    await tester.tap(find.byTooltip('Pick a date in CST'));
     await tester.pumpAndSettle();
     await tester.tap(find.byTooltip('Switch to input'));
     await tester.pumpAndSettle();
@@ -546,12 +542,7 @@ void main() {
   testWidgets('a local time the clocks skip is refused', (tester) async {
     await _pump(tester);
     await _newEventAt(tester, '2027-03-14T07:00Z');
-    await _pickLocalTime(
-      tester,
-      find.byTooltip('Pick a time in this zone'),
-      2,
-      30,
-    );
+    await _pickLocalTime(tester, find.byTooltip('Pick a time in CST'), 2, 30);
     expect(
       find.text(
         '02:30 does not exist that day in CST: the clocks skip an hour',
@@ -566,7 +557,7 @@ void main() {
     final scope = await _pump(tester);
     scope.settings.showLocalTime = false;
     await _newEventAt(tester, '2026-11-27T12:00Z');
-    expect(find.byTooltip('Pick a time in this zone'), findsNothing);
+    expect(find.byTooltip('Pick a time in CST'), findsNothing);
     await tester.enterText(
       find.widgetWithText(TextField, 'Their city or time zone'),
       'Berlin',
@@ -574,7 +565,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Berlin · Europe/Berlin'));
     await tester.pumpAndSettle();
-    await _pickLocalTime(tester, find.byTooltip('Pick a time in this zone'), 9);
+    await _pickLocalTime(tester, find.byTooltip('Pick a time in Berlin'), 9);
     expect(find.text('Friday, November 27 · 08:00 UTC'), findsOneWidget);
   });
 
