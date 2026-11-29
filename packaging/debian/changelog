@@ -1,3 +1,16 @@
+unitempo (0.5.0) unstable; urgency=medium
+
+  * Read the location through Android's location manager, so Daylight cannot loop on Play services' Location Accuracy screen
+  * List each agenda event under one heading for its day, all-day events first
+  * Keep the device's name for a Google account, and let Play services that needs updating sign in
+  * Show the account chooser when connecting a Google account
+  * Authorize Google through Play services
+  * Say when a phone without Google Play services cannot connect Google
+  * Connect Google accounts on Android through Google Play services
+  * Ask for a new Google token once when Google rejects one
+
+ -- David M. Anderson <david.anderson@excelano.com>  Sun, 29 Nov 2026 01:34:34 -0600
+
 unitempo (0.4.1) unstable; urgency=medium
 
   * Preview the update a Google move sends to a meeting's attendees
