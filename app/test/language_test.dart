@@ -26,4 +26,11 @@ void main() {
     expect(stringsFor(const Locale('de', 'AT')).localeName, 'de');
     expect(stringsFor(const Locale('fr')).localeName, 'en');
   });
+
+  test('weeks start on the day the language starts them on, as the views '
+      'find it', () async {
+    expect(await firstWeekdayFor(const Locale('en', 'US')), DateTime.sunday);
+    expect(await firstWeekdayFor(const Locale('de', 'AT')), DateTime.monday);
+    expect(await firstWeekdayFor(const Locale('fr')), DateTime.sunday);
+  });
 }

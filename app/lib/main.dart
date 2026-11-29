@@ -80,6 +80,8 @@ Future<void> main() async {
   final sample = SampleProvider(
     now: DateTime.now().toUtc(),
     strings: stringsFor(appLanguage()),
+    firstWeekday:
+        settings.firstDayOfWeek ?? await firstWeekdayFor(appLanguage()),
   );
   final store = CalendarStore(
     accounts.providers.isEmpty ? [sample] : accounts.providers,

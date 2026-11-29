@@ -117,10 +117,7 @@ extension AppContext on BuildContext {
   /// first day of the week.
   int get firstWeekday =>
       AppScope.of(this).settings.firstDayOfWeek ??
-      switch (MaterialLocalizations.of(this).firstDayOfWeekIndex) {
-        0 => DateTime.sunday,
-        final index => index,
-      };
+      firstWeekdayOf(MaterialLocalizations.of(this));
 
   /// Whether local times are shown beside UTC.
   bool get showLocalTime => AppScope.of(this).settings.showLocalTime;

@@ -3,7 +3,7 @@
 
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'l10n/app_localizations.dart';
 
@@ -25,4 +25,19 @@ Locale? languageOverride(Map<String, String> environment) {
 /// lacks it.
 AppLocalizations stringsFor(Locale locale) => lookupAppLocalizations(
   languageOverride({'POTEXT_LANG': locale.languageCode}) ?? const Locale('en'),
+);
+
+/// The weekday weeks start on by [material]'s reckoning.
+int firstWeekdayOf(MaterialLocalizations material) =>
+    switch (material.firstDayOfWeekIndex) {
+      0 => DateTime.sunday,
+      final index => index,
+    };
+
+/// The weekday weeks start on in [locale]'s language, or in English when
+/// Unitempo lacks it, as the views find it.
+Future<int> firstWeekdayFor(Locale locale) async => firstWeekdayOf(
+  await GlobalMaterialLocalizations.delegate.load(
+    Locale(stringsFor(locale).localeName),
+  ),
 );

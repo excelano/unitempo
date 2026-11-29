@@ -12,9 +12,12 @@ const sampleUserEmail = 'you@example.com';
 /// rules and expands them on reading, as a provider does. Its calendars and
 /// meetings are named in the language of [strings], English by default.
 class SampleProvider implements CalendarProvider {
-  SampleProvider({required DateTime now, AppLocalizations? strings})
-    : _strings = strings ?? lookupAppLocalizations(const Locale('en')) {
-    _seed(DateTime.utc(now.year, now.month, now.day));
+  SampleProvider({
+    required DateTime now,
+    AppLocalizations? strings,
+    int firstWeekday = DateTime.monday,
+  }) : _strings = strings ?? lookupAppLocalizations(const Locale('en')) {
+    _seed(DateTime.utc(now.year, now.month, now.day), firstWeekday);
   }
 
   final AppLocalizations _strings;
@@ -129,11 +132,17 @@ class SampleProvider implements CalendarProvider {
     _series[seriesId]!.cancelled.add(occurrenceStartUtc);
   }
 
-  /// Seeds the week of [today], from its Monday, so the week looks the
-  /// same whichever day the app opens on. Most meetings fall in the hours
-  /// the Americas and Europe share, 13:00 to 21:00 UTC.
-  void _seed(DateTime today) {
-    final monday = today.subtract(Duration(days: today.weekday - 1));
+  /// Seeds the week of [today], the week starting on [firstWeekday], from
+  /// its Monday, so the week looks the same whichever day the app opens on.
+  /// Most meetings fall in the hours the Americas and Europe share, 13:00 to
+  /// 21:00 UTC.
+  void _seed(DateTime today, int firstWeekday) {
+    final start = today.subtract(
+      Duration(days: (today.weekday - firstWeekday) % 7),
+    );
+    final monday = start.add(
+      Duration(days: (DateTime.monday - start.weekday) % 7),
+    );
     DateTime at(int days, int hour, [int minute = 0]) =>
         monday.add(Duration(days: days, hours: hour, minutes: minute));
     CalendarEvent event(
