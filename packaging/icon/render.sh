@@ -44,6 +44,27 @@ square unitempo-foreground.svg 432 "$res/drawable-nodpi/ic_launcher_foreground.p
 sed 's/#F5B841/#F3F6FA/' "$here/unitempo-foreground.svg" > "$tmp/mono.svg"
 rsvg-convert -w 432 -h 432 "$tmp/mono.svg" -o "$res/drawable-nodpi/ic_launcher_monochrome.png"
 
+ios="$app/ios/Runner/Assets.xcassets/AppIcon.appiconset"
+rm -f "$ios"/*.png
+rsvg-convert -w 1024 -h 1024 "$here/unitempo.svg" -o "$tmp/ios.png"
+magick "$tmp/ios.png" -background white -alpha remove -alpha off -define png:exclude-chunks=date,time "PNG24:$ios/icon.png"
+cat > "$ios/Contents.json" <<'JSON'
+{
+  "images" : [
+    {
+      "filename" : "icon.png",
+      "idiom" : "universal",
+      "platform" : "ios",
+      "size" : "1024x1024"
+    }
+  ],
+  "info" : {
+    "author" : "xcode",
+    "version" : 1
+  }
+}
+JSON
+
 win="$here/../windows/assets"
 rm -rf "$win"
 mkdir -p "$win"
