@@ -30,9 +30,12 @@ class GoogleCalendarProvider
     'https://www.googleapis.com/auth/calendar.calendarlist.readonly',
   ];
 
+  /// [ios] is for an iOS client, which has no secret and redirects to its
+  /// reversed client ID.
   static OAuthClient oauthClient({
     required String clientId,
-    required String clientSecret,
+    String? clientSecret,
+    bool ios = false,
   }) => OAuthClient(
     authorizationEndpoint: Uri.parse(
       'https://accounts.google.com/o/oauth2/v2/auth',
@@ -46,6 +49,9 @@ class GoogleCalendarProvider
       'access_type': 'offline',
       'prompt': 'consent',
     },
+    redirectUri: ios
+        ? Uri.parse('${clientId.split('.').reversed.join('.')}:/oauth2redirect')
+        : null,
   );
 
   /// The account's email address.

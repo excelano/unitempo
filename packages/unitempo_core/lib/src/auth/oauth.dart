@@ -20,6 +20,7 @@ final class OAuthClient {
     required this.scopes,
     this.extraAuthorizationParameters = const {},
     this.loopbackHost = '127.0.0.1',
+    this.redirectUri,
   });
 
   final Uri authorizationEndpoint, tokenEndpoint;
@@ -38,6 +39,10 @@ final class OAuthClient {
   /// The host the desktop redirect names. The listener is on 127.0.0.1
   /// either way; Entra accepts any port only on `localhost`.
   final String loopbackHost;
+
+  /// Where the provider sends the sign-in back on iOS, under a URL scheme
+  /// the app watches; null signs in through the loopback listener.
+  final Uri? redirectUri;
 }
 
 final class OAuthTokens {
