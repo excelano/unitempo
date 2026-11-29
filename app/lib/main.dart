@@ -27,7 +27,11 @@ import 'state/settings.dart';
 
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 const _googleClientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
-const _googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+
+/// The iOS OAuth client in `packaging/google-oauth.toml`; an iOS client has no
+/// secret.
+const _googleIosClientId =
+    '662875515141-uf5p0u0kntep6ruro9be3ref1emtn9ma.apps.googleusercontent.com';
 
 /// The Entra app registration in `packaging/entra-app.toml`.
 const _microsoftClientId = '87d275b0-c7ea-49db-81ad-119f0c7937d2';
@@ -49,7 +53,7 @@ Future<void> main() async {
         settings.invitationLocale ??
         (appLanguage().languageCode == 'de' ? TimeLocale.de : TimeLocale.en),
     clients: {
-      if (Platform.isIOS && _googleIosClientId.isNotEmpty)
+      if (Platform.isIOS)
         AccountKind.google: GoogleCalendarProvider.oauthClient(
           clientId: _googleIosClientId,
           ios: true,

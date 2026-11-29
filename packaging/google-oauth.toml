@@ -36,6 +36,13 @@ type = "Desktop app"
 name = "Unitempo desktop"
 
 [[clients]]
+type = "iOS"
+name = "Unitempo iOS"
+bundle_id = "com.excelano.unitempo"
+team_id = "9K6W5PMFYP"
+client_id = "662875515141-uf5p0u0kntep6ruro9be3ref1emtn9ma.apps.googleusercontent.com"
+
+[[clients]]
 type = "Android"
 name = "Unitempo Android (Play signing key)"
 package = "com.excelano.unitempo"
