@@ -37,6 +37,13 @@ name = "Unitempo desktop"
 
 [[clients]]
 type = "Android"
+name = "Unitempo Android (Play signing key)"
+package = "com.excelano.unitempo"
+sha1 = "F4:3A:09:17:B7:ED:80:FA:F9:DB:7A:0B:27:A5:9B:FA:9C:B4:AE:02"
+client_id = "662875515141-0l35iuo5mn861r7bmbdo3pimehpvoo7l.apps.googleusercontent.com"
+
+[[clients]]
+type = "Android"
 name = "Unitempo Android (upload key)"
 package = "com.excelano.unitempo"
 sha1 = "F7:48:3F:09:8A:92:2E:B0:BA:80:FB:DF:C8:20:E2:06:63:0B:ED:A1"
