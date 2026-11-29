@@ -75,6 +75,7 @@ class UnitempoApp extends StatelessWidget {
       listenable: settings,
       builder: (context, _) => MaterialApp(
         title: appName,
+        debugShowCheckedModeBanner: false,
         navigatorKey: navigatorKey,
         scaffoldMessengerKey: messengerKey,
         theme: _theme(Brightness.light),
