@@ -37,7 +37,10 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     'offline_access',
   ];
 
-  static OAuthClient oauthClient({required String clientId}) => OAuthClient(
+  static OAuthClient oauthClient({
+    required String clientId,
+    bool ios = false,
+  }) => OAuthClient(
     authorizationEndpoint: Uri.parse(
       'https://login.microsoftonline.com/common/oauth2/v2.0/authorize',
     ),
@@ -48,6 +51,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     scopes: scopes,
     extraAuthorizationParameters: const {'prompt': 'select_account'},
     loopbackHost: 'localhost',
+    redirectUri: ios ? Uri.parse('msauth.com.excelano.unitempo://auth') : null,
   );
 
   /// The account's email address.

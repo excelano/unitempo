@@ -372,6 +372,28 @@ void main() {
       );
     });
 
+    test('on iOS each provider redirects to a scheme the app watches', () {
+      const id = '123-abc.apps.googleusercontent.com';
+      expect(
+        GoogleCalendarProvider.oauthClient(clientId: id, ios: true).redirectUri,
+        Uri.parse('com.googleusercontent.apps.123-abc:/oauth2redirect'),
+      );
+      expect(
+        MicrosoftCalendarProvider.oauthClient(
+          clientId: 'id',
+          ios: true,
+        ).redirectUri,
+        Uri.parse('msauth.com.excelano.unitempo://auth'),
+      );
+      expect(
+        GoogleCalendarProvider.oauthClient(
+          clientId: id,
+          clientSecret: 's',
+        ).redirectUri,
+        isNull,
+      );
+    });
+
     test('Google can revoke and Microsoft has nowhere to', () {
       expect(
         GoogleCalendarProvider.oauthClient(
