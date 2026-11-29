@@ -20,6 +20,7 @@ const _multistatus = '<?xml version="1.0"?><multistatus xmlns="DAV:">';
 void main() {
   group('sign-in page', donePageTests);
   group('on Play services', playServicesTests);
+  group('through a sign-in sheet', signInSheetTests);
   final clients = {
     AccountKind.google: GoogleCalendarProvider.oauthClient(
       clientId: 'id',
@@ -878,5 +879,80 @@ void playServicesTests() {
     expect(accounts.googlePlayAvailable, isFalse);
     expect(accounts.canConnect(AccountKind.google), isFalse);
     expect(accounts.canConnect(AccountKind.microsoft), isTrue);
+  });
+}
+
+void signInSheetTests() {
+  final google = GoogleCalendarProvider.oauthClient(
+    clientId: '123-abc.apps.googleusercontent.com',
+    ios: true,
+  );
+  final server = MockClient((request) async {
+    if (request.url.host == 'oauth2.googleapis.com') {
+      final form = Uri.splitQueryString(request.body);
+      expect(form['redirect_uri'], google.redirectUri.toString());
+      expect(form.containsKey('client_secret'), isFalse);
+      return http.Response(
+        jsonEncode({
+          'access_token': 'access-1',
+          'refresh_token': 'refresh-1',
+          'expires_in': 3600,
+        }),
+        200,
+        headers: {'content-type': 'application/json'},
+      );
+    }
+    return http.Response(
+      jsonEncode({
+        'items': [
+          {'id': 'me@example.com', 'primary': true, 'accessRole': 'owner'},
+        ],
+      }),
+      200,
+      headers: {'content-type': 'application/json'},
+    );
+  });
+
+  Accounts sheetAccounts(
+    SecretStore secrets,
+    Future<Uri> Function(Uri url, Uri redirect) authenticate,
+  ) => Accounts(
+    secrets: secrets,
+    clients: {AccountKind.google: google},
+    openBrowser: (_) async => fail('no browser with a sign-in sheet'),
+    httpClient: server,
+    authenticateInSheet: authenticate,
+  );
+
+  test('connecting signs in through the sheet and keeps the tokens', () async {
+    final secrets = MemorySecretStore();
+    Uri? watched;
+    final accounts = sheetAccounts(secrets, (url, redirect) async {
+      watched = redirect;
+      expect(url.queryParameters['redirect_uri'], redirect.toString());
+      return redirect.replace(
+        queryParameters: {
+          'code': 'code-1',
+          'state': url.queryParameters['state']!,
+        },
+      );
+    });
+    await accounts.connect(AccountKind.google);
+    expect(watched, google.redirectUri);
+    expect([for (final a in accounts.accounts) a.email], ['me@example.com']);
+    expect(accounts.accounts.single.tokens?.refreshToken, 'refresh-1');
+    expect(secrets.values['accounts'], contains('refresh-1'));
+  });
+
+  test('closing the sheet connects nothing', () async {
+    final accounts = sheetAccounts(
+      MemorySecretStore(),
+      (url, redirect) async => throw const OAuthException('cancelled'),
+    );
+    await expectLater(
+      accounts.connect(AccountKind.google),
+      throwsA(isA<OAuthException>().having((e) => e.code, 'code', 'cancelled')),
+    );
+    expect(accounts.accounts, isEmpty);
   });
 }

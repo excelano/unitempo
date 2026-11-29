@@ -147,6 +147,7 @@ class Accounts extends ChangeNotifier {
     required this.openBrowser,
     this.httpClient,
     this.googlePlay,
+    this.authenticateInSheet,
     VerifyMail? verifyMail,
     SendMail? sendMail,
     TimeLocale Function()? invitationLocale,
@@ -169,6 +170,10 @@ class Accounts extends ChangeNotifier {
   var _googlePlayAvailable = false;
 
   bool get usesGooglePlay => googlePlay != null;
+
+  /// Shows a provider's sign-in page in a sheet and returns the URL it
+  /// redirected to: how a client with a redirect URI signs in, on iOS.
+  final Future<Uri> Function(Uri url, Uri redirect)? authenticateInSheet;
 
   /// Whether this device has Play services, read once at [load].
   bool get googlePlayAvailable => _googlePlayAvailable;
@@ -259,8 +264,9 @@ class Accounts extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Signs in through the browser; [doneHtml] is the page the browser
-  /// shows once it hands the sign-in back.
+  /// Signs in through the browser, or through [authenticateInSheet] for a
+  /// client with a redirect URI; [doneHtml] is the page the browser shows
+  /// once it hands the sign-in back.
   Future<void> connect(
     AccountKind kind, {
     Future<void>? cancel,
@@ -270,13 +276,23 @@ class Accounts extends ChangeNotifier {
     if (kind == AccountKind.google && googlePlay != null) {
       return _connectThroughPlay(googlePlay!);
     }
-    final tokens = await signInWithLoopback(
-      clients[kind]!,
-      openBrowser: openBrowser,
-      cancel: cancel,
-      doneHtml: doneHtml,
-      beforeExchange: beforeExchange,
-    );
+    final client = clients[kind]!;
+    final tokens = switch (client.redirectUri) {
+      final redirect? => await signInWithRedirect(
+        client,
+        redirectUri: redirect,
+        authenticate: (url) => authenticateInSheet!(url, redirect),
+        httpClient: httpClient,
+      ),
+      null => await signInWithLoopback(
+        client,
+        openBrowser: openBrowser,
+        cancel: cancel,
+        doneHtml: doneHtml,
+        beforeExchange: beforeExchange,
+        httpClient: httpClient,
+      ),
+    };
     Future<String> token() async => tokens.accessToken;
     final email = await switch (kind) {
       AccountKind.icloud || AccountKind.caldav || AccountKind.subscription =>
@@ -284,10 +300,12 @@ class Accounts extends ChangeNotifier {
       AccountKind.google => GoogleCalendarProvider(
         accountId: '',
         accessToken: token,
+        httpClient: httpClient,
       ).primaryCalendarId(),
       AccountKind.microsoft => MicrosoftCalendarProvider(
         accountId: '',
         accessToken: token,
+        httpClient: httpClient,
       ).accountAddress(),
     };
     _replace(_account(kind, email, tokens));
