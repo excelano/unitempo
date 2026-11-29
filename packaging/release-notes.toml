@@ -1,15 +1,15 @@
-# What this release tells the Microsoft Store it changed, in every listing
-# language. The version must match the release being cut, or ship-winstore
-# stops.
+# What this release tells the Microsoft Store and the App Store it changed, in
+# every listing language. The version must match the release being shipped,
+# or ship-winstore and ship-appstore stop.
 
-version = "0.4.1"
+version = "0.5.1"
 
 [locales."de-de"]
 whats-new = """
-Wird ein Termin mit Teilnehmern zwischen Kalendern eines Google-Kontos verschoben, zeigt die Vorschau jetzt die Änderung, die Google den Teilnehmern schickt, auch beim Verschieben einer ganzen Serie.
+Unitempo läuft jetzt auch auf iPhone, iPad und Android. Die Agenda zeigt jeden Termin einmal unter seinem Tag, ganztägige Termine zuerst, und in schmalen Fenstern laufen Ansichtsumschalter und Terminblöcke nicht mehr über.
 """
 
 [locales."en-us"]
 whats-new = """
-Moving a meeting between calendars of one Google account now previews the update Google sends its attendees, including when you move a whole series.
+Unitempo now runs on iPhone, iPad and Android too. The agenda lists each event once under its day, with all-day events first, and in narrow windows the view switcher and event blocks no longer overflow.
 """
