@@ -12,6 +12,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'accounts/accounts.dart';
 import 'accounts/google_play.dart';
 import 'accounts/secret_store.dart';
+import 'accounts/sign_in_sheet.dart';
 import 'app.dart';
 import 'language.dart';
 import 'sample/sample_provider.dart';
@@ -26,6 +27,7 @@ import 'state/settings.dart';
 
 const _googleClientId = String.fromEnvironment('GOOGLE_CLIENT_ID');
 const _googleClientSecret = String.fromEnvironment('GOOGLE_CLIENT_SECRET');
+const _googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
 
 /// The Entra app registration in `packaging/entra-app.toml`.
 const _microsoftClientId = '87d275b0-c7ea-49db-81ad-119f0c7937d2';
@@ -47,16 +49,25 @@ Future<void> main() async {
         settings.invitationLocale ??
         (appLanguage().languageCode == 'de' ? TimeLocale.de : TimeLocale.en),
     clients: {
-      if (_googleClientId.isNotEmpty && !Platform.isAndroid)
+      if (Platform.isIOS && _googleIosClientId.isNotEmpty)
+        AccountKind.google: GoogleCalendarProvider.oauthClient(
+          clientId: _googleIosClientId,
+          ios: true,
+        )
+      else if (!Platform.isIOS &&
+          !Platform.isAndroid &&
+          _googleClientId.isNotEmpty)
         AccountKind.google: GoogleCalendarProvider.oauthClient(
           clientId: _googleClientId,
           clientSecret: _googleClientSecret,
         ),
       AccountKind.microsoft: MicrosoftCalendarProvider.oauthClient(
         clientId: _microsoftClientId,
+        ios: Platform.isIOS,
       ),
     },
     googlePlay: Platform.isAndroid ? ChannelGooglePlayAuthorization() : null,
+    authenticateInSheet: Platform.isIOS ? authenticateInSheet : null,
     openBrowser: (url) async {
       await launchUrl(url, mode: LaunchMode.externalApplication);
     },

@@ -30,6 +30,7 @@ Run from the repo root unless noted.
 | Format | `dart format packages app/lib app/test` |
 | Run on Linux | `cd app && flutter run -d linux --dart-define-from-file=google_oauth.json` |
 | Build for Linux | `cd app && flutter build linux --dart-define-from-file=google_oauth.json` |
+| Build for the iOS simulator (on macmini, which has Flutter in `~/.local/share/flutter`) | `cd app && flutter build ios --simulator --debug --dart-define-from-file=google_oauth.json`, then `xcrun simctl install booted build/ios/iphonesimulator/Runner.app` |
 | Render the icons | `packaging/icon/render.sh` (needs `rsvg-convert` and `magick`) |
 | Build the Debian package | `packaging/debian/build-deb.sh` (builds the Linux release, writes `dist/unitempo_<version>_<arch>.deb`) |
 | Build the MSIX (on Windows) | `packaging\windows\build-msix.ps1` with `STORE_PUBLISHER` set (builds the Windows release, writes `dist\Unitempo-<version>.0-x64.msix`; `-SelfSign` to install it locally) |
