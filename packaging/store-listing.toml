@@ -1,10 +1,12 @@
-# The listing copy ship-winstore pushes to the Microsoft Store on every
-# release. Edit here, not in Partner Center.
+# The listing copy ship-winstore pushes to the Microsoft Store and
+# ship-appstore to the App Store on every release. Edit here, not in Partner
+# Center or App Store Connect.
 #
-# Limits, counted in characters: description 4,000 (Apple's, so the text
-# carries to the App Store; the Microsoft Store allows 10,000),
-# microsoft.short-description 500, microsoft.features 20 of 200,
-# microsoft.keywords 7 of 30, microsoft-review-notes 2,000.
+# Limits, counted in characters: description 4,000 (Apple's; the Microsoft
+# Store allows 10,000), microsoft.short-description 500, microsoft.features
+# 20 of 200, microsoft.keywords 7 of 30, microsoft-review-notes 2,000,
+# apple.name and apple.subtitle 30, apple.promotional-text 170,
+# apple.keywords 100 including the commas, apple-review-notes 4,000.
 #
 # German terms are the app's own, from app/lib/l10n/app_de.arb.
 
@@ -18,6 +20,16 @@ To connect a real calendar, open Accounts and choose Connect a Microsoft account
 The .ics file type association is registered so a calendar invitation file opens with a double-click; it then waits under Pending invitations for an answer.
 
 The package declares internetClient and runFullTrust. The app connects only to the calendar and mail services the user signs in to: Google Calendar, Microsoft Graph, iCloud, or a CalDAV, IMAP or SMTP server the user enters. Sign-in tokens are kept in a file encrypted under a key held in Windows Credential Manager. There is no server of our own, no telemetry and no analytics. The privacy statement is at https://excelano.com/legal/#unitempo.
+"""
+
+apple-review-notes = """
+Unitempo is a calendar over the user's own Google, Microsoft, iCloud or CalDAV calendar, shown and scheduled in UTC with the local time beside it.
+
+No sign-in is needed to try it. With no account connected, Unitempo shows a week of sample events, held in memory, so the Day, Week, Month and Agenda views, the event editor and the invitation preview can all be tried without an account. Tap New event to see a start in UTC with the local time, the line to say and the clash check beside it. Nothing is sent anywhere from the sample calendar.
+
+To connect a real calendar, open the menu, choose Accounts, then Connect a Microsoft account; any personal Microsoft account works. Sign-in opens Microsoft's own page in Apple's web authentication sheet. Google works the same way. iCloud and CalDAV take an app-specific password.
+
+Location is asked for only when Daylight is turned on in Settings, to shade the hours from sunrise to sunset; coordinates can be typed instead. Invitation files (.ics) can be opened in Unitempo from Mail or Files.
 """
 
 [locales."de-de"]
@@ -52,6 +64,12 @@ Unitempo speichert und sendet nur UTC. Eine Zeitzone sehen Sie auf dem Bildschir
 
 Kostenlos, auf Deutsch und Englisch. Unitempo ist eine unabhängige App und steht in keiner Verbindung zu Google, Microsoft oder Apple.
 """
+
+[locales."de-de".apple]
+name = "Unitempo"
+subtitle = "Ihr Kalender in UTC"
+promotional-text = "Planen Sie über Zeitzonen hinweg in einer Zeit, die für alle gleich ist. Unitempo zeigt Ihren Google-, Microsoft- oder iCloud-Kalender in UTC, mit Ihrer Ortszeit daneben."
+keywords = "utc,zeitzone,zeitzonen,kalender,terminplanung,besprechung,sommerzeit,caldav,remote,weltzeit"
 
 [locales."de-de".microsoft]
 name = "Unitempo"
@@ -120,6 +138,12 @@ Unitempo stores and sends only UTC. A time zone is something you see on screen, 
 
 Free, in English and German. Unitempo is an independent app and is not affiliated with or endorsed by Google, Microsoft or Apple.
 """
+
+[locales."en-us".apple]
+name = "Unitempo"
+subtitle = "Your calendar in UTC"
+promotional-text = "Schedule across time zones in the one time everyone shares. Unitempo shows your Google, Microsoft or iCloud calendar in UTC, with your local time beside it."
+keywords = "utc,time zone,timezone,calendar,scheduling,meeting,daylight saving,caldav,remote,world clock"
 
 [locales."en-us".microsoft]
 name = "Unitempo"
