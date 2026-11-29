@@ -1,3 +1,16 @@
+unitempo (0.5.1) unstable; urgency=medium
+
+  * Sign in to Google on iPhone and iPad through the iOS OAuth client
+  * Shots.sh takes no app, which its test builds, and puts the simulator's region back
+  * Put the view switcher in the title row only where it fits between the title and the toolbar buttons
+  * Leave answer badges out of event blocks under 80 points wide, where they overflowed
+  * Open invitation files, ask for an approximate location for daylight, and show in German
+  * The iOS app, connecting Google and Microsoft through Apple's sign-in sheet
+  * Google and Microsoft clients for iOS, redirecting to a scheme the app watches
+  * Sign in through a redirect the app watches, the way iOS returns from a web authentication session
+
+ -- David M. Anderson <david.anderson@excelano.com>  Sun, 29 Nov 2026 02:52:11 -0600
+
 unitempo (0.5.0) unstable; urgency=medium
 
   * Read the location through Android's location manager, so Daylight cannot loop on Play services' Location Accuracy screen
