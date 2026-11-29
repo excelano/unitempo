@@ -97,27 +97,12 @@ Future<OAuthTokens> signInWithLoopback(
 }) async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
   try {
-    final redirectUri = Uri.parse(
-      'http://${client.loopbackHost}:${server.port}/',
+    final request = _AuthorizationRequest(
+      client,
+      Uri.parse('http://${client.loopbackHost}:${server.port}/'),
     );
-    final verifier = generatePkceVerifier();
-    final state = randomUrlSafe(24);
-    final url = client.authorizationEndpoint.replace(
-      queryParameters: {
-        ...client.authorizationEndpoint.queryParameters,
-        'client_id': client.clientId,
-        'redirect_uri': redirectUri.toString(),
-        'response_type': 'code',
-        'scope': client.scopes.join(' '),
-        'code_challenge': pkceChallenge(verifier),
-        'code_challenge_method': 'S256',
-        'state': state,
-        ...client.extraAuthorizationParameters,
-      },
-    );
-
     final callback = _awaitCallback(server, doneHtml).timeout(timeout);
-    await openBrowser(url);
+    await openBrowser(request.url);
     final params = await Future.any([
       callback,
       if (cancel != null)
@@ -125,24 +110,74 @@ Future<OAuthTokens> signInWithLoopback(
           (_) => throw const OAuthException('cancelled'),
         ),
     ]);
+    final code = request.codeFrom(params);
+    await beforeExchange?.call();
+    return await request.exchange(code, httpClient, now);
+  } finally {
+    await server.close(force: true);
+  }
+}
 
+/// Signs in with PKCE through [authenticate], which shows the provider's
+/// page and returns the URL the provider sent back to [redirectUri]: on iOS,
+/// a web authentication session watching the redirect's scheme.
+Future<OAuthTokens> signInWithRedirect(
+  OAuthClient client, {
+  required Uri redirectUri,
+  required Future<Uri> Function(Uri url) authenticate,
+  http.Client? httpClient,
+  DateTime Function()? now,
+}) async {
+  final request = _AuthorizationRequest(client, redirectUri);
+  final callback = await authenticate(request.url);
+  final code = request.codeFrom(callback.queryParameters);
+  return request.exchange(code, httpClient, now);
+}
+
+/// One authorization code request: its PKCE verifier and state, the URL that
+/// starts it, and the exchange of the code it brings back.
+final class _AuthorizationRequest {
+  _AuthorizationRequest(this.client, this.redirectUri);
+
+  final OAuthClient client;
+  final Uri redirectUri;
+  final verifier = generatePkceVerifier();
+  final state = randomUrlSafe(24);
+
+  Uri get url => client.authorizationEndpoint.replace(
+    queryParameters: {
+      ...client.authorizationEndpoint.queryParameters,
+      'client_id': client.clientId,
+      'redirect_uri': redirectUri.toString(),
+      'response_type': 'code',
+      'scope': client.scopes.join(' '),
+      'code_challenge': pkceChallenge(verifier),
+      'code_challenge_method': 'S256',
+      'state': state,
+      ...client.extraAuthorizationParameters,
+    },
+  );
+
+  String codeFrom(Map<String, String> params) {
     if (params['state'] != state) {
       throw const OAuthException('state_mismatch');
     }
     if (params['error'] case final error?) {
       throw OAuthException(error, params['error_description']);
     }
-    final code = params['code'] ?? (throw const OAuthException('no_code'));
-    await beforeExchange?.call();
-    return await _tokenRequest(client, httpClient, now, {
-      'grant_type': 'authorization_code',
-      'code': code,
-      'code_verifier': verifier,
-      'redirect_uri': redirectUri.toString(),
-    });
-  } finally {
-    await server.close(force: true);
+    return params['code'] ?? (throw const OAuthException('no_code'));
   }
+
+  Future<OAuthTokens> exchange(
+    String code,
+    http.Client? httpClient,
+    DateTime Function()? now,
+  ) => _tokenRequest(client, httpClient, now, {
+    'grant_type': 'authorization_code',
+    'code': code,
+    'code_verifier': verifier,
+    'redirect_uri': redirectUri.toString(),
+  });
 }
 
 Future<OAuthTokens> refreshOAuthTokens(
