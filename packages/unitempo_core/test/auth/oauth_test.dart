@@ -210,6 +210,86 @@ void main() {
     );
   });
 
+  group('redirect sign-in', () {
+    final public = OAuthClient(
+      authorizationEndpoint: client.authorizationEndpoint,
+      tokenEndpoint: client.tokenEndpoint,
+      clientId: 'client-1',
+      scopes: ['scope.a'],
+    );
+    final redirectUri = Uri.parse('com.example.app:/oauth2redirect');
+
+    test('PKCE, state and the code exchange, with no secret', () async {
+      late Uri authorization;
+      final tokens = await signInWithRedirect(
+        public,
+        redirectUri: redirectUri,
+        now: () => now,
+        authenticate: (url) async {
+          authorization = url;
+          return redirectUri.replace(
+            queryParameters: {
+              'code': 'code-1',
+              'state': url.queryParameters['state']!,
+            },
+          );
+        },
+        httpClient: tokenEndpoint((form) {
+          expect(form['grant_type'], 'authorization_code');
+          expect(form['code'], 'code-1');
+          expect(form['redirect_uri'], redirectUri.toString());
+          expect(form.containsKey('client_secret'), isFalse);
+          expect(
+            pkceChallenge(form['code_verifier']!),
+            authorization.queryParameters['code_challenge'],
+          );
+        }),
+      );
+
+      final q = authorization.queryParameters;
+      expect(q['redirect_uri'], redirectUri.toString());
+      expect(q['code_challenge_method'], 'S256');
+      expect(q['response_type'], 'code');
+      expect(tokens.refreshToken, 'refresh-1');
+      expect(tokens.expiresAt, now.add(const Duration(hours: 1)));
+    });
+
+    test('a callback with the wrong state is refused', () async {
+      await expectLater(
+        signInWithRedirect(
+          public,
+          redirectUri: redirectUri,
+          authenticate: (url) async => redirectUri.replace(
+            queryParameters: {'code': 'c', 'state': 'forged'},
+          ),
+          httpClient: tokenEndpoint((_) => fail('no exchange expected')),
+        ),
+        throwsA(
+          isA<OAuthException>().having((e) => e.code, 'code', 'state_mismatch'),
+        ),
+      );
+    });
+
+    test('a denied consent is reported', () async {
+      await expectLater(
+        signInWithRedirect(
+          public,
+          redirectUri: redirectUri,
+          authenticate: (url) async => redirectUri.replace(
+            queryParameters: {
+              'error': 'access_denied',
+              'state': url.queryParameters['state']!,
+            },
+          ),
+          httpClient: tokenEndpoint((_) => fail('no exchange expected')),
+        ),
+        throwsA(
+          isA<OAuthException>().having((e) => e.code, 'code', 'access_denied'),
+        ),
+      );
+    });
+  });
+
   test('refresh keeps the old refresh token when none is returned', () async {
     final tokens = await refreshOAuthTokens(
       client,
