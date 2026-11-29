@@ -63,7 +63,7 @@ class EventBlock extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, size) {
                 if (size.maxWidth < 32) return const SizedBox.expand();
-                final narrow = size.maxWidth < 56;
+                final narrow = size.maxWidth < 80;
                 final timed = !event.allDay && size.maxHeight >= 36;
                 final roomy = size.maxHeight >= 52;
                 final headline = Row(
