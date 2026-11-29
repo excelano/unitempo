@@ -74,11 +74,11 @@ void main() {
   testWidgets('on a wide window the view switcher sits centred in the title '
       'row', (tester) async {
     double top(Finder f) => tester.getCenter(f).dy;
-    await pumpApp(tester, size: const Size(1280, 900));
+    await pumpApp(tester, size: const Size(1600, 900));
     final title = find.text('March 2026 · Week 11');
     final switcher = find.byType(SegmentedButton<CalendarView>);
     expect((top(switcher) - top(title)).abs(), lessThan(20));
-    expect((tester.getCenter(switcher).dx - 640).abs(), lessThan(2));
+    expect((tester.getCenter(switcher).dx - 800).abs(), lessThan(2));
     await tester.tap(find.text('Month'));
     await tester.pumpAndSettle();
     expect(find.text('March 2026'), findsOneWidget);
@@ -86,6 +86,64 @@ void main() {
     await tester.pumpAndSettle();
     await pumpApp(tester, size: const Size(800, 900));
     expect(top(switcher), greaterThan(top(title) + 20));
+  });
+
+  testWidgets('the centred view switcher never covers a toolbar button, in '
+      'either language and with an invitation waiting', (tester) async {
+    for (final locale in const [Locale('en'), Locale('de')]) {
+      for (var width = 600.0; width <= 1600; width += 8) {
+        await pumpApp(
+          tester,
+          locale: locale,
+          size: Size(width, 900),
+          pending: MemoryPendingStore()
+            ..files = [
+              'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n'
+                  'BEGIN:VEVENT\r\nUID:wide@example\r\nSEQUENCE:0\r\n'
+                  'SUMMARY:Roadmap\r\nDTSTART:20260312T150000Z\r\n'
+                  'DTEND:20260312T153000Z\r\n'
+                  'ORGANIZER:mailto:o@example.com\r\n'
+                  'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@example.com\r\n'
+                  'END:VEVENT\r\nEND:VCALENDAR\r\n',
+            ],
+        );
+        final switcher = tester.getRect(
+          find.byType(SegmentedButton<CalendarView>),
+        );
+        final bar = find.byType(AppBar);
+        final title = tester.getRect(
+          find.descendant(of: bar, matching: find.textContaining('2026')).first,
+        );
+        if (switcher.center.dy > title.bottom) continue;
+        final buttons = find.descendant(
+          of: bar,
+          matching: find.byWidgetPredicate(
+            (w) => w is IconButton || w is TextButton,
+          ),
+        );
+        final inSwitcher = find
+            .descendant(
+              of: find.byType(SegmentedButton<CalendarView>),
+              matching: find.byType(TextButton),
+            )
+            .evaluate()
+            .toSet();
+        for (final button in buttons.evaluate()) {
+          if (inSwitcher.contains(button)) continue;
+          final rect = tester.getRect(find.byWidget(button.widget));
+          expect(
+            switcher.overlaps(rect),
+            isFalse,
+            reason: '$locale at $width wide: switcher $switcher, button $rect',
+          );
+        }
+        expect(
+          switcher.overlaps(title),
+          isFalse,
+          reason: '$locale at $width wide: switcher $switcher, title $title',
+        );
+      }
+    }
   });
 
   testWidgets('the grid draws daylight only with the setting on', (

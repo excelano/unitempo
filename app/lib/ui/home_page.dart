@@ -40,6 +40,10 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   var _view = CalendarView.week;
+  final _switcherKey = GlobalKey();
+  final _titleKey = GlobalKey();
+  final _actionsKey = GlobalKey();
+  var _switcherInTitle = false;
   DateTime? _anchor;
   int? _firstWeekday;
   bool? _localDays;
@@ -210,6 +214,7 @@ class _HomePageState extends State<HomePage> {
   Widget build(BuildContext context) {
     final l = context.l10n;
     final switcher = SegmentedButton<CalendarView>(
+      key: _switcherKey,
       showSelectedIcon: false,
       segments: [
         for (final (view, label, key) in [
@@ -234,6 +239,31 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
+  /// Moves the view switcher into the title row, centred on the window,
+  /// when it fits there between the title and the toolbar's buttons, which
+  /// saves a row; otherwise it gets a row of its own.
+  void _place() {
+    if (!mounted) return;
+    RenderBox? box(GlobalKey key) =>
+        key.currentContext?.findRenderObject() as RenderBox?;
+    final (switcher, title, actions) = (
+      box(_switcherKey),
+      box(_titleKey),
+      box(_actionsKey),
+    );
+    if (switcher == null || title == null || actions == null) return;
+    const gap = 16.0;
+    final centre = MediaQuery.sizeOf(context).width / 2;
+    final half = switcher.size.width / 2;
+    final titleEnd =
+        title.localToGlobal(Offset.zero).dx +
+        title.getMaxIntrinsicWidth(double.infinity);
+    final fits =
+        centre - half >= titleEnd + gap &&
+        centre + half <= actions.localToGlobal(Offset.zero).dx - gap;
+    if (fits != _switcherInTitle) setState(() => _switcherInTitle = fits);
+  }
+
   Widget _scaffold(BuildContext context, Widget switcher) {
     final scope = AppScope.of(context);
     final l = context.l10n;
@@ -243,13 +273,14 @@ class _HomePageState extends State<HomePage> {
     void openPage(Widget page) =>
         Navigator.of(context).push(MaterialPageRoute(builder: (_) => page));
 
-    // Wide enough for the switcher centred on the title row, saving a row.
-    final wide = MediaQuery.sizeOf(context).width >= 1000;
+    final wide = !phone && _switcherInTitle;
+    if (!phone) WidgetsBinding.instance.addPostFrameCallback((_) => _place());
 
     return Scaffold(
       appBar: AppBar(
         notificationPredicate: (_) => false,
         title: Column(
+          key: _titleKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(_title(context)),
@@ -269,6 +300,7 @@ class _HomePageState extends State<HomePage> {
         actions: [
           if (!phone)
             IconButton(
+              key: _actionsKey,
               tooltip: l.withKey(l.previous, l.keyPageUp),
               icon: const Icon(Icons.chevron_left),
               onPressed: () => _step(-1),
