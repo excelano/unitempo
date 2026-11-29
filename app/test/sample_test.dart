@@ -28,6 +28,23 @@ void main() {
     },
   );
 
+  test('a week that starts on Sunday shows the same sample week, even when '
+      'opened on its Sunday', () async {
+    final fromMonday = await week(monday.add(const Duration(hours: 9)));
+    final sunday = monday.subtract(const Duration(days: 1));
+    for (var day = 0; day < 7; day++) {
+      final sample = SampleProvider(
+        now: sunday.add(Duration(days: day, hours: 9)),
+        firstWeekday: DateTime.sunday,
+      );
+      final events = [
+        for (final e in await sample.listEvents(monday, saturday))
+          (e.title, e.startUtc),
+      ]..sort((a, b) => a.$2.compareTo(b.$2));
+      expect(events, fromMonday);
+    }
+  });
+
   test('every weekday has a meeting, most of them in the hours the Americas '
       'and Europe share', () async {
     final events = await week(monday.add(const Duration(hours: 9)));
