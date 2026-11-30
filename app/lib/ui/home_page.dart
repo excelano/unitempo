@@ -283,22 +283,25 @@ class _HomePageState extends State<HomePage> {
           key: _titleKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: Text(_title(context)),
-            ),
-            Text(
-              context.showLocalTime
-                  ? l.nowLine(
-                      formatClock(now),
-                      localLabel(context, now, scope.deviceZone),
-                    )
-                  : l.nowUtc(formatClock(now)),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+            for (final line in [
+              Text(_title(context)),
+              Text(
+                context.showLocalTime
+                    ? l.nowLine(
+                        formatClock(now),
+                        localLabel(context, now, scope.deviceZone),
+                      )
+                    : l.nowUtc(formatClock(now)),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+            ])
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: line,
+              ),
           ],
         ),
         actions: [
