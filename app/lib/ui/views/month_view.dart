@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:math';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
@@ -9,6 +11,8 @@ import '../days.dart';
 import '../calendar_colors.dart';
 
 const _shownPerDay = 3;
+const _entryText = TextStyle(fontSize: 11);
+const _entryGap = 2.0;
 
 /// Six weeks of days, from the first day of the week, around the month of
 /// [month].
@@ -115,7 +119,9 @@ class _DayCell extends StatelessWidget {
             : e.startUtc.isBefore(end) && e.endUtc.isAfter(start))
           e,
     ];
-    final more = dayEvents.length - _shownPerDay;
+    final moreStyle = theme.textTheme.labelSmall?.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
 
     return InkWell(
       onTap: () => onDay(day),
@@ -150,20 +156,63 @@ class _DayCell extends StatelessWidget {
                 ),
               ),
             ),
-            for (final e in dayEvents.take(_shownPerDay))
-              _MonthEntry(e, onEvent: onEvent),
-            if (more > 0)
-              Text(
-                context.l10n.moreEvents(more),
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
-                ),
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final room = constraints.maxHeight;
+                  final entry =
+                      _entryGap + _textHeight(context, ' ', _entryText);
+                  final all =
+                      dayEvents.length <= _shownPerDay &&
+                      dayEvents.length * entry <= room;
+                  final moreHeight = all
+                      ? 0.0
+                      : _textHeight(
+                          context,
+                          context.l10n.moreEvents(dayEvents.length),
+                          moreStyle,
+                          width: constraints.maxWidth,
+                        );
+                  final shown = all
+                      ? dayEvents.length
+                      : min(_shownPerDay, max(0, (room - moreHeight) ~/ entry));
+                  final more = dayEvents.length - shown;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final e in dayEvents.take(shown))
+                        _MonthEntry(e, onEvent: onEvent),
+                      if (more > 0 && moreHeight <= room)
+                        Text(context.l10n.moreEvents(more), style: moreStyle),
+                    ],
+                  );
+                },
               ),
+            ),
           ],
         ),
       ),
     );
   }
+}
+
+double _textHeight(
+  BuildContext context,
+  String text,
+  TextStyle? style, {
+  double width = double.infinity,
+}) {
+  final painter = TextPainter(
+    text: TextSpan(
+      text: text,
+      style: DefaultTextStyle.of(context).style.merge(style),
+    ),
+    textScaler: MediaQuery.textScalerOf(context),
+    textDirection: Directionality.of(context),
+  )..layout(maxWidth: width);
+  final height = painter.height;
+  painter.dispose();
+  return height;
 }
 
 class _MonthEntry extends StatelessWidget {
@@ -183,7 +232,7 @@ class _MonthEntry extends StatelessWidget {
     return InkWell(
       onTap: () => onEvent(event),
       child: Padding(
-        padding: const EdgeInsets.only(top: 2),
+        padding: const EdgeInsets.only(top: _entryGap),
         child: Row(
           children: [
             Icon(
@@ -199,8 +248,7 @@ class _MonthEntry extends StatelessWidget {
                     : '${formatClock(event.startUtc)} ${event.title}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
+                style: _entryText.copyWith(
                   decoration: declined ? TextDecoration.lineThrough : null,
                   backgroundColor: fill.withValues(alpha: 0.35),
                 ),
