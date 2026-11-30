@@ -84,51 +84,56 @@ class _TimeGridState extends State<TimeGrid> {
 
     return Column(
       children: [
-        SizedBox(
-          height: 40,
-          child: Row(
-            children: [
-              SizedBox(
-                width: _utcGutter,
-                child: Center(
-                  child: Text('UTC', style: theme.textTheme.labelMedium),
-                ),
-              ),
-              if (context.showLocalTime)
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40),
+          child: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 SizedBox(
-                  width: _localGutter,
+                  width: _utcGutter,
                   child: Center(
-                    child: Text(
-                      zoneAbbreviation(
-                        scope.deviceZone,
-                        frame.start(middle).add(const Duration(hours: 12)),
-                      ),
-                      style: theme.textTheme.labelSmall?.copyWith(color: muted),
-                      overflow: TextOverflow.ellipsis,
-                    ),
+                    child: Text('UTC', style: theme.textTheme.labelMedium),
                   ),
                 ),
-              for (final day in widget.days)
-                Expanded(
-                  child: InkWell(
-                    onTap: () => widget.onDay(day),
+                if (context.showLocalTime)
+                  SizedBox(
+                    width: _localGutter,
                     child: Center(
                       child: Text(
-                        '${locale.shortWeekday(day.weekday)}'
-                        '${widget.days.length > 1 && context.isPhone ? '\n' : ' '}'
-                        '${day.day}',
-                        textAlign: TextAlign.center,
-                        style: theme.textTheme.titleSmall?.copyWith(
-                          color: day == today
-                              ? theme.colorScheme.primary
-                              : null,
-                          fontWeight: day == today ? FontWeight.bold : null,
+                        zoneAbbreviation(
+                          scope.deviceZone,
+                          frame.start(middle).add(const Duration(hours: 12)),
+                        ),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: muted,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                for (final day in widget.days)
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => widget.onDay(day),
+                      child: Center(
+                        child: Text(
+                          '${locale.shortWeekday(day.weekday)}'
+                          '${widget.days.length > 1 && context.isPhone ? '\n' : ' '}'
+                          '${day.day}',
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: day == today
+                                ? theme.colorScheme.primary
+                                : null,
+                            fontWeight: day == today ? FontWeight.bold : null,
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
         if (_hiddenWithEvents(frame) case final hidden when hidden.isNotEmpty)
