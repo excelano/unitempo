@@ -2,14 +2,14 @@
 # every listing language. The version must match the release being shipped,
 # or ship-winstore and ship-appstore stop.
 
-version = "0.5.2"
+version = "0.5.3"
 
 [locales."de-de"]
 whats-new = """
-Auf dem Telefon passen der Titel und die Uhrzeit darunter jetzt neben die Symbolleiste, die Wochenansicht zeigt die Tageszahlen vollständig, und Terminblöcke laufen bei größerer Schrift nicht mehr über. Bevor Sie einen Kalender verbinden, füllt die Beispielwoche jetzt die angezeigte Woche, auch wenn Ihre Woche am Sonntag beginnt.
+Auf iPhone und iPad öffnet „Einladung öffnen“ jetzt die Dateiauswahl, sodass Sie eine .ics-Einladung aus der Dateien-App öffnen können.
 """
 
 [locales."en-us"]
 whats-new = """
-On a phone, the title and the time under it now fit beside the toolbar, the week view shows each day's number in full, and event blocks no longer overflow with larger text. Before you connect a calendar, the sample week now fills the week on screen when your week starts on Sunday.
+On iPhone and iPad, Open invitation now opens the file picker, so you can open an .ics invitation from Files.
 """
