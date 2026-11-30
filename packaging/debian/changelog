@@ -1,3 +1,11 @@
+unitempo (0.5.2) unstable; urgency=medium
+
+  * Fit the time under the title on a phone (#38)
+  * Fit the title and the week's day numbers on a phone (#37)
+  * Seed the sample week inside the week on screen, which starts on Sunday in English
+
+ -- David M. Anderson <david.anderson@excelano.com>  Mon, 30 Nov 2026 08:48:01 -0600
+
 unitempo (0.5.1) unstable; urgency=medium
 
   * Sign in to Google on iPhone and iPad through the iOS OAuth client
