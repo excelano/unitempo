@@ -643,26 +643,32 @@ void main() {
     expect(find.text('Friday, November 27 · 08:00 UTC'), findsOneWidget);
   });
 
-  testWidgets('every view\'s title shows in full on a phone, beside the '
-      'toolbar', (tester) async {
+  testWidgets('every view\'s title and the time under it show in full on a '
+      'phone, beside the toolbar', (tester) async {
     await pumpApp(tester, size: const Size(393, 852));
     for (final view in ['Day', 'Week', 'Month', 'Agenda']) {
       await tester.tap(find.text(view));
       await tester.pumpAndSettle();
-      final title = find
-          .descendant(of: find.byType(AppBar), matching: find.byType(Text))
-          .first;
-      final paragraph = tester.renderObject<RenderParagraph>(title);
-      expect(
-        paragraph.size.width,
-        greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
-        reason: '$view title is cut off',
+      final lines = find.descendant(
+        of: find.byType(AppBar),
+        matching: find.byType(Text),
       );
-      expect(
-        tester.getRect(title).right,
-        lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.search)).left),
-        reason: '$view title runs under the toolbar',
-      );
+      for (final (line, name) in [
+        (lines.at(0), 'title'),
+        (lines.at(1), 'time'),
+      ]) {
+        final paragraph = tester.renderObject<RenderParagraph>(line);
+        expect(
+          paragraph.size.width,
+          greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+          reason: '$view $name is cut off',
+        );
+        expect(
+          tester.getRect(line).right,
+          lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.search)).left),
+          reason: '$view $name runs under the toolbar',
+        );
+      }
     }
   });
 
