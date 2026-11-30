@@ -74,6 +74,7 @@ Future<void> pickInvitationFile() async {
         label: 'iCalendar',
         extensions: ['ics'],
         mimeTypes: ['text/calendar'],
+        uniformTypeIdentifiers: ['com.apple.ical.ics'],
       ),
     ],
   );
