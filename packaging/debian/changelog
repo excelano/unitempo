@@ -1,3 +1,11 @@
+unitempo (0.5.3) unstable; urgency=medium
+
+  * Open the invitation picker on iPhone and iPad (#45)
+  * Give the always-location purpose string App Store Connect asks for (#42)
+  * Declare no non-exempt encryption, so TestFlight builds skip the export compliance question (#41)
+
+ -- David M. Anderson <david.anderson@excelano.com>  Mon, 30 Nov 2026 10:50:38 -0600
+
 unitempo (0.5.2) unstable; urgency=medium
 
   * Fit the time under the title on a phone (#38)
