@@ -1,3 +1,9 @@
+unitempo (0.5.4) unstable; urgency=medium
+
+  * Keep a busy day's events inside its cell in the month view on a phone (#47)
+
+ -- David M. Anderson <david.anderson@excelano.com>  Mon, 30 Nov 2026 16:52:40 -0600
+
 unitempo (0.5.3) unstable; urgency=medium
 
   * Open the invitation picker on iPhone and iPad (#45)
