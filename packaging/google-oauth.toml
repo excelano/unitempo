@@ -44,6 +44,13 @@ client_id = "662875515141-uf5p0u0kntep6ruro9be3ref1emtn9ma.apps.googleuserconten
 
 [[clients]]
 type = "Android"
+name = "Unitempo Android (Play app signing)"
+package = "com.excelano.unitempo"
+sha1 = "D1:B1:64:58:84:4F:CE:5E:94:51:73:87:00:C2:13:9A:30:49:D7:73"
+client_id = "662875515141-rhe4o6t3vi3afntgs066j8ekos4ha6jf.apps.googleusercontent.com"
+
+[[clients]]
+type = "Android"
 name = "Unitempo Android (Play signing key)"
 package = "com.excelano.unitempo"
 sha1 = "F4:3A:09:17:B7:ED:80:FA:F9:DB:7A:0B:27:A5:9B:FA:9C:B4:AE:02"
