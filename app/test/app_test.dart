@@ -4,6 +4,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -640,6 +641,46 @@ void main() {
     await tester.pumpAndSettle();
     await _pickLocalTime(tester, find.byTooltip('Pick a time in Berlin'), 9);
     expect(find.text('Friday, November 27 · 08:00 UTC'), findsOneWidget);
+  });
+
+  testWidgets('every view\'s title shows in full on a phone, beside the '
+      'toolbar', (tester) async {
+    await pumpApp(tester, size: const Size(393, 852));
+    for (final view in ['Day', 'Week', 'Month', 'Agenda']) {
+      await tester.tap(find.text(view));
+      await tester.pumpAndSettle();
+      final title = find
+          .descendant(of: find.byType(AppBar), matching: find.byType(Text))
+          .first;
+      final paragraph = tester.renderObject<RenderParagraph>(title);
+      expect(
+        paragraph.size.width,
+        greaterThanOrEqualTo(paragraph.getMaxIntrinsicWidth(double.infinity)),
+        reason: '$view title is cut off',
+      );
+      expect(
+        tester.getRect(title).right,
+        lessThanOrEqualTo(tester.getRect(find.byIcon(Icons.search)).left),
+        reason: '$view title runs under the toolbar',
+      );
+    }
+  });
+
+  testWidgets('the week fits a phone with larger text, day numbers in full', (
+    tester,
+  ) async {
+    tester.platformDispatcher.textScaleFactorTestValue = 1.3;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await pumpApp(tester, size: const Size(393, 852));
+    await tester.tap(find.text('Week'));
+    await tester.pumpAndSettle();
+    final header = tester.renderObject<RenderParagraph>(
+      find.textContaining('\n11'),
+    );
+    expect(
+      header.size.height,
+      greaterThanOrEqualTo(header.getMaxIntrinsicHeight(header.size.width)),
+    );
   });
 
   testWidgets('their time fits a phone beside its pickers', (tester) async {

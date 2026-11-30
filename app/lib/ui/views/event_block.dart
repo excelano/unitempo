@@ -64,8 +64,10 @@ class EventBlock extends StatelessWidget {
               builder: (context, size) {
                 if (size.maxWidth < 32) return const SizedBox.expand();
                 final narrow = size.maxWidth < 80;
-                final timed = !event.allDay && size.maxHeight >= 36;
-                final roomy = size.maxHeight >= 52;
+                final lines = MediaQuery.textScalerOf(context);
+                final timed =
+                    !event.allDay && size.maxHeight >= lines.scale(36);
+                final roomy = size.maxHeight >= lines.scale(52);
                 final headline = Row(
                   children: [
                     Expanded(

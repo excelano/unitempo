@@ -283,7 +283,11 @@ class _HomePageState extends State<HomePage> {
           key: _titleKey,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(_title(context)),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(_title(context)),
+            ),
             Text(
               context.showLocalTime
                   ? l.nowLine(
