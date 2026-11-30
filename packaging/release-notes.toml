@@ -2,14 +2,14 @@
 # every listing language. The version must match the release being shipped,
 # or ship-winstore and ship-appstore stop.
 
-version = "0.5.3"
+version = "0.5.4"
 
 [locales."de-de"]
 whats-new = """
-Auf iPhone und iPad öffnet „Einladung öffnen“ jetzt die Dateiauswahl, sodass Sie eine .ics-Einladung aus der Dateien-App öffnen können.
+Auf Telefon und Tablet zeigt ein voller Tag in der Monatsansicht jetzt so viele Termine, wie hineinpassen, und die Zeile „+N weitere“ läuft nicht mehr in den Tag darunter.
 """
 
 [locales."en-us"]
 whats-new = """
-On iPhone and iPad, Open invitation now opens the file picker, so you can open an .ics invitation from Files.
+On a phone or tablet, a busy day in the month view now shows as many events as fit, and the “+N more” line no longer runs into the day below.
 """
