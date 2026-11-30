@@ -689,6 +689,44 @@ void main() {
     );
   });
 
+  testWidgets('a busy day in the month stays inside its cell on a phone', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(top: 59, bottom: 34);
+    await pumpApp(
+      tester,
+      size: const Size(393, 852),
+      store: CalendarStore([
+        _Events([
+          for (var i = 0; i < 6; i++)
+            CalendarEvent(
+              providerId: 'home/$i',
+              accountId: 'me@example.com',
+              calendarId: 'home',
+              title: 'Busy $i',
+              startUtc: DateTime.utc(2026, 3, 11, 8 + i),
+              endUtc: DateTime.utc(2026, 3, 11, 9 + i),
+              userIsOrganizer: true,
+            ),
+        ]),
+      ]),
+    );
+    await tester.tap(find.text('Month'));
+    await tester.pumpAndSettle();
+    final more = find.textContaining('more');
+    expect(more, findsOneWidget);
+    final cell = find
+        .ancestor(
+          of: find.textContaining('Busy 0'),
+          matching: find.byType(InkWell),
+        )
+        .at(1);
+    expect(
+      tester.getRect(more).bottom,
+      lessThanOrEqualTo(tester.getRect(cell).bottom),
+    );
+  });
+
   testWidgets('their time fits a phone beside its pickers', (tester) async {
     await pumpApp(tester, size: const Size(360, 800));
     await _newEventAt(tester, '2026-11-27T23:00Z');
