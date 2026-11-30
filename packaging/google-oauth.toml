@@ -58,6 +58,13 @@ client_id = "662875515141-0l35iuo5mn861r7bmbdo3pimehpvoo7l.apps.googleuserconten
 
 [[clients]]
 type = "Android"
+name = "Unitempo Android (Play post-quantum key)"
+package = "com.excelano.unitempo"
+sha1 = "9B:ED:46:8C:8F:36:03:6C:73:6B:0C:B6:5D:05:D5:32:CA:07:DD:44"
+client_id = "662875515141-5uubpon7na2i0t10gtvkp6ilvaie8hku.apps.googleusercontent.com"
+
+[[clients]]
+type = "Android"
 name = "Unitempo Android (upload key)"
 package = "com.excelano.unitempo"
 sha1 = "F7:48:3F:09:8A:92:2E:B0:BA:80:FB:DF:C8:20:E2:06:63:0B:ED:A1"
