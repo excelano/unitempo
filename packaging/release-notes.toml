@@ -2,14 +2,14 @@
 # every listing language. The version must match the release being shipped,
 # or ship-winstore and ship-appstore stop.
 
-version = "0.5.1"
+version = "0.5.2"
 
 [locales."de-de"]
 whats-new = """
-Unitempo läuft jetzt auch auf iPhone, iPad und Android. Die Agenda zeigt jeden Termin einmal unter seinem Tag, ganztägige Termine zuerst, und in schmalen Fenstern laufen Ansichtsumschalter und Terminblöcke nicht mehr über.
+Auf dem Telefon passen der Titel und die Uhrzeit darunter jetzt neben die Symbolleiste, die Wochenansicht zeigt die Tageszahlen vollständig, und Terminblöcke laufen bei größerer Schrift nicht mehr über. Bevor Sie einen Kalender verbinden, füllt die Beispielwoche jetzt die angezeigte Woche, auch wenn Ihre Woche am Sonntag beginnt.
 """
 
 [locales."en-us"]
 whats-new = """
-Unitempo now runs on iPhone, iPad and Android too. The agenda lists each event once under its day, with all-day events first, and in narrow windows the view switcher and event blocks no longer overflow.
+On a phone, the title and the time under it now fit beside the toolbar, the week view shows each day's number in full, and event blocks no longer overflow with larger text. Before you connect a calendar, the sample week now fills the week on screen when your week starts on Sunday.
 """

@@ -2,14 +2,14 @@
 # against the release being shipped, so notes left from last time stop the
 # release rather than reaching the listing. Limit: 500 characters.
 
-version = "0.5.0"
+version = "0.5.2"
 
 [locales."en-US"]
 whats-new = """
-The first release of Unitempo for Android: your Google, Microsoft, iCloud or CalDAV calendar in UTC, with your local time beside it.
+On a phone, the title and the time under it now fit beside the toolbar, the week view shows each day's number in full, and event blocks no longer overflow with larger text. Before you connect a calendar, the sample week now fills the week on screen when your week starts on Sunday.
 """
 
 [locales."de-DE"]
 whats-new = """
-Die erste Version von Unitempo für Android: Ihr Google-, Microsoft-, iCloud- oder CalDAV-Kalender in UTC, mit Ihrer Ortszeit daneben.
+Auf dem Telefon passen der Titel und die Uhrzeit darunter jetzt neben die Symbolleiste, die Wochenansicht zeigt die Tageszahlen vollständig, und Terminblöcke laufen bei größerer Schrift nicht mehr über. Bevor Sie einen Kalender verbinden, füllt die Beispielwoche jetzt die angezeigte Woche, auch wenn Ihre Woche am Sonntag beginnt.
 """
