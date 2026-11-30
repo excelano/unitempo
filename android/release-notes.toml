@@ -2,14 +2,14 @@
 # against the release being shipped, so notes left from last time stop the
 # release rather than reaching the listing. Limit: 500 characters.
 
-version = "0.5.3"
+version = "0.5.4"
 
 [locales."en-US"]
 whats-new = """
-This release fixes opening invitations on iPhone and iPad; on Android, Unitempo works as before.
+On a phone or tablet, a busy day in the month view now shows as many events as fit, and the “+N more” line no longer runs into the day below.
 """
 
 [locales."de-DE"]
 whats-new = """
-Diese Version behebt das Öffnen von Einladungen auf iPhone und iPad; auf Android funktioniert Unitempo wie bisher.
+Auf Telefon und Tablet zeigt ein voller Tag in der Monatsansicht jetzt so viele Termine, wie hineinpassen, und die Zeile „+N weitere“ läuft nicht mehr in den Tag darunter.
 """
