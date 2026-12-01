@@ -543,6 +543,14 @@
     }
   },
   "removeMailAccountBody": "Unitempo forgets this account and its password. Nothing changes on the mail server.",
+  "mailAliasInvalid": "{address} is not an email address.",
+  "@mailAliasInvalid": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
   "mailAliases": "Other addresses delivered here",
   "mailAliasesHelp": "Addresses whose mail arrives in this account, such as aliases or forwarded addresses. Invitations to them are answered from that address.",
   "answerAsAttendee": "Answer as",
@@ -550,6 +558,14 @@
   "@answerAsNewAttendee": {
     "placeholders": {
       "from": {
+        "type": "String"
+      }
+    }
+  },
+  "answerAsNewAttendeeItem": "{address} (as a new attendee)",
+  "@answerAsNewAttendeeItem": {
+    "placeholders": {
+      "address": {
         "type": "String"
       }
     }

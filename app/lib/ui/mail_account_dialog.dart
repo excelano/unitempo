@@ -54,6 +54,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
   late var _watch = _old?.watchInbox ?? true;
   var _busy = false;
   String? _error;
+  String? _aliasError;
 
   @override
   void didChangeDependencies() {
@@ -103,9 +104,19 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
     final outgoing = _outgoing.text.trim();
     final incoming = _incoming.text.trim();
     final username = _username.text.trim();
+    final aliases = _aliases.text
+        .split(RegExp(r'[\s,;]+'))
+        .where((a) => a.isNotEmpty)
+        .toList();
+    if (aliases.where((a) => !a.contains('@')).firstOrNull
+        case final invalid?) {
+      setState(() => _aliasError = l.mailAliasInvalid(invalid));
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
+      _aliasError = null;
     });
     try {
       await accounts.addMailAccount(
@@ -125,7 +136,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
           password: _password.text.isEmpty ? _old!.password : _password.text,
           calendarId: _calendarId,
           watchInbox: _watch,
-          aliases: _aliases.text.split(RegExp(r'[\s,;]+')),
+          aliases: aliases,
         ),
       );
       if (_old != null && _old.address != address) {
@@ -148,16 +159,19 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
     final l = context.l10n;
     final theme = Theme.of(context);
     final store = AppScope.of(context).store;
-    InputDecoration field(String label, {String? helper}) => InputDecoration(
-      labelText: label,
-      helperText: helper,
-      helperMaxLines: 2,
-      border: const OutlineInputBorder(),
-    );
+    InputDecoration field(String label, {String? helper, String? error}) =>
+        InputDecoration(
+          labelText: label,
+          helperText: helper,
+          errorText: error,
+          helperMaxLines: 2,
+          border: const OutlineInputBorder(),
+        );
     TextField text(
       TextEditingController controller,
       String label, {
       String? helper,
+      String? error,
       bool secret = false,
       TextInputType? keyboard,
     }) => TextField(
@@ -167,7 +181,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
       autocorrect: false,
       enableSuggestions: !secret,
       keyboardType: keyboard,
-      decoration: field(label, helper: helper),
+      decoration: field(label, helper: helper, error: error),
       onChanged: (_) => setState(() {}),
     );
     const gap = SizedBox(height: 12);
@@ -195,6 +209,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
                 _aliases,
                 l.mailAliases,
                 helper: l.mailAliasesHelp,
+                error: _aliasError,
                 keyboard: TextInputType.emailAddress,
               ),
               gap,

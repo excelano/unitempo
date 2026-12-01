@@ -1293,8 +1293,45 @@ void main() {
       expect(find.text('Work'), findsOneWidget);
     });
 
-    testWidgets('with no matching attendee the answer dialog offers the '
-        'invitation\'s attendees to answer as', (tester) async {
+    testWidgets('with no matching attendee the answer is given as the '
+        'sender, a new attendee, unless another is chosen', (tester) async {
+      final keeper = _Keeper();
+      final sent = <MailMessage>[];
+      await pumpApp(
+        tester,
+        accounts: _Senders([work], defaultReply: 'me@work.example'),
+        store: CalendarStore([
+          keeper,
+        ], sendMail: (message, _, _) async => sent.add(message)),
+      );
+      await openInvitationFile(
+        file.replaceFirst(
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@work.example\r\n',
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:first@example.com\r\n'
+              'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:second@example.com\r\n',
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      Future<void> accept() async {
+        await tester.tap(find.text('Accept'));
+        await tester.pumpAndSettle();
+      }
+
+      await accept();
+      expect(find.text('Answer as'), findsOneWidget);
+      expect(find.text('me@work.example (as a new attendee)'), findsOneWidget);
+      expect(find.textContaining('as a new attendee.'), findsOneWidget);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single.calendar, contains('mailto:me@work.example'));
+      expect(sent.single.calendar, isNot(contains('first@example.com')));
+      expect(keeper.saved, ['home k65@google.com accepted me@work.example']);
+    });
+
+    testWidgets('an attendee chosen in the answer dialog is answered as', (
+      tester,
+    ) async {
       final keeper = _Keeper();
       final sent = <MailMessage>[];
       await pumpApp(
@@ -1314,11 +1351,11 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text('Accept'));
       await tester.pumpAndSettle();
-      expect(find.text('Answer as'), findsOneWidget);
-      await tester.tap(find.text('first@example.com').last);
+      await tester.tap(find.text('me@work.example (as a new attendee)'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('second@example.com').last);
       await tester.pumpAndSettle();
+      expect(find.textContaining('as a new attendee.'), findsNothing);
       await tester.tap(find.text('Send'));
       await tester.pumpAndSettle();
       expect(sent.single.from, 'me@work.example');

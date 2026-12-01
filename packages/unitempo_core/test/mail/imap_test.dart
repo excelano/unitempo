@@ -245,6 +245,20 @@ void main() {
       expect(name, 'sent messages');
     });
 
+    test('knows the German names', () async {
+      for (final german in [
+        'Gesendet',
+        'Gesendete Objekte',
+        'GESENDETE ELEMENTE',
+      ]) {
+        final (name, _) = await find(
+          '* LIST (\\HasNoChildren) "/" INBOX\r\n'
+          '* LIST (\\HasNoChildren) "/" "$german"\r\n',
+        );
+        expect(name, german);
+      }
+    });
+
     test('is null when nothing looks like Sent', () async {
       final (name, _) = await find(
         '* LIST (\\HasNoChildren) "/" INBOX\r\n'

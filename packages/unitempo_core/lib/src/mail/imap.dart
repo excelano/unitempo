@@ -465,6 +465,9 @@ const _usualSentNames = [
   'sent messages',
   'sent items',
   'sent mail',
+  'gesendet',
+  'gesendete objekte',
+  'gesendete elemente',
 ];
 
 const _months = [

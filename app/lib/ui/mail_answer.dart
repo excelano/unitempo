@@ -125,13 +125,16 @@ class _MailAnswerState extends State<_MailAnswer> {
   }
 
   /// The address the answer is given for: the invited one, else the
-  /// attendee chosen, which is the first until another is, else the
-  /// sender's own.
-  String _attendeeOf(AnswerSubject subject, MailSender sender) =>
-      subject.invitedAddress ??
-      _attendee ??
-      answerAttendees(subject.attendees).firstOrNull ??
-      sender.account.address;
+  /// attendee chosen, else the sender's own, as a new attendee.
+  String _attendeeOf(AnswerSubject subject, MailSender sender) {
+    final own = sender.account.address;
+    final chosen = _attendee;
+    if (subject.invitedAddress case final invited?) return invited;
+    if (chosen == null || chosen.toLowerCase() == own.toLowerCase()) {
+      return own;
+    }
+    return chosen;
+  }
 
   MailMessage _message(AnswerSubject subject, MailSender sender) =>
       answerMessage(
@@ -226,33 +229,54 @@ class _MailAnswerState extends State<_MailAnswer> {
                           child: Text(_message(subject, sender).text),
                         ),
                       ),
-                      if (subject.invitedAddress == null &&
-                          subject.attendees.isNotEmpty) ...[
+                      if (subject.invitedAddress == null) ...[
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
-                          initialValue: _attendeeOf(subject, sender),
-                          isExpanded: true,
-                          decoration: InputDecoration(
-                            labelText: l.answerAsAttendee,
-                            border: const OutlineInputBorder(),
-                          ),
-                          items: [
-                            for (final a in answerAttendees(subject.attendees))
+                        if (subject.attendees.isNotEmpty)
+                          DropdownButtonFormField<String>(
+                            key: ValueKey(sender.account.address),
+                            initialValue: _attendeeOf(subject, sender),
+                            isExpanded: true,
+                            decoration: InputDecoration(
+                              labelText: l.answerAsAttendee,
+                              border: const OutlineInputBorder(),
+                            ),
+                            items: [
                               DropdownMenuItem(
-                                value: a,
-                                child: Text(a, overflow: TextOverflow.ellipsis),
+                                value: sender.account.address,
+                                child: Text(
+                                  l.answerAsNewAttendeeItem(
+                                    sender.account.address,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
-                          ],
-                          onChanged: _busy
-                              ? null
-                              : (a) => setState(() => _attendee = a),
-                        ),
-                      ] else if (subject.invitedAddress == null) ...[
-                        const SizedBox(height: 12),
-                        Text(
-                          l.answerAsNewAttendee(sender.account.address),
-                          style: theme.textTheme.bodySmall,
-                        ),
+                              for (final a
+                                  in answerAttendees(subject.attendees).where(
+                                    (a) =>
+                                        a.toLowerCase() !=
+                                        sender.account.address.toLowerCase(),
+                                  ))
+                                DropdownMenuItem(
+                                  value: a,
+                                  child: Text(
+                                    a,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                            ],
+                            onChanged: _busy
+                                ? null
+                                : (a) => setState(() => _attendee = a),
+                          ),
+                        if (_attendeeOf(subject, sender).toLowerCase() ==
+                            sender.account.address.toLowerCase()) ...[
+                          if (subject.attendees.isNotEmpty)
+                            const SizedBox(height: 8),
+                          Text(
+                            l.answerAsNewAttendee(sender.account.address),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                        ],
                       ] else if (sender.account.address.toLowerCase() !=
                           subject.invitedAddress!.toLowerCase()) ...[
                         const SizedBox(height: 12),

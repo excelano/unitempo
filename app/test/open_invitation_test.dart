@@ -79,6 +79,34 @@ void main() {
       expect(find.text('1 event added'), findsOneWidget);
     });
 
+    testWidgets('an event the calendar refuses does not stop the others', (
+      tester,
+    ) async {
+      final keeper = _EventKeeper()..refused.add('a@example.com');
+      await pumpApp(tester, store: CalendarStore([keeper]));
+      await openInvitationFile(file);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 2 events'));
+      await tester.pumpAndSettle();
+      expect(keeper.added, ['home b@example.com']);
+      expect(find.text('1 event added'), findsOneWidget);
+    });
+
+    testWidgets('when every event fails the page shows the first failure', (
+      tester,
+    ) async {
+      final keeper = _EventKeeper()
+        ..refused.addAll(['a@example.com', 'b@example.com']);
+      await pumpApp(tester, store: CalendarStore([keeper]));
+      await openInvitationFile(file);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add 2 events'));
+      await tester.pumpAndSettle();
+      expect(keeper.added, isEmpty);
+      expect(find.textContaining('403'), findsOneWidget);
+      expect(find.text('Shift A'), findsOneWidget);
+    });
+
     testWidgets('with no calendar that keeps copies the page says so', (
       tester,
     ) async {
@@ -105,6 +133,9 @@ class _EventKeeper implements CalendarProvider, KeepsInvitationCopies {
   /// UIDs the calendars already hold.
   final held = <String>{};
 
+  /// UIDs the calendars answer with a 403.
+  final refused = <String>{};
+
   @override
   String get accountId => 'me@icloud.example';
 
@@ -122,6 +153,9 @@ class _EventKeeper implements CalendarProvider, KeepsInvitationCopies {
   Future<void> addEvent(String calendarId, ReceivedInvitation event) async {
     if (held.contains(event.uid)) {
       throw const ProviderException(412, 'Precondition Failed');
+    }
+    if (refused.contains(event.uid)) {
+      throw const ProviderException(403, 'Forbidden');
     }
     added.add('$calendarId ${event.uid}');
   }

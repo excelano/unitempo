@@ -38,6 +38,9 @@ Future<void> openInvitationFile(String contents) async {
     return;
   } on FormatException {
     // Not an event file.
+  } on Object catch (e) {
+    say(l.actionFailed('$e'));
+    return;
   }
   final ReceiveOutcome outcome;
   try {

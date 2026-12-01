@@ -336,4 +336,38 @@ void main() {
       IcalComponent.parse(source).encode(),
     );
   });
+
+  test('eventsOf keeps only the time zones of the file beside each event', () {
+    final source = _file(
+      'PUBLISH',
+      _event,
+      extra: ['BEGIN:VTODO', 'UID:todo@example.com', 'END:VTODO'],
+    );
+    final stored = ReceivedInvitation.eventsOf(source).single.encode();
+    expect(stored, isNot(contains('VTODO')));
+    expect(stored, contains('BEGIN:VTIMEZONE'));
+    expect(stored, contains('BEGIN:VEVENT'));
+  });
+
+  test('eventsOf leaves out an event with a malformed DURATION', () {
+    final source = [
+      'BEGIN:VCALENDAR',
+      'BEGIN:VEVENT',
+      'UID:a@example.com',
+      'DTSTART:20261204T150000Z',
+      'DURATION:soon',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:b@example.com',
+      'SUMMARY:B',
+      'DTSTART:20261204T150000Z',
+      'DURATION:PT2H',
+      'END:VEVENT',
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n');
+    final events = ReceivedInvitation.eventsOf(source);
+    expect(events.map((e) => e.uid), ['b@example.com']);
+    expect(events.single.endUtc, DateTime.utc(2026, 12, 4, 17));
+  });
 }

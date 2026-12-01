@@ -299,25 +299,27 @@ class CalendarStore extends ChangeNotifier {
   }
 
   /// Adds [events] from an event file to [calendarId]; returns how many were
-  /// added, those the calendar already holds not counting.
+  /// added, those the calendar already holds or refuses not counting. When
+  /// none was added and one failed, the first failure is thrown.
   Future<int> addEvents(
     String calendarId,
     List<ReceivedInvitation> events,
   ) async {
     final keeper = _providerOfCalendar(calendarId) as KeepsInvitationCopies;
     var added = 0;
-    try {
-      for (final event in events) {
-        try {
-          await keeper.addEvent(calendarId, event);
-          added++;
-        } on ProviderException catch (e) {
-          if (e.statusCode != 412) rethrow;
-        }
+    Object? firstFailure;
+    for (final event in events) {
+      try {
+        await keeper.addEvent(calendarId, event);
+        added++;
+      } on ProviderException catch (e) {
+        if (e.statusCode != 412) firstFailure ??= e;
+      } on Object catch (e) {
+        firstFailure ??= e;
       }
-    } finally {
-      await _reload();
     }
+    await _reload();
+    if (added == 0 && firstFailure != null) throw firstFailure;
     return added;
   }
 

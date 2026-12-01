@@ -48,7 +48,9 @@ final class ReceivedInvitation {
     if (groups.isEmpty) throw const FormatException('no event in the file');
     final skeleton = IcalComponent(calendar.name)
       ..properties.addAll(calendar.properties)
-      ..components.addAll(calendar.components.where((c) => c.name != 'VEVENT'));
+      ..components.addAll(
+        calendar.components.where((c) => c.name == 'VTIMEZONE'),
+      );
     final skeletonText = skeleton.encode();
     final events = <ReceivedInvitation>[];
     for (final group in groups.values) {
@@ -65,6 +67,10 @@ final class ReceivedInvitation {
     return events;
   }
 
+  static final _duration = RegExp(
+    r'^[+-]?P(?:\d+W)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$',
+  );
+
   static bool _readable(IcalComponent vevent, IcalComponent calendar) {
     final start = vevent.property('DTSTART');
     if (start == null) return false;
@@ -75,6 +81,10 @@ final class ReceivedInvitation {
         ?vevent.property('RECURRENCE-ID'),
       ]) {
         icalInstant(p, calendar);
+      }
+      if (vevent.text('DURATION') case final duration?
+          when !_duration.hasMatch(duration)) {
+        return false;
       }
       return true;
     } on FormatException {
