@@ -1,6 +1,9 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
@@ -15,8 +18,8 @@ const _imapServer = MailServer(
 final _message = MailMessage(
   from: 'me@example.com',
   to: 'organizer@example.com',
-  subject: 'Accepted: Sync',
-  text: 'See you there',
+  subject: 'Accepted: Café',
+  text: 'Bis später',
   date: DateTime.utc(2026, 12, 1, 17, 49, 11),
   messageId: '<x@example.com>',
 );
@@ -53,17 +56,31 @@ FakeImap _imap({String listing = '* LIST (\\Sent) "/" "Sent"\r\n'}) =>
       'A4 OK\r\n',
     ]);
 
-Future<bool> _keep(FakeChannel smtp, FakeImap? imap, {MailAccount? account}) =>
-    sendAndKeep(
-      _message,
-      account ?? _account,
-      'secret',
-      smtp: SmtpSender(connect: (_) async => smtp),
-      connect: (_) async => imap ?? (throw const MailException(0, 'refused')),
-    );
+Future<bool> _keep(
+  FakeChannel smtp,
+  FakeImap? imap, {
+  MailAccount? account,
+  Duration? limit,
+}) => sendAndKeep(
+  _message,
+  account ?? _account,
+  'secret',
+  smtp: SmtpSender(connect: (_) async => smtp),
+  copyLimit: limit ?? const Duration(seconds: 30),
+  connect: (_) async => imap ?? (throw const MailException(0, 'refused')),
+);
 
 int _dataCommands(FakeChannel smtp) =>
     smtp.written.where((w) => w.trim() == 'DATA').length;
+
+class _StallingImap extends FakeImap {
+  _StallingImap(super.script);
+
+  @override
+  Future<String> readLine() => script.isEmpty || written.length >= 2
+      ? Completer<String>().future
+      : super.readLine();
+}
 
 void main() {
   test('a sent message is appended to Sent, seen, with its date', () async {
@@ -80,6 +97,8 @@ void main() {
       ),
       isTrue,
     );
+    final length = utf8.encode(_message.encode()).length;
+    expect(imap.written[2], endsWith(' {$length}\r\n'));
     expect(imap.written, contains('${_message.encode()}\r\n'));
     expect(imap.closed, isTrue);
   });
@@ -105,6 +124,17 @@ void main() {
     expect(await _keep(smtp, imap), isFalse);
     expect(_dataCommands(smtp), 1);
     expect(imap.written.any((w) => w.contains('APPEND')), isFalse);
+    expect(imap.closed, isTrue);
+  });
+
+  test('a server that stalls gives up the copy and is dropped', () async {
+    final smtp = _smtp();
+    final imap = _StallingImap(['* OK ready\r\n', 'A1 OK\r\n']);
+    expect(
+      await _keep(smtp, imap, limit: const Duration(milliseconds: 50)),
+      isFalse,
+    );
+    expect(_dataCommands(smtp), 1);
     expect(imap.closed, isTrue);
   });
 

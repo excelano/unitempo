@@ -50,6 +50,10 @@ typedef Inbox = ({int uidValidity, int exists});
 final class ImapSession {
   ImapSession._(this._channel);
 
+  /// Opens the TLS connection to [server].
+  static Future<ImapChannel> connect(MailServer server) =>
+      _SocketChannel.open(server);
+
   /// Connects and logs in; a refused login is a [MailException].
   static Future<ImapSession> open(
     MailServer server, {
@@ -57,7 +61,7 @@ final class ImapSession {
     required String password,
     ImapConnect? connect,
   }) async {
-    final channel = await (connect ?? _SocketChannel.open)(server);
+    final channel = await (connect ?? ImapSession.connect)(server);
     final session = ImapSession._(channel);
     try {
       final greeting = await channel.readLine();
