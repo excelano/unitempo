@@ -226,4 +226,85 @@ void main() {
     expect(fake.written.last, 'A2 UID FETCH 4,9:10 (FLAGS)\r\n');
     expect(await session.withKeyword([], r'$UnitempoAnswered'), isEmpty);
   });
+
+  group('sentMailbox', () {
+    Future<(String?, FakeImap)> find(String listing) async {
+      final fake = FakeImap([
+        '* OK ready\r\n',
+        'A1 OK\r\n',
+        '${listing}A2 OK\r\n',
+      ]);
+      final session = await open(fake);
+      return (await session.sentMailbox(), fake);
+    }
+
+    test(r'finds the \Sent special-use mailbox', () async {
+      final (name, fake) = await find(
+        '* LIST (\\HasNoChildren) "." "INBOX"\r\n'
+        '* LIST (\\HasNoChildren) "." "Sent"\r\n'
+        '* LIST (\\HasNoChildren \\Sent) "." "INBOX.Sent"\r\n',
+      );
+      expect(name, 'INBOX.Sent');
+      expect(fake.written.last, 'A2 LIST "" "*"\r\n');
+    });
+
+    test('falls back to the usual names', () async {
+      final (name, _) = await find(
+        '* LIST (\\HasNoChildren) "/" INBOX\r\n'
+        '* LIST (\\HasNoChildren) "/" "sent messages"\r\n'
+        '* LIST (\\HasNoChildren) "/" "Sent Mail"\r\n',
+      );
+      expect(name, 'sent messages');
+    });
+
+    test('is null when nothing looks like Sent', () async {
+      final (name, _) = await find(
+        '* LIST (\\HasNoChildren) "/" INBOX\r\n'
+        '* LIST (\\HasNoChildren \\Drafts) "/" "Drafts"\r\n',
+      );
+      expect(name, isNull);
+    });
+  });
+
+  group('append', () {
+    const message = 'Subject: Grüße\r\n\r\nä\r\n';
+
+    test('writes a literal of the UTF-8 length and waits for the '
+        'continuation', () async {
+      final fake = FakeImap([
+        '* OK ready\r\n',
+        'A1 OK\r\n',
+        '+ Ready\r\n',
+        'A2 OK\r\n',
+      ]);
+      final session = await open(fake);
+      await session.append('INBOX.Sent', message);
+      final length = utf8.encode(message).length;
+      expect(fake.written.sublist(1), [
+        'A2 APPEND "INBOX.Sent" (\\Seen) {$length}\r\n',
+        '$message\r\n',
+      ]);
+    });
+
+    test('with a date writes it as an IMAP date-time', () async {
+      final fake = FakeImap([
+        '* OK ready\r\n',
+        'A1 OK\r\n',
+        '+ Ready\r\n',
+        'A2 OK\r\n',
+      ]);
+      final session = await open(fake);
+      await session.append(
+        'INBOX.Sent',
+        message,
+        date: DateTime.utc(2026, 12, 1, 17, 49, 11),
+      );
+      final length = utf8.encode(message).length;
+      expect(
+        fake.written[1],
+        'A2 APPEND "INBOX.Sent" (\\Seen) "01-Dec-2026 17:49:11 +0000" '
+        '{$length}\r\n',
+      );
+    });
+  });
 }

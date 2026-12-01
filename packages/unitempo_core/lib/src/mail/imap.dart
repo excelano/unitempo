@@ -182,6 +182,42 @@ final class ImapSession {
   Future<void> addKeyword(int uid, String keyword) =>
       _command('UID STORE $uid +FLAGS.SILENT ($keyword)');
 
+  /// The mailbox that holds sent mail: the one the server marks `\Sent`, or
+  /// else one with a usual name; null when there is none.
+  Future<String?> sentMailbox() async {
+    final names = <String>[];
+    String? marked;
+    for (final line in await _command('LIST "" "*"')) {
+      if (!line.text.startsWith('* LIST ')) continue;
+      final values = _Parser(line.text.substring(7), line.literals);
+      final attributes = values.value();
+      values.value();
+      final name = values.value();
+      if (attributes is! List || name is! String) continue;
+      names.add(name);
+      if (attributes.any((a) => '$a'.toLowerCase() == r'\sent')) {
+        marked ??= name;
+      }
+    }
+    if (marked != null) return marked;
+    for (final usual in _usualSentNames) {
+      for (final name in names) {
+        if (name.toLowerCase() == usual) return name;
+      }
+    }
+    return null;
+  }
+
+  /// Stores [message] in [mailbox] as read, dated [date] when given.
+  Future<void> append(String mailbox, String message, {DateTime? date}) {
+    final stamp = date == null ? '' : ' "${_dateTime(date)}"';
+    return _command(
+      'APPEND ${_quote(mailbox)} (\\Seen)$stamp '
+      '{${utf8.encode(message).length}}',
+      literal: message,
+    );
+  }
+
   /// Waits in IDLE for up to [limit]; true when the server reported a
   /// change to the inbox before then.
   Future<bool> idle(Duration limit) async {
@@ -231,13 +267,19 @@ final class ImapSession {
   String _tag() => 'A${++_tags}';
 
   /// Sends [command] and returns its untagged responses, each with its
-  /// literals, once the tagged OK arrives.
-  Future<List<_Response>> _command(String command) async {
+  /// literals, once the tagged OK arrives. A [literal] is sent when the
+  /// server asks for it with a `+`.
+  Future<List<_Response>> _command(String command, {String? literal}) async {
     final tag = _tag();
     _channel.write('$tag $command\r\n');
     final untagged = <_Response>[];
     while (true) {
       final response = await _readResponse();
+      if (response.text.startsWith('+') && literal != null) {
+        _channel.write('$literal\r\n');
+        literal = null;
+        continue;
+      }
       if (response.text.startsWith('$tag ')) {
         final status = response.text.substring(tag.length + 1);
         if (!status.startsWith('OK')) {
@@ -385,6 +427,27 @@ final class _Parser {
       _at++;
     }
   }
+}
+
+const _usualSentNames = [
+  'sent',
+  'inbox.sent',
+  'sent messages',
+  'sent items',
+  'sent mail',
+];
+
+const _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
+];
+
+/// [moment] as an IMAP date-time, in UTC.
+String _dateTime(DateTime moment) {
+  final utc = moment.toUtc();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${two(utc.day)}-${_months[utc.month - 1]}-${utc.year} '
+      '${two(utc.hour)}:${two(utc.minute)}:${two(utc.second)} +0000';
 }
 
 String _quote(String s) =>
