@@ -61,7 +61,9 @@ class ServerMailAccount {
     required this.password,
     this.calendarId,
     this.watchInbox = false,
-  }) : username = username ?? address;
+    Iterable<String> aliases = const [],
+  }) : username = username ?? address,
+       aliases = _aliases(aliases, address);
 
   factory ServerMailAccount.fromJson(Map<String, Object?> json) =>
       ServerMailAccount(
@@ -72,6 +74,7 @@ class ServerMailAccount {
         password: json['password']! as String,
         calendarId: json['calendar'] as String?,
         watchInbox: json['watch'] == true,
+        aliases: (json['aliases'] as List? ?? const []).cast<String>(),
       );
 
   final String address;
@@ -84,6 +87,16 @@ class ServerMailAccount {
   /// Whether Unitempo looks for invitations in this account's inbox.
   final bool watchInbox;
 
+  /// Other addresses whose mail arrives in this account, trimmed and lower
+  /// case.
+  final List<String> aliases;
+
+  /// Whether [other] is this account's address or one of its aliases.
+  bool owns(String other) {
+    final lower = other.toLowerCase();
+    return lower == address.toLowerCase() || aliases.contains(lower);
+  }
+
   ServerMailAccount watching(bool on) => ServerMailAccount(
     address: address,
     outgoing: outgoing,
@@ -92,10 +105,13 @@ class ServerMailAccount {
     password: password,
     calendarId: calendarId,
     watchInbox: on,
+    aliases: aliases,
   );
 
-  MailAccount get sending => MailAccount(
-    address: address,
+  MailAccount get sending => sendingFrom(address);
+
+  MailAccount sendingFrom(String from) => MailAccount(
+    address: from,
     server: outgoing,
     username: username,
     incoming: incoming,
@@ -109,8 +125,16 @@ class ServerMailAccount {
     'password': password,
     'calendar': ?calendarId,
     'watch': watchInbox,
+    if (aliases.isNotEmpty) 'aliases': aliases,
   };
 }
+
+List<String> _aliases(Iterable<String> aliases, String address) => {
+  for (final a in aliases)
+    if (a.trim().toLowerCase() case final alias
+        when alias.isNotEmpty && alias != address.trim().toLowerCase())
+      alias,
+}.toList();
 
 MailServer _server(Map<String, Object?> json) => MailServer(
   host: json['host']! as String,
@@ -200,6 +224,11 @@ class Accounts extends ChangeNotifier {
   Set<String> get watchedICloudInboxes => _watchedICloud;
 
   List<ServerMailAccount> get mailAccounts => _mail;
+
+  /// The address of the mail account that owns [address] or has it as an
+  /// alias, or null.
+  String? ownerOf(String address) =>
+      _mail.where((m) => m.owns(address)).firstOrNull?.address;
 
   /// The address answers go from when the invited address is not one of
   /// the user's.
@@ -441,7 +470,7 @@ class Accounts extends ChangeNotifier {
 
   /// Every address of the user's mail and calendar accounts.
   List<String> _addresses() => [
-    for (final m in _mail) m.address,
+    for (final m in _mail) ...[m.address, ...m.aliases],
     for (final a in _accounts) a.email,
   ];
 
@@ -543,7 +572,11 @@ class Accounts extends ChangeNotifier {
           ),
     ]);
     return [
-      for (final m in _mail) MailSender(m.sending, m.password),
+      for (final m in _mail) ...[
+        MailSender(m.sending, m.password),
+        for (final alias in m.aliases)
+          MailSender(m.sendingFrom(alias), m.password),
+      ],
       for (final senders in perAccount) ...senders,
     ];
   }

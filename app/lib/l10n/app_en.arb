@@ -543,6 +543,9 @@
     }
   },
   "removeMailAccountBody": "Unitempo forgets this account and its password. Nothing changes on the mail server.",
+  "mailAliases": "Other addresses delivered here",
+  "mailAliasesHelp": "Addresses whose mail arrives in this account, such as aliases or forwarded addresses. Invitations to them are answered from that address.",
+  "answerAsAttendee": "Answer as",
   "answerAsNewAttendee": "None of your addresses was invited, so the organizer sees {from} as a new attendee.",
   "@answerAsNewAttendee": {
     "placeholders": {

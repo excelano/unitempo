@@ -41,10 +41,14 @@ class _InvitationPageState extends State<InvitationPage> {
         for (final s in senders) s.account.address,
         for (final a in scope.accounts.accounts) a.email,
       ]);
-      String? calendarOf(String? address) => scope.accounts.mailAccounts
-          .where((m) => m.address == address)
-          .firstOrNull
-          ?.calendarId;
+      String? calendarOf(String? address) {
+        final owner = address == null ? null : scope.accounts.ownerOf(address);
+        return scope.accounts.mailAccounts
+            .where((m) => m.address == owner)
+            .firstOrNull
+            ?.calendarId;
+      }
+
       final preferred =
           calendarOf(invited) ?? calendarOf(scope.accounts.defaultReplyAddress);
       if (mounted) setState(() => _preferredCalendar = preferred);
@@ -69,6 +73,7 @@ class _InvitationPageState extends State<InvitationPage> {
       subject: _invited!.then(
         (invited) => (
           invitedAddress: invited,
+          attendees: [for (final a in invitation.attendees) a.email],
           inReplyTo: invitations.messageIdOf(invitation.uid),
           organizer: organizer,
           invitation: invitation.mailInvitation,

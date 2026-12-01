@@ -13,6 +13,7 @@ void main() {
     return answerMessage(
       (
         invitedAddress: 'me@example.org',
+        attendees: const [],
         inReplyTo: inReplyTo,
         organizer: 'troop@gmail.example',
         invitation: held.mailInvitation,

@@ -1263,6 +1263,69 @@ void main() {
       expect(find.text('Work'), findsOneWidget);
     });
 
+    testWidgets('sent to an alias, it goes to the calendar of the account '
+        'the alias belongs to', (tester) async {
+      final accounts = Accounts(
+        secrets: MemorySecretStore(),
+        clients: const {},
+        openBrowser: (_) async {},
+        verifyMail: (_, _) async {},
+      );
+      await accounts.addMailAccount(
+        ServerMailAccount(
+          address: 'me@work.example',
+          outgoing: work.account.server,
+          incoming: work.account.server,
+          password: 'secret',
+          calendarId: 'work',
+          aliases: const ['dma@work.example'],
+        ),
+      );
+      await pumpApp(
+        tester,
+        accounts: accounts,
+        store: CalendarStore([_Keeper()]),
+      );
+      await openInvitationFile(
+        file.replaceFirst('me@work.example', 'DMA@Work.example'),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Work'), findsOneWidget);
+    });
+
+    testWidgets('with no matching attendee the answer dialog offers the '
+        'invitation\'s attendees to answer as', (tester) async {
+      final keeper = _Keeper();
+      final sent = <MailMessage>[];
+      await pumpApp(
+        tester,
+        accounts: _Senders([work], defaultReply: 'me@work.example'),
+        store: CalendarStore([
+          keeper,
+        ], sendMail: (message, _, _) async => sent.add(message)),
+      );
+      await openInvitationFile(
+        file.replaceFirst(
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@work.example\r\n',
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:first@example.com\r\n'
+              'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:second@example.com\r\n',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      expect(find.text('Answer as'), findsOneWidget);
+      await tester.tap(find.text('first@example.com').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('second@example.com').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single.from, 'me@work.example');
+      expect(sent.single.calendar, contains('mailto:second@example.com'));
+      expect(keeper.saved, ['home k65@google.com accepted second@example.com']);
+    });
+
     testWidgets('opened before the calendars load, it offers them once '
         'they do', (tester) async {
       final keeper = _LateKeeper();

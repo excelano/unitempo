@@ -258,6 +258,44 @@ void main() {
     expect(kept.files, isEmpty);
   });
 
+  test('an invitation to an alias is answered from the alias with ATTENDEE '
+      'the alias', () async {
+    final alias = MailSender(
+      MailAccount(
+        address: 'dma@example.org',
+        server: sender.account.server,
+        username: 'me@example.org',
+      ),
+      'secret',
+    );
+    await invitations.receive(
+      invitation().replaceFirst('me@example.org', 'dma@example.org'),
+    );
+    final held = invitations.pending.single;
+    final invited = held.invitedAddress(['ME@example.org', 'DMA@Example.org']);
+    expect(invited, 'dma@example.org');
+    await invitations.answer(
+      held,
+      Response.accepted,
+      message: imipReply(
+        held.mailInvitation(invited!),
+        Response.accepted,
+        from: alias.account.address,
+        now: DateTime.utc(2026, 11, 23),
+      ),
+      sender: alias,
+      attendee: invited,
+      calendarId: 'work',
+    );
+    final (message, account, _) = sent.single;
+    expect(message.from, 'dma@example.org');
+    expect(
+      message.calendar,
+      contains('ATTENDEE;PARTSTAT=ACCEPTED:mailto:dma@example.org'),
+    );
+    expect(account.username, 'me@example.org');
+  });
+
   test('when the copy cannot be saved, trying again saves it without '
       'mailing the answer twice', () async {
     await invitations.receive(invitation());

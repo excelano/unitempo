@@ -38,6 +38,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
     text: '${_old?.outgoing.port ?? _ports[MailSecurity.tls]}',
   );
   late var _security = _old?.outgoing.security ?? MailSecurity.tls;
+  late final _aliases = TextEditingController(text: _old?.aliases.join(', '));
   late final _username = TextEditingController(
     text: _old == null || _old.username == _old.address ? '' : _old.username,
   );
@@ -67,6 +68,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
   void dispose() {
     for (final c in [
       _address,
+      _aliases,
       _password,
       _outgoing,
       _outgoingPort,
@@ -123,6 +125,7 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
           password: _password.text.isEmpty ? _old!.password : _password.text,
           calendarId: _calendarId,
           watchInbox: _watch,
+          aliases: _aliases.text.split(RegExp(r'[\s,;]+')),
         ),
       );
       if (_old != null && _old.address != address) {
@@ -185,6 +188,13 @@ class _MailAccountDialogState extends State<_MailAccountDialog> {
               text(
                 _address,
                 l.emailAddress,
+                keyboard: TextInputType.emailAddress,
+              ),
+              gap,
+              text(
+                _aliases,
+                l.mailAliases,
+                helper: l.mailAliasesHelp,
                 keyboard: TextInputType.emailAddress,
               ),
               gap,

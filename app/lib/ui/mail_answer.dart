@@ -8,10 +8,11 @@ import '../accounts/accounts.dart';
 import '../app.dart';
 
 /// What is answered: the address that was invited, when it is one of the
-/// user's, the Message-ID of the invitation's message when it came by mail,
+/// user's, the invitation's attendees, the Message-ID of the invitation's message when it came by mail,
 /// and the invitation as answered by a given attendee address.
 typedef AnswerSubject = ({
   String? invitedAddress,
+  List<String> attendees,
   String? inReplyTo,
   String organizer,
   MailInvitation Function(String attendee) invitation,
@@ -42,6 +43,7 @@ Future<bool> showMailAnswer(
 /// The answer to a copy in a calendar, which names its invited address.
 AnswerSubject copySubject(MailInvitation invitation) => (
   invitedAddress: invitation.invitedAddress,
+  attendees: const [],
   inReplyTo: null,
   organizer: invitation.organizer,
   invitation: (_) => invitation,
@@ -84,6 +86,7 @@ class _MailAnswer extends StatefulWidget {
 class _MailAnswerState extends State<_MailAnswer> {
   Future<(AnswerSubject, List<MailSender>)>? _loading;
   MailSender? _sender;
+  String? _attendee;
   var _busy = false;
   String? _error;
 
@@ -110,15 +113,19 @@ class _MailAnswerState extends State<_MailAnswer> {
     }();
   }
 
-  /// The address the answer is given for: the invited one, or else the
+  /// The address the answer is given for: the invited one, else the
+  /// attendee chosen, which is the first until another is, else the
   /// sender's own.
-  String _attendee(AnswerSubject subject, MailSender sender) =>
-      subject.invitedAddress ?? sender.account.address;
+  String _attendeeOf(AnswerSubject subject, MailSender sender) =>
+      subject.invitedAddress ??
+      _attendee ??
+      subject.attendees.firstOrNull ??
+      sender.account.address;
 
   MailMessage _message(AnswerSubject subject, MailSender sender) =>
       answerMessage(
         subject,
-        _attendee(subject, sender),
+        _attendeeOf(subject, sender),
         widget.response,
         from: sender.account.address,
         now: AppScope.of(context).nowUtc(),
@@ -137,7 +144,7 @@ class _MailAnswerState extends State<_MailAnswer> {
       await widget.send(
         _message(subject, sender),
         sender,
-        _attendee(subject, sender),
+        _attendeeOf(subject, sender),
       );
       navigator.pop(true);
     } on Object catch (e) {
@@ -208,7 +215,28 @@ class _MailAnswerState extends State<_MailAnswer> {
                           child: Text(_message(subject, sender).text),
                         ),
                       ),
-                      if (subject.invitedAddress == null) ...[
+                      if (subject.invitedAddress == null &&
+                          subject.attendees.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        DropdownButtonFormField<String>(
+                          initialValue: _attendeeOf(subject, sender),
+                          isExpanded: true,
+                          decoration: InputDecoration(
+                            labelText: l.answerAsAttendee,
+                            border: const OutlineInputBorder(),
+                          ),
+                          items: [
+                            for (final a in subject.attendees)
+                              DropdownMenuItem(
+                                value: a,
+                                child: Text(a, overflow: TextOverflow.ellipsis),
+                              ),
+                          ],
+                          onChanged: _busy
+                              ? null
+                              : (a) => setState(() => _attendee = a),
+                        ),
+                      ] else if (subject.invitedAddress == null) ...[
                         const SizedBox(height: 12),
                         Text(
                           l.answerAsNewAttendee(sender.account.address),

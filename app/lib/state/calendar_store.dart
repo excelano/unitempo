@@ -280,7 +280,7 @@ class CalendarStore extends ChangeNotifier {
   /// The addresses of the accounts that receive their own invitations.
   List<String> get invitationAddresses => [
     for (final p in _providers)
-      if (p is FindsInvitations) p.accountId,
+      if (p is FindsInvitations) p.accountId.toLowerCase(),
   ];
 
   Future<void> saveCopy(

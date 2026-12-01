@@ -580,6 +580,56 @@ void main() {
       expect(sender.account.incoming, anderix.incoming);
     });
 
+    ServerMailAccount withAliases(List<String> aliases) => ServerMailAccount(
+      address: 'david@anderix.com',
+      outgoing: anderix.outgoing,
+      incoming: anderix.incoming,
+      username: 'david',
+      password: 'secret',
+      aliases: aliases,
+    );
+
+    test('aliases are saved trimmed and lower case and read back', () async {
+      final secrets = MemorySecretStore();
+      final accounts = withMail(secrets);
+      await accounts.addMailAccount(
+        withAliases([
+          ' DMA@Anderix.com ',
+          'dma@anderix.com',
+          'David@Anderix.com',
+          '  ',
+          'info@anderix.com',
+        ]),
+      );
+      final again = withMail(secrets);
+      await again.load();
+      expect(again.mailAccounts.single.aliases, [
+        'dma@anderix.com',
+        'info@anderix.com',
+      ]);
+      expect(again.ownerOf('DMA@anderix.com'), 'david@anderix.com');
+      expect(again.ownerOf('David@Anderix.com'), 'david@anderix.com');
+      expect(again.ownerOf('other@anderix.com'), isNull);
+    });
+
+    test(
+      'each alias sends from its own address with the account\'s login',
+      () async {
+        final accounts = withMail(MemorySecretStore());
+        await accounts.addMailAccount(withAliases(['dma@anderix.com']));
+        final senders = await accounts.mailSenders();
+        expect(
+          [for (final s in senders) s.account.address],
+          ['david@anderix.com', 'dma@anderix.com'],
+        );
+        final alias = senders.last;
+        expect(alias.account.username, 'david');
+        expect(alias.account.server.host, 'mail.example.org');
+        expect(alias.account.incoming, anderix.incoming);
+        expect(alias.password, 'secret');
+      },
+    );
+
     test('its inbox is watched only when asked, and that is kept', () async {
       final secrets = MemorySecretStore();
       final accounts = withMail(secrets);
