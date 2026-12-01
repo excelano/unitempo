@@ -22,6 +22,7 @@ void main() {
       ..showWeekends = false
       ..daylight = true
       ..place = const Place(29.7604, -95.3698, pinned: true)
+      ..hourHeight = 120
       ..showCalendar('me@example.com', 'family', false);
     await settings.saved;
     final again = Settings(kept: kept);
@@ -35,6 +36,7 @@ void main() {
     expect(again.showWeekends, isFalse);
     expect(again.daylight, isTrue);
     expect(again.place, const Place(29.76, -95.37, pinned: true));
+    expect(again.hourHeight, 120);
     expect(again.shows('me@example.com', 'family'), isFalse);
     expect(again.shows('me@example.com', 'work'), isTrue);
     expect(again.shows('other@example.com', 'family'), isTrue);
@@ -50,6 +52,7 @@ void main() {
     expect(settings.showWeekends, isTrue);
     expect(settings.daylight, isFalse);
     expect(settings.place, isNull);
+    expect(settings.hourHeight, 60);
     expect(settings.shows('me@example.com', 'family'), isTrue);
   });
 
