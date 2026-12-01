@@ -3,6 +3,7 @@
 
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
@@ -31,6 +32,9 @@ enum CalendarView { day, week, month, agenda }
 
 const _agendaDays = 28;
 
+/// How far the mouse wheel turns to page a month, about one notch.
+const _wheelNotch = 50.0;
+
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
 
@@ -55,6 +59,9 @@ class _HomePageState extends State<HomePage> {
   /// than a swipe.
   final _touches = <int>{};
   var _pinched = false;
+
+  /// How far the wheel has turned toward the next month page.
+  var _wheel = 0.0;
 
   /// Draws the calendar again for changed settings, loading the shown
   /// range again when weeks now start on another day or days follow
@@ -155,10 +162,21 @@ class _HomePageState extends State<HomePage> {
 
   void _step(int direction) => _go(_paged(_anchor!, direction));
 
-  /// Pages forward on a swipe left, back on a swipe right.
+  /// Pages forward on a swipe left or up, back on a swipe right or down.
   void _swiped(DragEndDetails details) {
     final velocity = details.primaryVelocity ?? 0;
     if (!_pinched && velocity.abs() > 300) _step(velocity < 0 ? 1 : -1);
+  }
+
+  /// The mouse wheel pages the months a notch at a time.
+  void _wheeled(PointerSignalEvent event) {
+    if (_view != CalendarView.month || event is! PointerScrollEvent) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (event) {
+      _wheel += (event as PointerScrollEvent).scrollDelta.dy;
+      if (_wheel.abs() < _wheelNotch) return;
+      _step(_wheel.sign.toInt());
+      _wheel = 0;
+    });
   }
 
   String _title(BuildContext context) {
@@ -442,8 +460,14 @@ class _HomePageState extends State<HomePage> {
                     },
                     onPointerUp: (event) => _touches.remove(event.pointer),
                     onPointerCancel: (event) => _touches.remove(event.pointer),
+                    onPointerSignal: _wheeled,
                     child: GestureDetector(
-                      onHorizontalDragEnd: _swiped,
+                      onHorizontalDragEnd: _view == CalendarView.month
+                          ? null
+                          : _swiped,
+                      onVerticalDragEnd: _view == CalendarView.month
+                          ? _swiped
+                          : null,
                       child: _body([
                         for (final e in scope.store.events)
                           if (scope.settings.shows(e.accountId, e.calendarId))
