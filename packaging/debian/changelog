@@ -1,3 +1,9 @@
+unitempo (0.6.1) unstable; urgency=medium
+
+  * Show Outlook meetings saved in iCloud at their real time, not shifted to UTC
+
+ -- David M. Anderson <david.anderson@excelano.com>  Tue, 01 Dec 2026 12:00:18 -0600
+
 unitempo (0.6.0) unstable; urgency=medium
 
   * Page the months by swiping up and down or turning the mouse wheel
