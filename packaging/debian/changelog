@@ -1,3 +1,12 @@
+unitempo (0.6.0) unstable; urgency=medium
+
+  * Page the months by swiping up and down or turning the mouse wheel
+  * Open on the day on a phone
+  * Pinch the day and week views to zoom the hours, or use Ctrl and the mouse wheel
+  * Show a short event's title whole on a phone with larger text
+
+ -- David M. Anderson <david.anderson@excelano.com>  Mon, 30 Nov 2026 22:01:17 -0600
+
 unitempo (0.5.4) unstable; urgency=medium
 
   * Keep a busy day's events inside its cell in the month view on a phone (#47)
