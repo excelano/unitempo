@@ -39,7 +39,7 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> {
-  var _view = CalendarView.week;
+  late CalendarView _view;
   final _switcherKey = GlobalKey();
   final _titleKey = GlobalKey();
   final _actionsKey = GlobalKey();
@@ -84,6 +84,7 @@ class _HomePageState extends State<HomePage> {
       _settings = AppScope.of(context).settings..addListener(_settingsChanged);
       _firstWeekday = context.firstWeekday;
       _localDays = _settings!.localDays;
+      _view = context.isPhone ? CalendarView.day : CalendarView.week;
       _go(context.dayFrame.dayOf(AppScope.of(context).nowUtc()));
     }
   }
