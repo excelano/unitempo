@@ -2,10 +2,37 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'package:test/test.dart';
+import 'package:unitempo_core/src/time/windows_zones.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 void main() {
   group('zone names', zoneNames);
+  test(
+    'every Windows zone name resolves, with or without Exchange\'s prefix',
+    () {
+      for (final name in windowsZones.keys) {
+        expect(
+          () => localTime(DateTime.utc(2026), name),
+          returnsNormally,
+          reason: name,
+        );
+      }
+      expect(
+        utcFromWallClock(
+          DateTime.utc(2026, 12, 2, 13),
+          'central standard time',
+        ),
+        DateTime.utc(2026, 12, 2, 19),
+      );
+      expect(
+        utcFromWallClock(
+          DateTime.utc(2026, 12, 2, 13),
+          'tzone://Microsoft/Utc',
+        ),
+        DateTime.utc(2026, 12, 2, 13),
+      );
+    },
+  );
   group('localDayStart', () {
     test('midnight in Chicago, with the offset of the day', () {
       expect(
@@ -68,7 +95,7 @@ void main() {
     });
     test('an unknown zone is refused', () {
       expect(
-        () => utcFromWallClock(DateTime(2026), 'Pacific Standard Time'),
+        () => utcFromWallClock(DateTime(2026), 'Mars/Olympus_Mons'),
         throwsArgumentError,
       );
     });

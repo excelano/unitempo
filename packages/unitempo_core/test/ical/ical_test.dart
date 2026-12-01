@@ -82,6 +82,40 @@ void main() {
     },
   );
 
+  test('a Windows zone name with no VTIMEZONE reads as its IANA zone, '
+      'as iCloud returns an expanded event', () {
+    final bare = IcalComponent.parse(
+      'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:x\r\nEND:VEVENT\r\n'
+      'END:VCALENDAR\r\n',
+    );
+    DateTime at(String zone, String wall) =>
+        icalInstant(IcalProperty('DTSTART', {'TZID': zone}, wall), bare);
+    expect(
+      at('Central Standard Time', '20261202T130000'),
+      DateTime.utc(2026, 12, 2, 19),
+    );
+    expect(
+      at('Central Standard Time', '20260715T090000'),
+      DateTime.utc(2026, 7, 15, 14),
+    );
+    expect(
+      at('W. Europe Standard Time', '20260715T090000'),
+      DateTime.utc(2026, 7, 15, 7),
+    );
+    expect(
+      at('India Standard Time', '20260225T210000'),
+      DateTime.utc(2026, 2, 25, 15, 30),
+    );
+    expect(
+      at('tzone://Microsoft/Utc', '20261214T170000'),
+      DateTime.utc(2026, 12, 14, 17),
+    );
+    expect(
+      at('Greenwich Standard Time', '20261203T170000'),
+      DateTime.utc(2026, 12, 3, 17),
+    );
+  });
+
   test('a zone the IANA database does not name follows its VTIMEZONE '
       'rules, daylight saving included', () {
     final outlook = IcalComponent.parse(

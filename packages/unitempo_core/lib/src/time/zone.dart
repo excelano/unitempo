@@ -4,6 +4,8 @@
 import 'package:timezone/data/latest_all.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'windows_zones.dart';
+
 /// The wall clock in an IANA zone at a UTC instant, for display only.
 final class LocalTime {
   const LocalTime({
@@ -185,11 +187,22 @@ void _loadDatabase() {
   _databaseLoaded = true;
 }
 
+/// [zone] as an IANA name, or as a Windows name with or without
+/// Exchange's `tzone://Microsoft/` prefix, in any case.
 tz.Location _location(String zone) {
   _loadDatabase();
+  final iana =
+      _ianaOfWindows[zone
+          .replaceFirst(RegExp('^tzone://Microsoft/', caseSensitive: false), '')
+          .toLowerCase()];
   try {
-    return tz.getLocation(zone);
+    return tz.getLocation(iana ?? zone);
   } on tz.LocationNotFoundException {
-    throw ArgumentError.value(zone, 'zone', 'not an IANA time zone');
+    throw ArgumentError.value(zone, 'zone', 'not an IANA or Windows time zone');
   }
 }
+
+final _ianaOfWindows = {
+  for (final MapEntry(:key, :value) in windowsZones.entries)
+    key.toLowerCase(): value,
+};
