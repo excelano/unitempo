@@ -141,11 +141,107 @@ void main() {
     expect(ReceivedInvitation.parse(twice.encode()).repeats, isTrue);
   });
 
-  test('a file that is no invitation is refused', () {
+  test('a PUBLISH file reads as an event', () {
+    final event = ReceivedInvitation.parse(_file('PUBLISH', _event));
+    expect(event.method, InvitationMethod.publish);
+    expect(event.title, 'Roadmap');
+    expect(event.startUtc, DateTime.utc(2026, 12, 4, 15));
+  });
+
+  test('a file without METHOD reads as an event', () {
+    final source = _file(
+      'PUBLISH',
+      _event,
+    ).replaceFirst('METHOD:PUBLISH\r\n', '');
+    expect(source, isNot(contains('METHOD')));
+    expect(ReceivedInvitation.parse(source).method, InvitationMethod.publish);
+    expect(ReceivedInvitation.eventsOf(source), hasLength(1));
+  });
+
+  test('a REPLY is still refused', () {
     expect(
-      () => ReceivedInvitation.parse(_file('PUBLISH', _event)),
+      () => ReceivedInvitation.parse(_file('REPLY', _event)),
       throwsFormatException,
     );
+    expect(
+      () => ReceivedInvitation.eventsOf(_file('REPLY', _event)),
+      throwsFormatException,
+    );
+    expect(
+      () => ReceivedInvitation.eventsOf(_file('REQUEST', _event)),
+      throwsFormatException,
+    );
+  });
+
+  test('eventsOf splits a shared calendar file by UID', () {
+    String vevent(List<String> lines) =>
+        ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n');
+    final source = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      vevent([
+        'UID:a@example.com',
+        'SUMMARY:Series',
+        'DTSTART:20261204T150000Z',
+        'RRULE:FREQ=WEEKLY',
+      ]),
+      vevent([
+        'UID:b@example.com',
+        'SUMMARY:Lunch',
+        'DTSTART:20261205T120000Z',
+      ]),
+      vevent([
+        'UID:a@example.com',
+        'SUMMARY:Series moved',
+        'RECURRENCE-ID:20261211T150000Z',
+        'DTSTART:20261211T160000Z',
+      ]),
+      vevent(['SUMMARY:No id', 'DTSTART:20261206T120000Z']),
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n');
+    final events = ReceivedInvitation.eventsOf(source);
+    expect(events.map((e) => e.title), ['Series', 'Lunch', 'No id']);
+    expect(events.every((e) => e.method == InvitationMethod.publish), isTrue);
+    expect(events.first.repeats, isTrue);
+    expect(
+      events.first.calendar.components.where((c) => c.name == 'VEVENT'),
+      hasLength(2),
+    );
+    expect(events.last.uid, isNotEmpty);
+    expect(ReceivedInvitation.eventsOf(source).last.uid, events.last.uid);
+  });
+
+  test('an event with no DTEND reads its end as ReceivedInvitation.endUtc '
+      'does', () {
+    final source = _file(
+      'PUBLISH',
+      _event.where((l) => !l.startsWith('DTEND')).toList(),
+    );
+    final event = ReceivedInvitation.eventsOf(source).single;
+    expect(event.endUtc, DateTime.utc(2026, 12, 4, 16));
+    expect(
+      event.calendar.components
+          .firstWhere((c) => c.name == 'VEVENT')
+          .property('DTEND'),
+      isNull,
+    );
+  });
+
+  test('an all-day event keeps its dates', () {
+    final source = _file('PUBLISH', [
+      'UID:day@example.com',
+      'SUMMARY:Fair',
+      'DTSTART;VALUE=DATE:20261204',
+      'DTEND;VALUE=DATE:20261206',
+    ]);
+    final event = ReceivedInvitation.eventsOf(source).single;
+    expect(event.allDay, isTrue);
+    expect(event.startUtc, DateTime.utc(2026, 12, 4));
+    expect(event.endUtc, DateTime.utc(2026, 12, 6));
+  });
+
+  test('a file that is no invitation is refused', () {
     expect(
       () => ReceivedInvitation.parse('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'),
       throwsFormatException,

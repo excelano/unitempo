@@ -570,6 +570,25 @@
   "noPendingInvitations": "No invitations are waiting for an answer.",
   "openInvitation": "Open invitation…",
   "pendingSeries": "Repeats. The calendar shows its first occurrence until you accept.",
+  "eventFileTitle": "Events",
+  "addEventsTo": "Add to",
+  "addEvents": "Add {count, plural, =1{event} other{{count} events}}",
+  "@addEvents": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "eventsAdded": "{count, plural, =0{No new events added} =1{1 event added} other{{count} events added}}",
+  "@eventsAdded": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "noCalendarForEvents": "None of your calendars can take these events. Connect an iCloud or CalDAV calendar to add them.",
   "noCopyCalendar": "Connect iCloud to keep the invitations you accept in a calendar. Until then you can decline or dismiss them.",
   "invitationGone": "This invitation was answered or dismissed.",
   "organizerCancelled": "The organizer cancelled this event.",

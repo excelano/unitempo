@@ -432,6 +432,36 @@ class CalDavCalendarProvider
   }
 
   @override
+  Future<void> addEvent(String calendarId, ReceivedInvitation event) async {
+    final account = await _discover();
+    final file = IcalComponent.parse(event.encode())..removeAll('METHOD');
+    for (final vevent in file.components.where((c) => c.name == 'VEVENT')) {
+      for (final name in const ['ORGANIZER', 'ATTENDEE']) {
+        for (final person in vevent.all(name).toList()) {
+          vevent.properties[vevent.properties.indexOf(person)] = IcalProperty(
+            name,
+            {...person.params, 'SCHEDULE-AGENT': 'NONE'},
+            person.value,
+          );
+        }
+      }
+      final start = vevent.property('DTSTART')!;
+      if (vevent.property('DTEND') == null &&
+          vevent.property('DURATION') == null &&
+          !isIcalDate(start)) {
+        vevent.set('DURATION', 'PT1H');
+      }
+    }
+    await _send(
+      'PUT',
+      account.home.resolve(_Ref(calendarId, '${event.uid}.ics').path),
+      body: file.encode(),
+      contentType: 'text/calendar; charset=utf-8',
+      headers: {'if-none-match': '*'},
+    );
+  }
+
+  @override
   Future<void> updateCopy(String id, ReceivedInvitation update) async {
     final ref = _Ref.parse(id);
     final account = await _discover();

@@ -5,29 +5,84 @@ import '../mail/imip.dart';
 import '../model/calendar_event.dart';
 import 'ical.dart';
 
-enum InvitationMethod { request, cancel }
+enum InvitationMethod { request, cancel, publish }
 
 /// An invitation, update or cancellation as a mail client hands it over:
-/// an iCalendar file with METHOD REQUEST or CANCEL (RFC 5546).
+/// an iCalendar file with METHOD REQUEST or CANCEL (RFC 5546); or an event
+/// file, with METHOD PUBLISH or none, which schedules no one.
 final class ReceivedInvitation {
   ReceivedInvitation._(this.method, this.calendar, this.event);
 
-  /// Throws a [FormatException] for anything but an invitation, update or
-  /// cancellation of an event.
+  /// Throws a [FormatException] for anything but an invitation, update,
+  /// cancellation or published event.
   factory ReceivedInvitation.parse(String source) {
     final calendar = IcalComponent.parse(source);
-    final method = switch (calendar.text('METHOD')?.toUpperCase()) {
-      'REQUEST' => InvitationMethod.request,
-      'CANCEL' => InvitationMethod.cancel,
-      _ => throw const FormatException('not an invitation or cancellation'),
-    };
     final events = calendar.components.where((c) => c.name == 'VEVENT');
     if (events.isEmpty || events.any((e) => e.text('UID') == null)) {
       throw const FormatException('no event in the invitation');
     }
-    final event =
-        events.where((e) => e.property('RECURRENCE-ID') == null).firstOrNull ??
-        events.first;
+    return _read(
+      _methodOf(calendar),
+      calendar,
+      events.where((e) => e.property('RECURRENCE-ID') == null).firstOrNull ??
+          events.first,
+    );
+  }
+
+  /// The events of a PUBLISH file or one without METHOD, one for each UID
+  /// with its overrides; an event with no UID is given one made from its
+  /// content. Throws a [FormatException] for any other file.
+  static List<ReceivedInvitation> eventsOf(String source) {
+    final calendar = IcalComponent.parse(source);
+    if (_methodOf(calendar) != InvitationMethod.publish) {
+      throw const FormatException('not an event file');
+    }
+    final groups = <String, List<IcalComponent>>{};
+    for (final vevent in calendar.components.where((c) => c.name == 'VEVENT')) {
+      final copy = IcalComponent.parse(vevent.encode());
+      if (copy.text('UID') == null) copy.set('UID', _contentUid(copy));
+      (groups[copy.text('UID')!] ??= []).add(copy);
+    }
+    if (groups.isEmpty) throw const FormatException('no event in the file');
+    return [
+      for (final group in groups.values)
+        () {
+          final own = IcalComponent.parse(calendar.encode())
+            ..components.removeWhere((c) => c.name == 'VEVENT')
+            ..components.addAll(group);
+          return _read(
+            InvitationMethod.publish,
+            own,
+            group
+                    .where((e) => e.property('RECURRENCE-ID') == null)
+                    .firstOrNull ??
+                group.first,
+          );
+        }(),
+    ];
+  }
+
+  static InvitationMethod _methodOf(IcalComponent calendar) =>
+      switch (calendar.text('METHOD')?.toUpperCase()) {
+        'REQUEST' => InvitationMethod.request,
+        'CANCEL' => InvitationMethod.cancel,
+        'PUBLISH' || null => InvitationMethod.publish,
+        _ => throw const FormatException('not an invitation or cancellation'),
+      };
+
+  static String _contentUid(IcalComponent vevent) {
+    var hash = 0x811c9dc5;
+    for (final unit in vevent.encode().codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0xffffffff;
+    }
+    return 'unitempo-${hash.toRadixString(16)}@unitempo';
+  }
+
+  static ReceivedInvitation _read(
+    InvitationMethod method,
+    IcalComponent calendar,
+    IcalComponent event,
+  ) {
     if (event.property('DTSTART') == null) {
       throw const FormatException('the event has no start');
     }
@@ -61,6 +116,9 @@ final class ReceivedInvitation {
   DateTime get endUtc {
     if (event.property('DTEND') case final end?) {
       return icalInstant(end, calendar);
+    }
+    if (event.text('DURATION') case final duration?) {
+      return startUtc.add(icalDuration(duration));
     }
     return startUtc.add(
       allDay ? const Duration(days: 1) : const Duration(hours: 1),

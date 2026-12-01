@@ -130,6 +130,9 @@ class Invitations extends ChangeNotifier {
   /// message. Throws a [FormatException] when it is no invitation.
   Future<ReceiveOutcome> receive(String file, {InboxMessage? from}) async {
     final invitation = ReceivedInvitation.parse(file);
+    if (invitation.method == InvitationMethod.publish) {
+      throw const FormatException('an event file is no invitation');
+    }
     final rid = invitation.recurrenceId;
     final cancel = invitation.method == InvitationMethod.cancel;
     ReceiveOutcome outcome(Received kind, [CalendarEvent? event]) {

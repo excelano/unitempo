@@ -8,9 +8,12 @@ import 'package:file_selector/file_selector.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:unitempo_core/unitempo_core.dart';
+
 import '../app.dart';
 import '../state/invitations.dart';
 import 'event_detail_page.dart';
+import 'event_file_page.dart';
 import 'invitation_page.dart';
 
 /// Takes in an invitation file another app handed over, or the user
@@ -25,6 +28,17 @@ Future<void> openInvitationFile(String contents) async {
   final messenger = messengerKey.currentState;
   void say(String text) =>
       messenger?.showSnackBar(SnackBar(content: Text(text)));
+  try {
+    final events = ReceivedInvitation.eventsOf(contents);
+    unawaited(
+      navigator.push(
+        MaterialPageRoute(builder: (_) => EventFilePage(events: events)),
+      ),
+    );
+    return;
+  } on FormatException {
+    // Not an event file.
+  }
   final ReceiveOutcome outcome;
   try {
     outcome = await invitations.receive(contents);

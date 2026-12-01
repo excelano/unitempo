@@ -306,6 +306,7 @@ class InboxWatcher {
     } on FormatException {
       return;
     }
+    if (invitation.method == InvitationMethod.publish) return;
     if (!invitation.repeats && invitation.endUtc.isBefore(_now())) return;
     await invitations.receive(text, from: from);
   }

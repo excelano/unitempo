@@ -298,6 +298,29 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
+  /// Adds [events] from an event file to [calendarId]; returns how many were
+  /// added, those the calendar already holds not counting.
+  Future<int> addEvents(
+    String calendarId,
+    List<ReceivedInvitation> events,
+  ) async {
+    final keeper = _providerOfCalendar(calendarId) as KeepsInvitationCopies;
+    var added = 0;
+    try {
+      for (final event in events) {
+        try {
+          await keeper.addEvent(calendarId, event);
+          added++;
+        } on ProviderException catch (e) {
+          if (e.statusCode != 412) rethrow;
+        }
+      }
+    } finally {
+      await _reload();
+    }
+    return added;
+  }
+
   Future<void> reload() => _reload();
 
   /// What answering [invitation] by mail needs to know.

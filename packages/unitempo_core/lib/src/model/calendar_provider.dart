@@ -100,6 +100,11 @@ abstract interface class KeepsInvitationCopies {
 
   /// The copy as an event, or its [occurrence] when one is named.
   Future<CalendarEvent> copyEvent(String id, {DateTime? occurrence});
+
+  /// Adds [event], from an event file, to [calendarId] as received, with no
+  /// one scheduled. Throws a [ProviderException] with status 412 when the
+  /// calendar already holds an event with its UID.
+  Future<void> addEvent(String calendarId, ReceivedInvitation event);
 }
 
 /// A provider refused or failed a request.

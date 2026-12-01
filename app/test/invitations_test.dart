@@ -164,6 +164,14 @@ void main() {
     await invitations.load();
   });
 
+  test('an event file is no invitation to hold', () async {
+    await expectLater(
+      invitations.receive(invitation(method: 'PUBLISH')),
+      throwsFormatException,
+    );
+    expect(invitations.pending, isEmpty);
+  });
+
   test('a new invitation is held, kept on the device and shown', () async {
     final outcome = await invitations.receive(invitation());
     expect(outcome.kind, Received.pending);

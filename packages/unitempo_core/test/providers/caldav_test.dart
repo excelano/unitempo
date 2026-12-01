@@ -149,6 +149,44 @@ const _meetingPath = '/dav/me/work/plan-1.ics';
 final _meetingId = '${Uri.encodeComponent('/dav/me/work/')}/plan-1.ics';
 
 void main() {
+  test('addEvent writes the file without scheduling anyone', () async {
+    final server = FakeServer(schedules: true);
+    final caldav = server.provider();
+    final events = ReceivedInvitation.eventsOf(
+      [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'METHOD:PUBLISH',
+        'BEGIN:VEVENT',
+        'UID:slot-1@example.com',
+        'SUMMARY:Volunteer shift',
+        'DTSTART:20261204T150000Z',
+        'ORGANIZER;SCHEDULE-AGENT=SERVER;CN=Desk:mailto:desk@example.com',
+        'ATTENDEE;RSVP=TRUE:mailto:ann@example.com',
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n'),
+    );
+    final calendar = (await caldav.listCalendars()).single;
+    await caldav.addEvent(calendar.id, events.single);
+    final put = server.requests.lastWhere((r) => r.method == 'PUT');
+    expect(put.url.path, '/dav/me/work/slot-1%40example.com.ics');
+    expect(put.headers['if-none-match'], '*');
+    expect(put.headers.containsKey('if-match'), isFalse);
+    final saved = IcalComponent.parse(put.body);
+    final vevent = saved.components.firstWhere((c) => c.name == 'VEVENT');
+    expect(saved.property('METHOD'), isNull);
+    expect(vevent.property('ORGANIZER')!.params['SCHEDULE-AGENT'], 'NONE');
+    expect(vevent.property('ORGANIZER')!.params['CN'], 'Desk');
+    final attendee = vevent.property('ATTENDEE')!;
+    expect(attendee.params['SCHEDULE-AGENT'], 'NONE');
+    expect(attendee.params['RSVP'], 'TRUE');
+    expect(vevent.text('SUMMARY'), 'Volunteer shift');
+    expect(vevent.property('DURATION')!.value, 'PT1H');
+    expect(vevent.property('DTEND'), isNull);
+  });
+
   test('found through .well-known, its calendars in the home', () async {
     final server = FakeServer();
     final calendars = await server.provider().listCalendars();
