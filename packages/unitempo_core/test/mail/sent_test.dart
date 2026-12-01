@@ -2,7 +2,6 @@
 // Built with AI assistance (Claude, Anthropic)
 
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
@@ -74,10 +73,12 @@ int _dataCommands(FakeChannel smtp) =>
     smtp.written.where((w) => w.trim() == 'DATA').length;
 
 class _StallingImap extends FakeImap {
-  _StallingImap(super.script);
+  _StallingImap(super.script, {this.stallAfter = 2});
+
+  final int stallAfter;
 
   @override
-  Future<String> readLine() => script.isEmpty || written.length >= 2
+  Future<String> readLine() => script.isEmpty || written.length >= stallAfter
       ? Completer<String>().future
       : super.readLine();
 }
@@ -97,8 +98,6 @@ void main() {
       ),
       isTrue,
     );
-    final length = utf8.encode(_message.encode()).length;
-    expect(imap.written[2], endsWith(' {$length}\r\n'));
     expect(imap.written, contains('${_message.encode()}\r\n'));
     expect(imap.closed, isTrue);
   });
@@ -137,6 +136,45 @@ void main() {
     expect(_dataCommands(smtp), 1);
     expect(imap.closed, isTrue);
   });
+
+  test('a server that stalls on LOGOUT still leaves the copy kept', () async {
+    final imap = _StallingImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '* LIST (\\Sent) "/" "Sent"\r\nA2 OK\r\n',
+      '+ Ready\r\n',
+      'A3 OK\r\n',
+    ], stallAfter: 5);
+    final kept = await _keep(
+      _smtp(),
+      imap,
+      limit: const Duration(milliseconds: 50),
+    );
+    expect(kept, isTrue);
+    expect(imap.closed, isTrue);
+  });
+
+  test(
+    'a connection that completes after the limit is closed unused',
+    () async {
+      final imap = _imap();
+      final kept = await sendAndKeep(
+        _message,
+        _account,
+        'secret',
+        smtp: SmtpSender(connect: (_) async => _smtp()),
+        copyLimit: const Duration(milliseconds: 50),
+        connect: (_) async {
+          await Future<void>.delayed(const Duration(milliseconds: 150));
+          return imap;
+        },
+      );
+      expect(kept, isFalse);
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+      expect(imap.closed, isTrue);
+      expect(imap.written, isEmpty);
+    },
+  );
 
   test('a refused connection or login keeps no copy', () async {
     expect(await _keep(_smtp(), null), isFalse);

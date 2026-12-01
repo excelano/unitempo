@@ -23,25 +23,34 @@ Future<bool> sendAndKeep(
   final incoming = account.incoming;
   if (incoming == null) return false;
   ImapChannel? channel;
-  Future<ImapChannel> open(MailServer server) async =>
-      channel = await (connect ?? ImapSession.connect)(server);
-  ImapSession? session;
+  var abandoned = false;
+  var kept = false;
+  Future<ImapChannel> open(MailServer server) async {
+    final opened = await (connect ?? ImapSession.connect)(server);
+    if (abandoned) {
+      await opened.close();
+      throw const MailException(0, 'the copy was given up');
+    }
+    return channel = opened;
+  }
+
   try {
     await (() async {
-      session = await ImapSession.open(
+      final session = await ImapSession.open(
         incoming,
         username: account.username,
         password: password,
         connect: open,
       );
-      final sent = await session!.sentMailbox();
+      final sent = await session.sentMailbox();
       if (sent == null) throw const MailException(0, 'no Sent mailbox');
-      await session!.append(sent, message.encode(), date: message.date);
+      await session.append(sent, message.encode(), date: message.date);
+      kept = true;
+      await session.close();
     })().timeout(copyLimit);
-    await session!.close();
-    return true;
   } on Object {
+    abandoned = true;
     await channel?.close();
-    return false;
   }
+  return kept;
 }
