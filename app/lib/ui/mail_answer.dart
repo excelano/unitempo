@@ -40,11 +40,30 @@ Future<bool> showMailAnswer(
     false;
 
 /// The answer to a copy in a calendar, which names its invited address.
-AnswerSubject copySubject(MailInvitation invitation, {String? inReplyTo}) => (
+AnswerSubject copySubject(MailInvitation invitation) => (
   invitedAddress: invitation.invitedAddress,
-  inReplyTo: inReplyTo,
+  inReplyTo: null,
   organizer: invitation.organizer,
   invitation: (_) => invitation,
+);
+
+/// The answer to [subject] given by [attendee], threaded to the
+/// invitation's message when the subject names one.
+MailMessage answerMessage(
+  AnswerSubject subject,
+  String attendee,
+  Response response, {
+  required String from,
+  required DateTime now,
+  required TimeLocale locale,
+}) => imipReply(
+  subject.invitation(attendee),
+  response,
+  from: from,
+  now: now,
+  locale: locale,
+  inReplyTo: subject.inReplyTo,
+  references: [?subject.inReplyTo],
 );
 
 class _MailAnswer extends StatefulWidget {
@@ -96,15 +115,15 @@ class _MailAnswerState extends State<_MailAnswer> {
   String _attendee(AnswerSubject subject, MailSender sender) =>
       subject.invitedAddress ?? sender.account.address;
 
-  MailMessage _message(AnswerSubject subject, MailSender sender) => imipReply(
-    subject.invitation(_attendee(subject, sender)),
-    widget.response,
-    from: sender.account.address,
-    now: AppScope.of(context).nowUtc(),
-    locale: context.invitationLocale,
-    inReplyTo: subject.inReplyTo,
-    references: [?subject.inReplyTo],
-  );
+  MailMessage _message(AnswerSubject subject, MailSender sender) =>
+      answerMessage(
+        subject,
+        _attendee(subject, sender),
+        widget.response,
+        from: sender.account.address,
+        now: AppScope.of(context).nowUtc(),
+        locale: context.invitationLocale,
+      );
 
   Future<void> _send(AnswerSubject subject) async {
     final sender = _sender!;

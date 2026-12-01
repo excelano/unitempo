@@ -136,7 +136,7 @@ final class ImapSession {
       final uid = int.tryParse('${items['UID']}');
       final structure = items['BODYSTRUCTURE'];
       if (uid == null || structure is! List) continue;
-      final parts = <(String, CalendarPart)>[];
+      final parts = <(String, _Placed)>[];
       _walk(structure, '', parts);
       final best =
           parts.where((p) => p.$1 == 'text/calendar').firstOrNull ??
@@ -362,13 +362,11 @@ String? _messageId(Uint8List header) {
   return value == null || value.isEmpty ? null : value;
 }
 
+typedef _Placed = ({String section, String encoding, String charset});
+
 /// Collects the calendar parts of a BODYSTRUCTURE, numbering sections as
 /// RFC 3501 does.
-void _walk(
-  List<Object?> part,
-  String section,
-  List<(String, CalendarPart)> found,
-) {
+void _walk(List<Object?> part, String section, List<(String, _Placed)> found) {
   if (part.isNotEmpty && part.first is List) {
     var n = 0;
     for (final child in part) {
@@ -396,7 +394,6 @@ void _walk(
       section: section.isEmpty ? '1' : section,
       encoding: '${part[5]}',
       charset: charset,
-      messageId: null,
     ),
   ));
 }

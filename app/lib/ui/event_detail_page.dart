@@ -51,19 +51,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
   }
 
   Future<void> _answerByMail(Response response) async {
-    final scope = AppScope.of(context);
-    final store = scope.store;
+    final store = AppScope.of(context).store;
     final event = _event;
     if (await showMailAnswer(
           context,
-          subject: store
-              .mailInvitation(event)
-              .then(
-                (invitation) => copySubject(
-                  invitation,
-                  inReplyTo: scope.invitations.messageIdOf(invitation.uid),
-                ),
-              ),
+          subject: store.mailInvitation(event).then(copySubject),
           response: response,
           send: (message, sender, _) => store.answerByMail(
             event,
