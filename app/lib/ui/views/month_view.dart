@@ -9,6 +9,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 import '../../app.dart';
 import '../days.dart';
 import '../calendar_colors.dart';
+import '../text_height.dart';
 
 const _shownPerDay = 3;
 const _entryText = TextStyle(fontSize: 11);
@@ -161,13 +162,13 @@ class _DayCell extends StatelessWidget {
                 builder: (context, constraints) {
                   final room = constraints.maxHeight;
                   final entry =
-                      _entryGap + _textHeight(context, ' ', _entryText);
+                      _entryGap + textHeight(context, ' ', _entryText);
                   final all =
                       dayEvents.length <= _shownPerDay &&
                       dayEvents.length * entry <= room;
                   final moreHeight = all
                       ? 0.0
-                      : _textHeight(
+                      : textHeight(
                           context,
                           context.l10n.moreEvents(dayEvents.length),
                           moreStyle,
@@ -194,25 +195,6 @@ class _DayCell extends StatelessWidget {
       ),
     );
   }
-}
-
-double _textHeight(
-  BuildContext context,
-  String text,
-  TextStyle? style, {
-  double width = double.infinity,
-}) {
-  final painter = TextPainter(
-    text: TextSpan(
-      text: text,
-      style: DefaultTextStyle.of(context).style.merge(style),
-    ),
-    textScaler: MediaQuery.textScalerOf(context),
-    textDirection: Directionality.of(context),
-  )..layout(maxWidth: width);
-  final height = painter.height;
-  painter.dispose();
-  return height;
 }
 
 class _MonthEntry extends StatelessWidget {

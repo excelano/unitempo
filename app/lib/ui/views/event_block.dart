@@ -1,12 +1,16 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../../app.dart';
 import '../calendar_colors.dart';
 import '../event_style.dart';
+import '../text_height.dart';
+
+const _padding = 3.0;
 
 /// An event drawn in the day and week grids.
 class EventBlock extends StatelessWidget {
@@ -64,10 +68,13 @@ class EventBlock extends StatelessWidget {
               builder: (context, size) {
                 if (size.maxWidth < 32) return const SizedBox.expand();
                 final narrow = size.maxWidth < 80;
-                final lines = MediaQuery.textScalerOf(context);
+                final across = narrow ? 3.0 : 6.0;
+                final titleHeight = textHeight(context, ' ', title);
+                final detailHeight = textHeight(context, ' ', detail);
+                final room = size.maxHeight - 2 * _padding;
                 final timed =
-                    !event.allDay && size.maxHeight >= lines.scale(36);
-                final roomy = size.maxHeight >= lines.scale(52);
+                    !event.allDay && room >= titleHeight + detailHeight;
+                final roomy = room >= titleHeight + 2 * detailHeight;
                 final headline = Row(
                   children: [
                     Expanded(
@@ -84,36 +91,54 @@ class EventBlock extends StatelessWidget {
                       ResponseBadges(event, color: text, size: 10),
                   ],
                 );
+                if (!timed && !roomy) {
+                  return Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: across,
+                      vertical: clampDouble(
+                        (size.maxHeight - titleHeight) / 2,
+                        0,
+                        _padding,
+                      ),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.topLeft,
+                      child: SizedBox(
+                        width: size.maxWidth - 2 * across,
+                        child: headline,
+                      ),
+                    ),
+                  );
+                }
                 return Padding(
                   padding: EdgeInsets.symmetric(
-                    horizontal: narrow ? 3 : 6,
-                    vertical: 3,
+                    horizontal: across,
+                    vertical: _padding,
                   ),
-                  child: !timed && !roomy
-                      ? Align(alignment: Alignment.topLeft, child: headline)
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            headline,
-                            if (timed)
-                              Text(
-                                '${formatClock(event.startUtc)}–${formatClock(event.endUtc)}'
-                                '${roomy || !showLocal ? '' : '  $localText'}',
-                                style: detail,
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                              ),
-                            if (roomy && showLocal)
-                              Text(
-                                localText,
-                                style: detail.copyWith(
-                                  color: text.withValues(alpha: 0.75),
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.clip,
-                              ),
-                          ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      headline,
+                      if (timed)
+                        Text(
+                          '${formatClock(event.startUtc)}–${formatClock(event.endUtc)}'
+                          '${roomy || !showLocal ? '' : '  $localText'}',
+                          style: detail,
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
                         ),
+                      if (roomy && showLocal)
+                        Text(
+                          localText,
+                          style: detail.copyWith(
+                            color: text.withValues(alpha: 0.75),
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.clip,
+                        ),
+                    ],
+                  ),
                 );
               },
             ),
