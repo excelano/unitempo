@@ -8,8 +8,9 @@ import '../accounts/accounts.dart';
 import '../app.dart';
 
 /// What is answered: the address that was invited, when it is one of the
-/// user's, the invitation's attendees, the Message-ID of the invitation's message when it came by mail,
-/// and the invitation as answered by a given attendee address.
+/// user's, the invitation's attendees, the Message-ID of the invitation's
+/// message when it came by mail, and the invitation as answered by a given
+/// attendee address.
 typedef AnswerSubject = ({
   String? invitedAddress,
   List<String> attendees,
@@ -17,6 +18,16 @@ typedef AnswerSubject = ({
   String organizer,
   MailInvitation Function(String attendee) invitation,
 });
+
+/// The addresses of [attendees] to answer as: each once, ignoring case, in
+/// the order given.
+List<String> answerAttendees(List<String> attendees) {
+  final seen = <String>{};
+  return [
+    for (final a in attendees)
+      if (seen.add(a.toLowerCase())) a,
+  ];
+}
 
 /// Sends the answer [message] from [sender], answering as [attendee].
 typedef SendAnswer = Future<void> Function(
@@ -119,7 +130,7 @@ class _MailAnswerState extends State<_MailAnswer> {
   String _attendeeOf(AnswerSubject subject, MailSender sender) =>
       subject.invitedAddress ??
       _attendee ??
-      subject.attendees.firstOrNull ??
+      answerAttendees(subject.attendees).firstOrNull ??
       sender.account.address;
 
   MailMessage _message(AnswerSubject subject, MailSender sender) =>
@@ -226,7 +237,7 @@ class _MailAnswerState extends State<_MailAnswer> {
                             border: const OutlineInputBorder(),
                           ),
                           items: [
-                            for (final a in subject.attendees)
+                            for (final a in answerAttendees(subject.attendees))
                               DropdownMenuItem(
                                 value: a,
                                 child: Text(a, overflow: TextOverflow.ellipsis),

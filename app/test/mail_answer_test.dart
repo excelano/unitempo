@@ -37,4 +37,11 @@ void main() {
     expect(text, isNot(contains('In-Reply-To')));
     expect(text, isNot(contains('References')));
   });
+
+  test('attendees to answer as are listed once, ignoring case', () {
+    expect(
+      answerAttendees(['a@x.org', 'B@x.org', 'A@X.org', 'b@x.org', 'c@x.org']),
+      ['a@x.org', 'B@x.org', 'c@x.org'],
+    );
+  });
 }
