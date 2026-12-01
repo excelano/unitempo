@@ -31,7 +31,8 @@ final class ReceivedInvitation {
 
   /// The events of a PUBLISH file or one without METHOD, one for each UID
   /// with its overrides; an event with no UID is given one made from its
-  /// content. Throws a [FormatException] for any other file.
+  /// content, and one that cannot be read is left out. Throws a
+  /// [FormatException] for any other file, or one with no readable event.
   static List<ReceivedInvitation> eventsOf(String source) {
     final calendar = IcalComponent.parse(source);
     if (_methodOf(calendar) != InvitationMethod.publish) {
@@ -39,27 +40,46 @@ final class ReceivedInvitation {
     }
     final groups = <String, List<IcalComponent>>{};
     for (final vevent in calendar.components.where((c) => c.name == 'VEVENT')) {
+      if (!_readable(vevent, calendar)) continue;
       final copy = IcalComponent.parse(vevent.encode());
       if (copy.text('UID') == null) copy.set('UID', _contentUid(copy));
       (groups[copy.text('UID')!] ??= []).add(copy);
     }
     if (groups.isEmpty) throw const FormatException('no event in the file');
-    return [
-      for (final group in groups.values)
-        () {
-          final own = IcalComponent.parse(calendar.encode())
-            ..components.removeWhere((c) => c.name == 'VEVENT')
-            ..components.addAll(group);
-          return _read(
-            InvitationMethod.publish,
-            own,
-            group
-                    .where((e) => e.property('RECURRENCE-ID') == null)
-                    .firstOrNull ??
-                group.first,
-          );
-        }(),
-    ];
+    final skeleton = IcalComponent(calendar.name)
+      ..properties.addAll(calendar.properties)
+      ..components.addAll(calendar.components.where((c) => c.name != 'VEVENT'));
+    final skeletonText = skeleton.encode();
+    final events = <ReceivedInvitation>[];
+    for (final group in groups.values) {
+      final own = IcalComponent.parse(skeletonText)..components.addAll(group);
+      events.add(
+        _read(
+          InvitationMethod.publish,
+          own,
+          group.where((e) => e.property('RECURRENCE-ID') == null).firstOrNull ??
+              group.first,
+        ),
+      );
+    }
+    return events;
+  }
+
+  static bool _readable(IcalComponent vevent, IcalComponent calendar) {
+    final start = vevent.property('DTSTART');
+    if (start == null) return false;
+    try {
+      for (final p in [
+        start,
+        ?vevent.property('DTEND'),
+        ?vevent.property('RECURRENCE-ID'),
+      ]) {
+        icalInstant(p, calendar);
+      }
+      return true;
+    } on FormatException {
+      return false;
+    }
   }
 
   static InvitationMethod _methodOf(IcalComponent calendar) =>

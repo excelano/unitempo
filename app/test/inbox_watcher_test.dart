@@ -337,6 +337,15 @@ void main() {
     ], unorderedEquals(['k65@google.com', 'later@google.com']));
   });
 
+  test('a published event file is passed over', () async {
+    await setUpWith({
+      40: invitation(method: 'PUBLISH'),
+      41: invitation(uid: 'later@google.com'),
+    });
+    await watcher.scan(watched);
+    expect([for (final p in invitations.pending) p.uid], ['later@google.com']);
+  });
+
   test('a malformed calendar is passed over', () async {
     await setUpWith({
       40: invitation().replaceFirst(RegExp(r'DTSTART[^\r]*'), 'DTSTART:2026'),

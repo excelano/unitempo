@@ -241,6 +241,63 @@ void main() {
     expect(event.endUtc, DateTime.utc(2026, 12, 6));
   });
 
+  test('an event with a DURATION ends after it', () {
+    final source = _file('PUBLISH', [
+      ..._event.where((l) => !l.startsWith('DTEND')),
+      'DURATION:PT90M',
+    ]);
+    expect(
+      ReceivedInvitation.eventsOf(source).single.endUtc,
+      DateTime.utc(2026, 12, 4, 16, 30),
+    );
+  });
+
+  test('eventsOf reads a file of hundreds of events', () {
+    final source = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      for (var i = 0; i < 400; i++) ...[
+        'BEGIN:VEVENT',
+        'UID:e$i@example.com',
+        'SUMMARY:Event $i',
+        'DTSTART:20261204T150000Z',
+        'END:VEVENT',
+      ],
+      'END:VCALENDAR',
+      '',
+    ].join('\r\n');
+    final events = ReceivedInvitation.eventsOf(source);
+    expect(events, hasLength(400));
+    expect(events.last.title, 'Event 399');
+  });
+
+  test('eventsOf leaves out an event it cannot read', () {
+    String vevent(List<String> lines) =>
+        ['BEGIN:VEVENT', ...lines, 'END:VEVENT'].join('\r\n');
+    String calendar(List<String> events) =>
+        ['BEGIN:VCALENDAR', ...events, 'END:VCALENDAR', ''].join('\r\n');
+    final source = calendar([
+      vevent(['UID:a@example.com', 'SUMMARY:A', 'DTSTART:20261204T150000Z']),
+      vevent(['UID:a@example.com', 'RECURRENCE-ID:20261211T150000Z']),
+      vevent(['UID:b@example.com', 'SUMMARY:B']),
+      vevent(['UID:c@example.com', 'SUMMARY:C', 'DTSTART:2026']),
+    ]);
+    final events = ReceivedInvitation.eventsOf(source);
+    expect(events.map((e) => e.title), ['A']);
+    expect(
+      events.single.calendar.components.where((c) => c.name == 'VEVENT'),
+      hasLength(1),
+    );
+    expect(
+      () => ReceivedInvitation.eventsOf(
+        calendar([
+          vevent(['UID:b@example.com', 'SUMMARY:B']),
+        ]),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('a file that is no invitation is refused', () {
     expect(
       () => ReceivedInvitation.parse('BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'),

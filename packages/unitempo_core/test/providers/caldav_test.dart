@@ -149,6 +149,73 @@ const _meetingPath = '/dav/me/work/plan-1.ics';
 final _meetingId = '${Uri.encodeComponent('/dav/me/work/')}/plan-1.ics';
 
 void main() {
+  group('addEvent', () {
+    Future<IcalComponent> added(List<String> vevent) async {
+      final server = FakeServer();
+      final caldav = server.provider();
+      final events = ReceivedInvitation.eventsOf(
+        [
+          'BEGIN:VCALENDAR',
+          'VERSION:2.0',
+          'BEGIN:VEVENT',
+          ...vevent,
+          'END:VEVENT',
+          'END:VCALENDAR',
+          '',
+        ].join('\r\n'),
+      );
+      final calendar = (await caldav.listCalendars()).single;
+      await caldav.addEvent(calendar.id, events.single);
+      final put = server.requests.lastWhere((r) => r.method == 'PUT');
+      return IcalComponent.parse(
+        put.body,
+      ).components.firstWhere((c) => c.name == 'VEVENT');
+    }
+
+    test('marks an attendee folded across lines and one with a quoted '
+        'name', () async {
+      final vevent = await added([
+        'UID:slot-2@example.com',
+        'DTSTART:20261204T150000Z',
+        'DTEND:20261204T160000Z',
+        'ATTENDEE;CN=Ann;',
+        ' PARTSTAT=ACCEPTED:mailto:ann@example.com',
+        'ATTENDEE;CN="Doe, Bob":mailto:bob@example.com',
+      ]);
+      final attendees = vevent.all('ATTENDEE').toList();
+      expect(attendees, hasLength(2));
+      for (final a in attendees) {
+        expect(a.params['SCHEDULE-AGENT'], 'NONE');
+      }
+      expect(attendees.first.params['PARTSTAT'], 'ACCEPTED');
+      expect(attendees.last.params['CN'], 'Doe, Bob');
+    });
+
+    test('writes no DURATION for an all-day event', () async {
+      final vevent = await added([
+        'UID:day@example.com',
+        'DTSTART;VALUE=DATE:20261204',
+        'DTEND;VALUE=DATE:20261205',
+      ]);
+      expect(vevent.property('DURATION'), isNull);
+      expect(vevent.property('DTEND')!.value, '20261205');
+    });
+
+    test('names an event with no UID by the one it was given', () async {
+      final server = FakeServer();
+      final caldav = server.provider();
+      final event = ReceivedInvitation.eventsOf(
+        'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:No id\r\n'
+        'DTSTART:20261204T150000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n',
+      ).single;
+      final calendar = (await caldav.listCalendars()).single;
+      await caldav.addEvent(calendar.id, event);
+      final put = server.requests.lastWhere((r) => r.method == 'PUT');
+      expect(put.body, contains('UID:${event.uid}'));
+      expect(put.url.path, endsWith(Uri.encodeComponent('${event.uid}.ics')));
+    });
+  });
+
   test('addEvent writes the file without scheduling anyone', () async {
     final server = FakeServer(schedules: true);
     final caldav = server.provider();
