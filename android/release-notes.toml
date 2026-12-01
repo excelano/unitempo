@@ -2,14 +2,14 @@
 # against the release being shipped, so notes left from last time stop the
 # release rather than reaching the listing. Limit: 500 characters.
 
-version = "0.5.4"
+version = "0.6.0"
 
 [locales."en-US"]
 whats-new = """
-On a phone or tablet, a busy day in the month view now shows as many events as fit, and the “+N more” line no longer runs into the day below.
+Pinch the day and week views to zoom the hours, from the whole day on one screen to a close look at a single hour; on a computer, use Ctrl and the mouse wheel or a trackpad pinch. On a phone, Unitempo now opens on the day. Swipe up and down, or turn the mouse wheel, to move through the months. A short event’s title is no longer cut off at the bottom with larger text.
 """
 
 [locales."de-DE"]
 whats-new = """
-Auf Telefon und Tablet zeigt ein voller Tag in der Monatsansicht jetzt so viele Termine, wie hineinpassen, und die Zeile „+N weitere“ läuft nicht mehr in den Tag darunter.
+Ziehen Sie die Tages- und Wochenansicht mit zwei Fingern auf oder zu, um die Stunden zu zoomen, vom ganzen Tag auf einem Bildschirm bis zu einer einzelnen Stunde; am Computer mit Strg und dem Mausrad oder auf dem Trackpad. Auf dem Telefon öffnet Unitempo jetzt mit dem Tag. Durch die Monate blättern Sie mit einem Wisch nach oben oder unten oder mit dem Mausrad. Der Titel eines kurzen Termins wird bei größerer Schrift nicht mehr unten abgeschnitten.
 """
