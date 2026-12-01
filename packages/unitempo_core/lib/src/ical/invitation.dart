@@ -68,7 +68,7 @@ final class ReceivedInvitation {
   }
 
   static final _duration = RegExp(
-    r'^[+-]?P(?:\d+W)?(?:\d+D)?(?:T(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$',
+    r'^[+-]?P(?=\d|T\d)(?:\d+W)?(?:\d+D)?(?:T(?=\d)(?:\d+H)?(?:\d+M)?(?:\d+S)?)?$',
   );
 
   static bool _readable(IcalComponent vevent, IcalComponent calendar) {

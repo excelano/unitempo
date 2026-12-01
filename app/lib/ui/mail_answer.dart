@@ -128,12 +128,13 @@ class _MailAnswerState extends State<_MailAnswer> {
   /// attendee chosen, else the sender's own, as a new attendee.
   String _attendeeOf(AnswerSubject subject, MailSender sender) {
     final own = sender.account.address;
-    final chosen = _attendee;
     if (subject.invitedAddress case final invited?) return invited;
-    if (chosen == null || chosen.toLowerCase() == own.toLowerCase()) {
-      return own;
-    }
-    return chosen;
+    return answerAttendees(subject.attendees)
+            .where(
+              (a) => a == _attendee && a.toLowerCase() != own.toLowerCase(),
+            )
+            .firstOrNull ??
+        own;
   }
 
   MailMessage _message(AnswerSubject subject, MailSender sender) =>
@@ -266,7 +267,10 @@ class _MailAnswerState extends State<_MailAnswer> {
                             ],
                             onChanged: _busy
                                 ? null
-                                : (a) => setState(() => _attendee = a),
+                                : (a) => setState(
+                                    () => _attendee =
+                                        a == sender.account.address ? null : a,
+                                  ),
                           ),
                         if (_attendeeOf(subject, sender).toLowerCase() ==
                             sender.account.address.toLowerCase()) ...[

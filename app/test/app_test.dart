@@ -1329,6 +1329,57 @@ void main() {
       expect(keeper.saved, ['home k65@google.com accepted me@work.example']);
     });
 
+    testWidgets('after choosing the sender as a new attendee, changing From '
+        'answers as the new sender', (tester) async {
+      final other = MailSender(
+        MailAccount(
+          address: 'other@work.example',
+          server: const MailServer(
+            host: 'mail.work.example',
+            port: 465,
+            security: MailSecurity.tls,
+          ),
+        ),
+        'secret',
+      );
+      final sent = <MailMessage>[];
+      await pumpApp(
+        tester,
+        accounts: _Senders([work, other], defaultReply: 'me@work.example'),
+        store: CalendarStore([
+          _Keeper(),
+        ], sendMail: (message, _, _) async => sent.add(message)),
+      );
+      await openInvitationFile(
+        file.replaceFirst(
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@work.example\r\n',
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:first@example.com\r\n',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('me@work.example (as a new attendee)'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('me@work.example (as a new attendee)').last);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('me@work.example').first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('other@work.example').last);
+      await tester.pumpAndSettle();
+      expect(
+        find.text('other@work.example (as a new attendee)'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('as a new attendee.'), findsOneWidget);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent.single.from, 'other@work.example');
+      expect(sent.single.calendar, contains('ATTENDEE'));
+      expect(sent.single.calendar, contains('mailto:other@work.example'));
+      expect(sent.single.calendar, isNot(contains('first@example.com')));
+    });
+
     testWidgets('an attendee chosen in the answer dialog is answered as', (
       tester,
     ) async {

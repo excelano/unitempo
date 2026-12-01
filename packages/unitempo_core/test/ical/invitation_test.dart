@@ -370,4 +370,24 @@ void main() {
     expect(events.map((e) => e.uid), ['b@example.com']);
     expect(events.single.endUtc, DateTime.utc(2026, 12, 4, 17));
   });
+
+  test('eventsOf leaves out an event whose DURATION has no component', () {
+    for (final empty in ['P', 'PT', '+P', '-PT', 'P1DT']) {
+      final source = [
+        'BEGIN:VCALENDAR',
+        'BEGIN:VEVENT',
+        'UID:a@example.com',
+        'DTSTART:20261204T150000Z',
+        'DURATION:$empty',
+        'END:VEVENT',
+        'END:VCALENDAR',
+        '',
+      ].join('\r\n');
+      expect(
+        () => ReceivedInvitation.eventsOf(source),
+        throwsFormatException,
+        reason: empty,
+      );
+    }
+  });
 }
