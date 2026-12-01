@@ -274,6 +274,7 @@ class InboxWatcher {
             account: account,
             uidValidity: validity,
             uid: uid,
+            messageId: part.messageId,
           ), isUnhandled: unhandled.contains(uid));
         }
         read.add(uid);

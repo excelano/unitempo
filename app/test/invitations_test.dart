@@ -209,6 +209,34 @@ void main() {
     expect(store.events, isEmpty);
   });
 
+  test(
+    'an answer to an invitation opened from a file carries neither',
+    () async {
+      await invitations.receive(invitation());
+      final held = invitations.pending.single;
+      final id = invitations.messageIdOf(held.uid);
+      expect(id, isNull);
+      await invitations.answer(
+        held,
+        Response.accepted,
+        message: imipReply(
+          held.mailInvitation('me@example.org'),
+          Response.accepted,
+          from: 'me@example.org',
+          now: DateTime.utc(2026, 11, 23),
+          inReplyTo: id,
+          references: [?id],
+        ),
+        sender: sender,
+        attendee: 'me@example.org',
+        calendarId: 'work',
+      );
+      final text = sent.single.$1.encode();
+      expect(text, isNot(contains('In-Reply-To')));
+      expect(text, isNot(contains('References')));
+    },
+  );
+
   test('accepting sends the answer, then saves the copy', () async {
     await invitations.receive(invitation());
     final held = invitations.pending.single;
@@ -436,8 +464,18 @@ void main() {
   });
 
   group('from an inbox', () {
-    const first = (account: 'me@example.org', uidValidity: 7, uid: 40);
-    const second = (account: 'me@example.org', uidValidity: 7, uid: 41);
+    const first = (
+      account: 'me@example.org',
+      uidValidity: 7,
+      uid: 40,
+      messageId: null,
+    );
+    const second = (
+      account: 'me@example.org',
+      uidValidity: 7,
+      uid: 41,
+      messageId: null,
+    );
     late List<InboxMessage> handled;
     setUp(() {
       handled = [];
@@ -450,6 +488,46 @@ void main() {
       expect(invitations.pending.single.uid, 'k65@google.com');
       expect(kept.files, isEmpty);
       expect(handled, isEmpty);
+    });
+
+    test('an answer carries In-Reply-To and References to the newest '
+        'message with a Message-ID', () async {
+      const older = (
+        account: 'me@example.org',
+        uidValidity: 7,
+        uid: 38,
+        messageId: '<older@host>',
+      );
+      const newer = (
+        account: 'me@example.org',
+        uidValidity: 7,
+        uid: 39,
+        messageId: '<newer@host>',
+      );
+      await invitations.receive(invitation(), from: older);
+      await invitations.receive(invitation(sequence: 1), from: newer);
+      await invitations.receive(invitation(sequence: 2), from: first);
+      final held = invitations.pending.single;
+      final id = invitations.messageIdOf(held.uid);
+      expect(id, '<newer@host>');
+      await invitations.answer(
+        held,
+        Response.accepted,
+        message: imipReply(
+          held.mailInvitation('me@example.org'),
+          Response.accepted,
+          from: 'me@example.org',
+          now: DateTime.utc(2026, 11, 23),
+          inReplyTo: id,
+          references: [?id],
+        ),
+        sender: sender,
+        attendee: 'me@example.org',
+        calendarId: 'work',
+      );
+      final text = sent.single.$1.encode();
+      expect(text, contains('In-Reply-To: <newer@host>\r\n'));
+      expect(text, contains('References: <newer@host>\r\n'));
     });
 
     test('answering marks the message it came from', () async {
@@ -522,7 +600,12 @@ void main() {
             .text('RECURRENCE-ID'),
         '20261211T150000Z',
       );
-      const third = (account: 'me@example.org', uidValidity: 7, uid: 42);
+      const third = (
+        account: 'me@example.org',
+        uidValidity: 7,
+        uid: 42,
+        messageId: null,
+      );
       await invitations.receive(
         series(sequence: 1, rid: '20261218T150000Z', start: '20261218T160000Z'),
         from: third,

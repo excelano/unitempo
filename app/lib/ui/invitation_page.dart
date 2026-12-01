@@ -69,6 +69,7 @@ class _InvitationPageState extends State<InvitationPage> {
       subject: _invited!.then(
         (invited) => (
           invitedAddress: invited,
+          inReplyTo: invitations.messageIdOf(invitation.uid),
           organizer: organizer,
           invitation: invitation.mailInvitation,
         ),

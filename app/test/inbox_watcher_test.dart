@@ -22,6 +22,9 @@ class FakeInbox implements InboxSession {
   final Map<int, String> messages;
   final marked = <int>[];
 
+  /// The Message-ID header of messages that have one, by UID.
+  final messageIds = <int, String>{};
+
   /// Arrives in the inbox while the first part is being read.
   MapEntry<int, String>? late;
   final searches = <String>[];
@@ -67,7 +70,12 @@ class FakeInbox implements InboxSession {
   Future<Map<int, CalendarPart>> calendarParts(List<int> uids) async => {
     for (final uid in uids)
       if (messages[uid]!.startsWith('BEGIN:VCALENDAR'))
-        uid: (section: '2', encoding: '7bit', charset: 'utf-8'),
+        uid: (
+          section: '2',
+          encoding: '7bit',
+          charset: 'utf-8',
+          messageId: messageIds[uid],
+        ),
   };
 
   @override
@@ -213,6 +221,17 @@ void main() {
     expect(inbox.marked, isEmpty);
     expect(inbox.searches, ['SINCE 27-May-2026']);
     expect(inbox.closed, 1);
+  });
+
+  test('a received invitation remembers its Message-ID', () async {
+    await setUpWith({40: invitation(), 41: invitation(uid: 'other@x')});
+    inbox.messageIds[40] = '<inv-40@mail.example.com>';
+    await watcher.scan(watched);
+    expect(
+      invitations.messageIdOf('k65@google.com'),
+      '<inv-40@mail.example.com>',
+    );
+    expect(invitations.messageIdOf('other@x'), isNull);
   });
 
   test('an invitation and its cancellation are both marked', () async {

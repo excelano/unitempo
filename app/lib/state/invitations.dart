@@ -88,8 +88,13 @@ typedef ReceiveOutcome = ({
 });
 
 /// A message in a mail account's inbox that carries an invitation, update
-/// or cancellation.
-typedef InboxMessage = ({String account, int uidValidity, int uid});
+/// or cancellation, with its Message-ID header when it has one.
+typedef InboxMessage = ({
+  String account,
+  int uidValidity,
+  int uid,
+  String? messageId,
+});
 
 /// The invitations that reached the user by mail and are held until
 /// answered (SPEC §7.4), and the routing of each file or inbox message:
@@ -247,6 +252,12 @@ class Invitations extends ChangeNotifier {
     ];
     _show();
   }
+
+  /// The Message-ID of the newest message received for the event [uid] that
+  /// has one.
+  String? messageIdOf(String uid) =>
+      [for (final m in _messages[uid] ?? const <InboxMessage>{}) ?m.messageId]
+          .lastOrNull;
 
   ReceivedInvitation? byUid(String uid) =>
       _pending.where((p) => p.uid == uid).firstOrNull;

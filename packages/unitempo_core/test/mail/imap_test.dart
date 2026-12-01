@@ -78,8 +78,35 @@ void main() {
     );
     expect(uids, [4, 9]);
     final parts = await session.calendarParts(uids);
-    expect(parts, {9: (section: '2', encoding: 'base64', charset: 'utf-8')});
-    expect(fake.written.last, 'A3 UID FETCH 4,9 (BODYSTRUCTURE)\r\n');
+    expect(parts, {
+      9: (section: '2', encoding: 'base64', charset: 'utf-8', messageId: null),
+    });
+    expect(
+      fake.written.last,
+      'A3 UID FETCH 4,9 '
+      '(BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])\r\n',
+    );
+  });
+
+  test("calendarParts also returns each message's Message-ID", () async {
+    const calendar =
+        '("text" "calendar" ("charset" "utf-8") NIL NIL "7bit" 120 2 NIL NIL NIL)';
+    final fake = FakeImap([
+      '* OK ready\r\n',
+      'A1 OK\r\n',
+      '* 1 FETCH (UID 4 BODYSTRUCTURE $calendar '
+          'BODY[HEADER.FIELDS (MESSAGE-ID)] ${_literal('Message-ID: <abc@host>\r\n\r\n')})\r\n'
+          '* 2 FETCH (UID 9 BODYSTRUCTURE $calendar '
+          'BODY[HEADER.FIELDS (MESSAGE-ID)] ${_literal('Message-ID:\r\n <folded@host>  \r\n\r\n')})\r\n'
+          '* 3 FETCH (UID 10 BODYSTRUCTURE $calendar '
+          'BODY[HEADER.FIELDS (MESSAGE-ID)] ${_literal('\r\n')})\r\n'
+          'A2 OK\r\n',
+    ]);
+    final session = await open(fake);
+    final parts = await session.calendarParts([4, 9, 10]);
+    expect(parts[4]!.messageId, '<abc@host>');
+    expect(parts[9]!.messageId, '<folded@host>');
+    expect(parts[10]!.messageId, isNull);
   });
 
   test('a part is fetched without marking it read, and decoded', () async {
@@ -94,6 +121,7 @@ void main() {
       section: '2',
       encoding: 'base64',
       charset: 'utf-8',
+      messageId: null,
     ));
     expect(text, _invite);
     expect(fake.written.last, 'A2 UID FETCH 9 (BODY.PEEK[2])\r\n');
@@ -111,6 +139,7 @@ void main() {
         section: '1.2',
         encoding: 'quoted-printable',
         charset: 'utf-8',
+        messageId: null,
       )),
       'SUMMARY:Gründe\r\n',
     );
@@ -155,10 +184,11 @@ void main() {
     await session.calendarParts(uids);
     expect(fake.written.sublist(1), [
       'A2 UID FETCH 1:99,101:199,201:299,301:399,401:499,501:505 '
-          '(BODYSTRUCTURE)\r\n',
+          '(BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])\r\n',
       'A3 UID FETCH 506:599,601:699,701:799,801:899,901:999,1001:1010 '
-          '(BODYSTRUCTURE)\r\n',
-      'A4 UID FETCH 1011:1099,1101:1199 (BODYSTRUCTURE)\r\n',
+          '(BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])\r\n',
+      'A4 UID FETCH 1011:1099,1101:1199 '
+          '(BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])\r\n',
     ]);
   });
 

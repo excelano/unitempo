@@ -38,8 +38,14 @@ abstract interface class ImapChannel {
 typedef ImapConnect = Future<ImapChannel> Function(MailServer server);
 
 /// Where a calendar sits in a message: its section, as `BODY[...]` names
-/// it, and how its bytes are encoded.
-typedef CalendarPart = ({String section, String encoding, String charset});
+/// it, how its bytes are encoded, and the message's Message-ID header as it
+/// gives it, when it has one.
+typedef CalendarPart = ({
+  String section,
+  String encoding,
+  String charset,
+  String? messageId,
+});
 
 /// An inbox as SELECT reports it.
 typedef Inbox = ({int uidValidity, int exists});
@@ -105,7 +111,7 @@ final class ImapSession {
 
   /// The calendar part of each of [uids] that has one: its `text/calendar`
   /// part, or else an `application/ics` attachment, which mail clients
-  /// often add beside it with the same text.
+  /// often add beside it with the same text, with the message's Message-ID.
   Future<Map<int, CalendarPart>> calendarParts(List<int> uids) async {
     final found = <int, CalendarPart>{};
     final sorted = [...uids]..sort();
@@ -122,7 +128,8 @@ final class ImapSession {
     Map<int, CalendarPart> found,
   ) async {
     for (final line in await _command(
-      'UID FETCH ${_uidSet(uids)} (BODYSTRUCTURE)',
+      'UID FETCH ${_uidSet(uids)} '
+      '(BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (MESSAGE-ID)])',
     )) {
       final items = _fetchItems(line);
       if (items == null) continue;
@@ -134,7 +141,14 @@ final class ImapSession {
       final best =
           parts.where((p) => p.$1 == 'text/calendar').firstOrNull ??
           parts.firstOrNull;
-      if (best != null) found[uid] = best.$2;
+      if (best == null) continue;
+      final header = items['BODY[HEADER.FIELDS (MESSAGE-ID)]'];
+      found[uid] = (
+        section: best.$2.section,
+        encoding: best.$2.encoding,
+        charset: best.$2.charset,
+        messageId: header is Uint8List ? _messageId(header) : null,
+      );
     }
   }
 
@@ -334,6 +348,20 @@ Map<String, Object?>? _fetchItems(_Response response) {
   };
 }
 
+/// The value of the Message-ID header in [header], trimmed; null when there
+/// is none.
+String? _messageId(Uint8List header) {
+  final unfolded = latin1
+      .decode(header, allowInvalid: true)
+      .replaceAll(RegExp(r'\r?\n[ \t]+'), ' ');
+  final value = RegExp(
+    r'^message-id:(.*)$',
+    caseSensitive: false,
+    multiLine: true,
+  ).firstMatch(unfolded)?[1]?.trim();
+  return value == null || value.isEmpty ? null : value;
+}
+
 /// Collects the calendar parts of a BODYSTRUCTURE, numbering sections as
 /// RFC 3501 does.
 void _walk(
@@ -368,6 +396,7 @@ void _walk(
       section: section.isEmpty ? '1' : section,
       encoding: '${part[5]}',
       charset: charset,
+      messageId: null,
     ),
   ));
 }

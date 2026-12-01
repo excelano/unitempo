@@ -8,9 +8,11 @@ import '../accounts/accounts.dart';
 import '../app.dart';
 
 /// What is answered: the address that was invited, when it is one of the
-/// user's, and the invitation as answered by a given attendee address.
+/// user's, the Message-ID of the invitation's message when it came by mail,
+/// and the invitation as answered by a given attendee address.
 typedef AnswerSubject = ({
   String? invitedAddress,
+  String? inReplyTo,
   String organizer,
   MailInvitation Function(String attendee) invitation,
 });
@@ -38,8 +40,9 @@ Future<bool> showMailAnswer(
     false;
 
 /// The answer to a copy in a calendar, which names its invited address.
-AnswerSubject copySubject(MailInvitation invitation) => (
+AnswerSubject copySubject(MailInvitation invitation, {String? inReplyTo}) => (
   invitedAddress: invitation.invitedAddress,
+  inReplyTo: inReplyTo,
   organizer: invitation.organizer,
   invitation: (_) => invitation,
 );
@@ -99,6 +102,8 @@ class _MailAnswerState extends State<_MailAnswer> {
     from: sender.account.address,
     now: AppScope.of(context).nowUtc(),
     locale: context.invitationLocale,
+    inReplyTo: subject.inReplyTo,
+    references: [?subject.inReplyTo],
   );
 
   Future<void> _send(AnswerSubject subject) async {
