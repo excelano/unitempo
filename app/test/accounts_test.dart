@@ -242,6 +242,14 @@ void main() {
       expect(sender.password, 'abcd-efgh-ijkl-mnop');
     });
 
+    test('an iCloud Mail sender carries imap.mail.me.com', () async {
+      final accounts = icloudAccounts(MemorySecretStore());
+      await accounts.connectICloud('me@icloud.example', 'abcd-efgh-ijkl-mnop');
+      final sender = (await accounts.mailSenders()).single;
+      expect(sender.account.incoming, iCloudMailIncoming);
+      expect(sender.account.incoming?.host, 'imap.mail.me.com');
+    });
+
     test('a CalDAV account is checked with its server, then kept', () async {
       final secrets = MemorySecretStore();
       final server = MockClient((r) async {
@@ -563,6 +571,13 @@ void main() {
       final again = withMail(secrets);
       await again.load();
       expect(again.defaultReplyAddress, 'me@example.org');
+    });
+
+    test('a server account\'s sender carries its incoming server', () async {
+      final accounts = withMail(MemorySecretStore());
+      await accounts.addMailAccount(anderix);
+      final sender = (await accounts.mailSenders()).single;
+      expect(sender.account.incoming, anderix.incoming);
     });
 
     test('its inbox is watched only when asked, and that is kept', () async {

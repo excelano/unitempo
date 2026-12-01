@@ -94,8 +94,12 @@ class ServerMailAccount {
     watchInbox: on,
   );
 
-  MailAccount get sending =>
-      MailAccount(address: address, server: outgoing, username: username);
+  MailAccount get sending => MailAccount(
+    address: address,
+    server: outgoing,
+    username: username,
+    incoming: incoming,
+  );
 
   Map<String, Object?> toJson() => {
     'address': address,
@@ -527,7 +531,11 @@ class Accounts extends ChangeNotifier {
               for (final address in addresses)
                 if (isICloudMailAddress(address))
                   MailSender(
-                    MailAccount(address: address, server: iCloudMailServer),
+                    MailAccount(
+                      address: address,
+                      server: iCloudMailServer,
+                      incoming: iCloudMailIncoming,
+                    ),
                     a.password!,
                   ),
             ],

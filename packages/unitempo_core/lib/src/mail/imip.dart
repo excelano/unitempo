@@ -48,6 +48,8 @@ MailMessage imipReply(
   required DateTime now,
   TimeLocale locale = TimeLocale.en,
   String? messageId,
+  String? inReplyTo,
+  List<String> references = const [],
 }) {
   final event = IcalComponent('VEVENT')
     ..set('UID', invitation.uid)
@@ -82,6 +84,8 @@ MailMessage imipReply(
     calendarMethod: 'REPLY',
     date: now,
     messageId: messageId ?? newMessageId(from),
+    inReplyTo: inReplyTo,
+    references: references,
   );
 }
 
@@ -97,6 +101,8 @@ MailMessage imipCancel(
   required DateTime now,
   TimeLocale locale = TimeLocale.en,
   String? messageId,
+  String? inReplyTo,
+  List<String> references = const [],
 }) {
   final sequence = int.tryParse(vevent.text('SEQUENCE') ?? '') ?? 0;
   final event = IcalComponent('VEVENT')
@@ -141,6 +147,8 @@ MailMessage imipCancel(
     calendarMethod: 'CANCEL',
     date: now,
     messageId: messageId ?? newMessageId(from),
+    inReplyTo: inReplyTo,
+    references: references,
   );
 }
 

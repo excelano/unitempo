@@ -55,6 +55,27 @@ void main() {
     );
   });
 
+  test('encode writes In-Reply-To and References when given', () {
+    final reply = MailMessage(
+      from: 'a@example.com',
+      to: 'b@example.com',
+      subject: 'Accepted: Sync',
+      text: 'ok',
+      date: DateTime.utc(2026),
+      messageId: '<x@example.com>',
+      inReplyTo: '<a@x>',
+      references: ['<r@x>', '<a@x>'],
+    );
+    final h = _part(reply.encode()).$1;
+    expect(h['in-reply-to'], '<a@x>');
+    expect(h['references'], '<r@x> <a@x>');
+  });
+
+  test('encode writes neither when absent', () {
+    expect(headers.containsKey('in-reply-to'), isFalse);
+    expect(headers.containsKey('references'), isFalse);
+  });
+
   test('an ASCII subject is left as it is', () {
     final plain = MailMessage(
       from: 'a@example.com',

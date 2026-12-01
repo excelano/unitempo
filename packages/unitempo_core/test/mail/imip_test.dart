@@ -55,6 +55,19 @@ void main() {
     expect(_calendarPart(message.encode()), message.calendar);
   });
 
+  test('a reply carries the answered message\'s ids', () {
+    final message = imipReply(
+      invitation,
+      Response.accepted,
+      from: 'me@icloud.example',
+      now: now,
+      inReplyTo: '<a@x>',
+      references: ['<r@x>', '<a@x>'],
+    );
+    expect(message.inReplyTo, '<a@x>');
+    expect(message.references, ['<r@x>', '<a@x>']);
+  });
+
   test('a reply from another address still answers for the invited one', () {
     final message = imipReply(
       invitation,

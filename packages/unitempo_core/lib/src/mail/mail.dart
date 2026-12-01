@@ -29,11 +29,18 @@ final class MailServer {
 /// An address the user sends from, and the outgoing server that sends it.
 /// The password is kept apart, in secure storage.
 final class MailAccount {
-  MailAccount({required this.address, required this.server, String? username})
-    : username = username ?? address;
+  MailAccount({
+    required this.address,
+    required this.server,
+    String? username,
+    this.incoming,
+  }) : username = username ?? address;
 
   final String address;
   final MailServer server;
+
+  /// The IMAP server where the account's Sent folder lives.
+  final MailServer? incoming;
   final String username;
 }
 
@@ -91,6 +98,8 @@ final class MailMessage {
     this.calendarMethod,
     required this.date,
     required this.messageId,
+    this.inReplyTo,
+    this.references = const [],
   });
 
   final String from, to, subject, text;
@@ -105,6 +114,12 @@ final class MailMessage {
   /// `<unique@domain>`
   final String messageId;
 
+  /// The Message-ID of the message this one answers.
+  final String? inReplyTo;
+
+  /// The Message-IDs of the thread this one belongs to, oldest first.
+  final List<String> references;
+
   /// The message as sent, with CRLF line ends.
   String encode() {
     final lines = [
@@ -113,6 +128,8 @@ final class MailMessage {
       'Subject: ${_header(subject)}',
       'Date: ${_date(date)}',
       'Message-ID: $messageId',
+      if (inReplyTo case final id?) 'In-Reply-To: $id',
+      if (references.isNotEmpty) 'References: ${references.join(' ')}',
       'MIME-Version: 1.0',
     ];
     final text = _part('text/plain; charset=utf-8', this.text);
