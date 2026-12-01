@@ -50,6 +50,12 @@ class _HomePageState extends State<HomePage> {
   Settings? _settings;
   late final Timer _tick;
 
+  /// The touches on the calendar now, and whether more than one has been
+  /// down since the first of them, which makes the gesture a pinch rather
+  /// than a swipe.
+  final _touches = <int>{};
+  var _pinched = false;
+
   /// Draws the calendar again for changed settings, loading the shown
   /// range again when weeks now start on another day or days follow
   /// another clock.
@@ -147,6 +153,12 @@ class _HomePageState extends State<HomePage> {
   }
 
   void _step(int direction) => _go(_paged(_anchor!, direction));
+
+  /// Pages forward on a swipe left, back on a swipe right.
+  void _swiped(DragEndDetails details) {
+    final velocity = details.primaryVelocity ?? 0;
+    if (!_pinched && velocity.abs() > 300) _step(velocity < 0 ? 1 : -1);
+  }
 
   String _title(BuildContext context) {
     final locale = context.timeLocale;
@@ -421,17 +433,22 @@ class _HomePageState extends State<HomePage> {
             Expanded(
               child: Stack(
                 children: [
-                  GestureDetector(
-                    onHorizontalDragEnd: (details) {
-                      final velocity = details.primaryVelocity ?? 0;
-                      if (velocity.abs() > 300) {
-                        _step(velocity < 0 ? 1 : -1);
-                      }
+                  Listener(
+                    onPointerDown: (event) {
+                      if (_touches.isEmpty) _pinched = false;
+                      _touches.add(event.pointer);
+                      if (_touches.length > 1) _pinched = true;
                     },
-                    child: _body([
-                      for (final e in scope.store.events)
-                        if (scope.settings.shows(e.accountId, e.calendarId)) e,
-                    ]),
+                    onPointerUp: (event) => _touches.remove(event.pointer),
+                    onPointerCancel: (event) => _touches.remove(event.pointer),
+                    child: GestureDetector(
+                      onHorizontalDragEnd: _swiped,
+                      child: _body([
+                        for (final e in scope.store.events)
+                          if (scope.settings.shows(e.accountId, e.calendarId))
+                            e,
+                      ]),
+                    ),
                   ),
                   if (scope.store.loading)
                     const Positioned(

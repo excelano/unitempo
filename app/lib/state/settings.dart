@@ -84,6 +84,7 @@ class Settings extends ChangeNotifier {
   String? _workingZone;
   int _workStart = 9 * 60;
   int _workEnd = 17 * 60;
+  double _hourHeight = standardHourHeight;
   Set<String> _hiddenCalendars = {};
   Map<String, int> _calendarColors = {};
 
@@ -121,6 +122,8 @@ class Settings extends ChangeNotifier {
     _workingZone = values['workingZone'] as String?;
     _workStart = values['workStart'] as int? ?? 9 * 60;
     _workEnd = values['workEnd'] as int? ?? 17 * 60;
+    _hourHeight =
+        (values['hourHeight'] as num?)?.toDouble() ?? standardHourHeight;
     _hiddenCalendars = {
       ...((values['hiddenCalendars'] as List?) ?? const []).cast<String>(),
     };
@@ -210,6 +213,13 @@ class Settings extends ChangeNotifier {
   int get workEnd => _workEnd;
   set workEnd(int value) => _set(() => _workEnd = value);
 
+  static const standardHourHeight = 60.0;
+
+  /// How tall an hour is drawn in the day and week views, in logical
+  /// pixels, as last pinched.
+  double get hourHeight => _hourHeight;
+  set hourHeight(double value) => _set(() => _hourHeight = value);
+
   /// Whether the views and the conflict check include a calendar.
   bool shows(String accountId, String calendarId) =>
       !_hiddenCalendars.contains(_calendarKey(accountId, calendarId));
@@ -257,6 +267,7 @@ class Settings extends ChangeNotifier {
       'workingZone': ?_workingZone,
       'workStart': _workStart,
       'workEnd': _workEnd,
+      'hourHeight': _hourHeight,
       'hiddenCalendars': [..._hiddenCalendars]..sort(),
       'calendarColors': _calendarColors,
     });
