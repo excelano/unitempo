@@ -156,7 +156,7 @@ class Accounts extends ChangeNotifier {
     SendMail? sendMail,
     TimeLocale Function()? invitationLocale,
   }) : _verifyMail = verifyMail ?? SmtpSender().verify,
-       _sendMail = sendMail ?? SmtpSender().send,
+       _sendMail = sendMail ?? sendAndKeep,
        _invitationLocale = invitationLocale ?? (() => TimeLocale.en);
 
   final VerifyMail _verifyMail;

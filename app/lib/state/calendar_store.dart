@@ -16,7 +16,7 @@ class CalendarStore extends ChangeNotifier {
     this._providers, {
     SendMail? sendMail,
     this.readTimeout = const Duration(seconds: 30),
-  }) : _sendMail = sendMail ?? SmtpSender().send;
+  }) : _sendMail = sendMail ?? sendAndKeep;
 
   /// How long an account may take to answer a reload before it counts as
   /// a read error.

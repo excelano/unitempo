@@ -21,6 +21,7 @@ export 'src/ical/reply.dart';
 export 'src/mail/imap.dart';
 export 'src/mail/imip.dart';
 export 'src/mail/mail.dart';
+export 'src/mail/sent.dart';
 export 'src/mail/smtp.dart';
 export 'src/auth/pkce.dart' show generatePkceVerifier, pkceChallenge;
 export 'src/providers/caldav.dart';

@@ -6,34 +6,7 @@ import 'dart:convert';
 import 'package:test/test.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
-/// A mail server that answers each command from [script] in turn and
-/// records what the client wrote.
-class FakeChannel implements SmtpChannel {
-  FakeChannel(this.script);
-
-  /// The server's replies: the greeting first, then one per command.
-  final List<String> script;
-  final written = <String>[];
-  var secured = false;
-  var closed = false;
-  var _next = 0;
-  final _pending = <String>[];
-
-  @override
-  Future<String> readLine() async {
-    if (_pending.isEmpty) _pending.addAll(script[_next++].split('\n'));
-    return _pending.removeAt(0);
-  }
-
-  @override
-  void write(String data) => written.add(data);
-
-  @override
-  Future<void> startTls() async => secured = true;
-
-  @override
-  Future<void> close() async => closed = true;
-}
+import 'fakes.dart';
 
 const _ehlo =
     '250-smtp.example.com\n250-STARTTLS\n250-AUTH LOGIN PLAIN\n250 8BITMIME';
