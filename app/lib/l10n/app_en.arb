@@ -616,6 +616,7 @@
       }
     }
   },
+  "removeFromCalendar": "Remove from calendar",
   "removeCopyBody": "It is removed from your calendar. The organizer is not told.",
   "invitationUpdated": "The organizer updated this invitation.",
   "copyUpdated": "The organizer's update is now in your calendar.",

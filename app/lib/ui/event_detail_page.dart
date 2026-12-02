@@ -95,7 +95,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
     final event = _event;
     final removed = await attempt(context, () async {
       final wholeSeries =
-          event.seriesId != null && (await store.series(event)).cancelled;
+          event.seriesId != null &&
+          (!event.cancelled || (await store.series(event)).cancelled);
       await (wholeSeries ? store.cancelSeries(event) : store.cancel(event));
     });
     if (removed) navigator.pop();
@@ -286,13 +287,15 @@ class _EventDetailPageState extends State<EventDetailPage> {
               if (e.cancelled) ...[
                 const SizedBox(height: 12),
                 Text(l.organizerCancelled),
+              ],
+              if (e.cancelled || e.answerByMail) ...[
                 const SizedBox(height: 8),
                 Align(
                   alignment: Alignment.centerLeft,
                   child: OutlinedButton.icon(
                     onPressed: _removeCopy,
                     icon: const Icon(Icons.delete_outline),
-                    label: Text(l.remove),
+                    label: Text(l.removeFromCalendar),
                   ),
                 ),
               ],

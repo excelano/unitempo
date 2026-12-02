@@ -242,6 +242,7 @@
   "invitationGone": "Diese Einladung wurde beantwortet oder verworfen.",
   "organizerCancelled": "Der Organisator hat diesen Termin abgesagt.",
   "removeCopyTitle": "{title} entfernen?",
+  "removeFromCalendar": "Aus dem Kalender entfernen",
   "removeCopyBody": "Der Termin wird aus Ihrem Kalender entfernt. Der Organisator erfährt davon nichts.",
   "invitationUpdated": "Der Organisator hat diese Einladung geändert.",
   "copyUpdated": "Die Änderung des Organisators steht jetzt in Ihrem Kalender.",

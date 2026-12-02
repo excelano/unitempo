@@ -1483,11 +1483,75 @@ void main() {
     expect(find.text('The organizer cancelled this event.'), findsOneWidget);
     expect(find.text('CDT Wed 10:00'), findsOneWidget);
     expect(find.textContaining('Apple Calendar'), findsNothing);
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.text('Remove from calendar'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await tester.pumpAndSettle();
     expect(provider.cancelled, ['home/k65.ics']);
+  });
+
+  group('a copy of someone else\'s meeting', () {
+    CalendarEvent copy({String? seriesId, bool answerByMail = true}) =>
+        CalendarEvent(
+          providerId: seriesId == null
+              ? 'home/k65.ics'
+              : '$seriesId@20260311T150000Z',
+          seriesId: seriesId,
+          accountId: 'me@example.com',
+          calendarId: 'home',
+          title: 'Roadmap',
+          startUtc: DateTime.utc(2026, 3, 11, 15),
+          endUtc: DateTime.utc(2026, 3, 11, 16),
+          organizerEmail: 'troop@gmail.example',
+          userIsOrganizer: false,
+          userIsInvited: true,
+          userResponse: Response.accepted,
+          answerByMail: answerByMail,
+        );
+
+    Future<void> remove(WidgetTester tester) async {
+      await tester.tap(find.text('Roadmap'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Remove from calendar'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('is removed from the calendar without an answer', (
+      tester,
+    ) async {
+      final provider = _OneEvent(copy());
+      final sent = <MailMessage>[];
+      await pumpApp(
+        tester,
+        store: CalendarStore([
+          provider,
+        ], sendMail: (message, _, _) async => sent.add(message)),
+      );
+      await remove(tester);
+      expect(provider.cancelled, ['home/k65.ics']);
+      expect(sent, isEmpty);
+    });
+
+    testWidgets('in a series is removed as the whole series', (tester) async {
+      final provider = _OneEvent(copy(seriesId: 'home/s.ics'));
+      await pumpApp(tester, store: CalendarStore([provider]));
+      await remove(tester);
+      expect(provider.cancelled, ['home/s.ics']);
+    });
+
+    testWidgets('that its provider answers for offers no removal', (
+      tester,
+    ) async {
+      await pumpApp(
+        tester,
+        store: CalendarStore([_OneEvent(copy(answerByMail: false))]),
+      );
+      await tester.tap(find.text('Roadmap'));
+      await tester.pumpAndSettle();
+      expect(find.text('Remove from calendar'), findsNothing);
+    });
   });
 
   testWidgets('all-day events take at most two rows, the rest behind '
@@ -1709,7 +1773,7 @@ void main() {
     await pumpApp(tester, store: CalendarStore([provider]));
     await tester.tap(find.text('Weekly'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Remove'));
+    await tester.tap(find.text('Remove from calendar'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Remove'));
     await tester.pumpAndSettle();
