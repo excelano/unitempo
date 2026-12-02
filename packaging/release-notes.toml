@@ -2,14 +2,14 @@
 # every listing language. The version must match the release being shipped,
 # or ship-winstore and ship-appstore stop.
 
-version = "0.6.0"
+version = "0.7.0"
 
 [locales."de-de"]
 whats-new = """
-Ziehen Sie die Tages- und Wochenansicht mit zwei Fingern auf oder zu, um die Stunden zu zoomen, vom ganzen Tag auf einem Bildschirm bis zu einer einzelnen Stunde; am Computer mit Strg und dem Mausrad oder auf dem Trackpad. Auf dem Telefon öffnet Unitempo jetzt mit dem Tag. Durch die Monate blättern Sie mit einem Wisch nach oben oder unten oder mit dem Mausrad. Der Titel eines kurzen Termins wird bei größerer Schrift nicht mehr unten abgeschnitten.
+In Outlook erstellte und in einem iCloud-Kalender gespeicherte Besprechungen erscheinen jetzt zu ihrer echten Zeit statt nach UTC verschoben. Antworten auf Einladungen gehen in den Verlauf der ursprünglichen Nachricht, werden von der Adresse gesendet, an die die Einladung ging, und bleiben als Kopie im Ordner „Gesendet“ des Kontos. Öffnen Sie Termindateien von Buchungsdiensten und geteilten Kalendern, um ihre Termine einem Kalender hinzuzufügen, auch Dateien, die zugleich Aufgaben enthalten.
 """
 
 [locales."en-us"]
 whats-new = """
-Pinch the day and week views to zoom the hours, from the whole day on one screen to a close look at a single hour; on a computer, use Ctrl and the mouse wheel or a trackpad pinch. On a phone, Unitempo now opens on the day. Swipe up and down, or turn the mouse wheel, to move through the months. A short event’s title is no longer cut off at the bottom with larger text.
+Meetings created in Outlook and saved to an iCloud calendar now show at their real time instead of shifted to UTC. Answers to invitations reply in the thread of the original message, go out from the alias the invitation was sent to, and keep a copy in the account’s Sent folder. Open event files from booking services and shared calendars to add their events to a calendar, including files that also hold tasks.
 """
