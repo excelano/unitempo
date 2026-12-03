@@ -324,7 +324,7 @@ void main() {
     );
     await expectLater(
       accept(DateTime.utc(2026, 11, 23, 9)),
-      throwsA(isA<ProviderException>()),
+      throwsA(isA<AnswerNotSaved>()),
     );
     expect(invitations.pending, hasLength(1));
     await accept(DateTime.utc(2026, 11, 23, 9, 1));
@@ -346,7 +346,7 @@ void main() {
         attendee: 'me@example.org',
         calendarId: 'work',
       ),
-      throwsA(isA<ProviderException>()),
+      throwsA(isA<AnswerNotSaved>()),
     );
     await invitations.answer(
       held,

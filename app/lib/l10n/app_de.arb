@@ -191,6 +191,8 @@
   "answerFrom": "Von",
   "answerFromUninvited": "{from} wurde nicht eingeladen. Google-Kalender vermerken die Antwort für {invited}; Microsoft-Kalender fügen {from} als neuen Teilnehmer hinzu und lassen {invited} unbeantwortet.",
   "noAddressToAnswerFrom": "Keines Ihrer Konten hat eine Adresse, von der Unitempo die Antwort senden kann. Fügen Sie unter Konten ein E-Mail-Konto hinzu, oder verbinden Sie iCloud, um von Ihrer iCloud-Mail-Adresse zu antworten.",
+  "mailRecipientRefused": "Der Mailserver stellt nicht an {address} zu, daher wurde die Antwort nicht gesendet. Verwerfen Sie die Einladung, wenn sie sich nicht beantworten lässt.",
+  "answerNotSaved": "Die Antwort wurde gesendet, aber der Kalender hat den Termin abgelehnt ({code}). Senden versucht erneut zu speichern, ohne die Antwort ein zweites Mal zu mailen.",
   "mailRefused": "Der Mailserver hat das Passwort für {address} nicht angenommen.",
   "mailAccounts": "E-Mail-Konten",
   "mailAccountsHelp": "Unitempo beantwortet Einladungen, die Sie per E-Mail erreicht haben, von diesen Adressen: von der eingeladenen Adresse, wenn sie dazugehört, sonst von der Standardadresse.",

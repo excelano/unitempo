@@ -6,6 +6,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import '../app.dart';
+import '../state/calendar_store.dart';
 
 /// What is answered: the address that was invited, when it is one of the
 /// user's, the invitation's attendees, the Message-ID of the invitation's
@@ -166,9 +167,14 @@ class _MailAnswerState extends State<_MailAnswer> {
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _error = e is MailException && e.code == 535
-            ? l.mailRefused(sender.account.address)
-            : l.actionFailed('$e');
+        _error = switch (e) {
+          MailException(code: 535) => l.mailRefused(sender.account.address),
+          MailException(:final refused?) => l.mailRecipientRefused(refused),
+          AnswerNotSaved(cause: ProviderException(:final statusCode)) =>
+            l.answerNotSaved('$statusCode'),
+          AnswerNotSaved(:final cause) => l.actionFailed('$cause'),
+          _ => l.actionFailed('$e'),
+        };
       });
     }
   }

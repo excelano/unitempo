@@ -362,7 +362,7 @@ void main() {
         account,
         'secret',
       ),
-      throwsA(isA<ProviderException>()),
+      throwsA(isA<AnswerNotSaved>()),
     );
     await store.answerByMail(
       invitation,
@@ -413,7 +413,7 @@ void main() {
         'secret',
         keep: () async => throw const ProviderException(412, 'Precondition'),
       ),
-      throwsA(isA<ProviderException>()),
+      throwsA(isA<AnswerNotSaved>()),
     );
     expect(sent, hasLength(1));
 

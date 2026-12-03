@@ -1188,17 +1188,23 @@ void main() {
     );
 
     Future<(_Keeper, List<MailMessage>, MemoryKeptList)> open(
-      WidgetTester tester,
-    ) async {
-      final keeper = _Keeper();
+      WidgetTester tester, {
+      MailException? refuse,
+      _Keeper? keeper,
+    }) async {
+      keeper ??= _Keeper();
       final sent = <MailMessage>[];
       final kept = MemoryKeptList();
       await pumpApp(
         tester,
         accounts: _Senders([work]),
-        store: CalendarStore([
-          keeper,
-        ], sendMail: (message, _, _) async => sent.add(message)),
+        store: CalendarStore(
+          [keeper],
+          sendMail: (message, _, _) async {
+            if (refuse != null) throw refuse;
+            sent.add(message);
+          },
+        ),
         pending: kept,
       );
       await openInvitationFile(file);
@@ -1236,6 +1242,53 @@ void main() {
       expect(sent.single.from, 'me@work.example');
       expect(keeper.saved, ['home k65@google.com accepted me@work.example']);
       expect(kept.items, isEmpty);
+      expect(find.text('Invitation'), findsNothing);
+    });
+
+    testWidgets('an organizer the mail server will not deliver to is named, '
+        'and the invitation stays', (tester) async {
+      final (_, _, kept) = await open(
+        tester,
+        refuse: const MailException(
+          550,
+          'The account or domain may not exist',
+          refused: 'troop@gmail.example',
+        ),
+      );
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'The mail server will not deliver to troop@gmail.example, so the '
+          'answer was not sent. Dismiss the invitation if it cannot be '
+          'answered.',
+        ),
+        findsOneWidget,
+      );
+      expect(kept.items, hasLength(1));
+    });
+
+    testWidgets('a copy the calendar refuses says the answer went out, and '
+        'Send tries the save again', (tester) async {
+      final keeper = _Keeper()..failSave = true;
+      final (_, sent, _) = await open(tester, keeper: keeper);
+      await tester.tap(find.text('Accept'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'The answer was sent, but the calendar refused the event (412). '
+          'Send tries to save it again without mailing the answer twice.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent, hasLength(1));
+      expect(keeper.saved, hasLength(1));
       expect(find.text('Invitation'), findsNothing);
     });
 
@@ -2081,6 +2134,9 @@ class _MailEvent extends _OneEvent implements AnswersByMail {
 class _Keeper implements CalendarProvider, KeepsInvitationCopies {
   final saved = <String>[];
 
+  /// Refuses the next copy, once.
+  var failSave = false;
+
   @override
   String get accountId => 'me@icloud.example';
 
@@ -2103,8 +2159,13 @@ class _Keeper implements CalendarProvider, KeepsInvitationCopies {
     ReceivedInvitation invitation,
     Response response,
     String attendee,
-  ) async =>
-      saved.add('$calendarId ${invitation.uid} ${response.name} $attendee');
+  ) async {
+    if (failSave) {
+      failSave = false;
+      throw const ProviderException(412, 'Precondition Failed');
+    }
+    saved.add('$calendarId ${invitation.uid} ${response.name} $attendee');
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);

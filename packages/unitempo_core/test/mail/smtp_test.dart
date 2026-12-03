@@ -123,6 +123,30 @@ void main() {
     expect(channel.written, isNot(contains(startsWith('MAIL FROM'))));
   });
 
+  test('a recipient the server refuses is named in the mail error', () async {
+    final channel = FakeChannel([
+      '220 ready',
+      _ehlo,
+      '220 go ahead',
+      _ehlo,
+      '235 ok',
+      '250 2.1.0 Sender OK',
+      '550 5.1.1 The account or domain may not exist',
+      '221 bye',
+    ]);
+    await expectLater(
+      SmtpSender(
+        connect: (server) async => channel,
+      ).send(message, account, 'app-password'),
+      throwsA(
+        isA<MailException>()
+            .having((e) => e.code, 'code', 550)
+            .having((e) => e.refused, 'refused', 'organizer@example.com'),
+      ),
+    );
+    expect(channel.written, isNot(contains('DATA\r\n')));
+  });
+
   test('checking an account signs in and quits without sending', () async {
     final channel = FakeChannel([
       '220 ready',

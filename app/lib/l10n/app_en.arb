@@ -502,6 +502,22 @@
     }
   },
   "noAddressToAnswerFrom": "None of your accounts has an address Unitempo can send the answer from. Add a mail account under Accounts, or connect iCloud to answer from your iCloud Mail address.",
+  "mailRecipientRefused": "The mail server will not deliver to {address}, so the answer was not sent. Dismiss the invitation if it cannot be answered.",
+  "@mailRecipientRefused": {
+    "placeholders": {
+      "address": {
+        "type": "String"
+      }
+    }
+  },
+  "answerNotSaved": "The answer was sent, but the calendar refused the event ({code}). Send tries to save it again without mailing the answer twice.",
+  "@answerNotSaved": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
   "mailRefused": "The mail server did not accept the password for {address}.",
   "@mailRefused": {
     "placeholders": {

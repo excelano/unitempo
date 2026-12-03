@@ -66,11 +66,14 @@ bool isICloudMailAddress(String address) => const {
 }.contains(address.split('@').last.toLowerCase());
 
 final class MailException implements Exception {
-  const MailException(this.code, this.message);
+  const MailException(this.code, this.message, {this.refused});
 
   /// The server's reply code, or 0 when the server never answered.
   final int code;
   final String message;
+
+  /// The recipient the server refused for good, when that is the error.
+  final String? refused;
 
   @override
   String toString() => 'MailException($code): $message';

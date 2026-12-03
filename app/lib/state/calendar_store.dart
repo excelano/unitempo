@@ -253,7 +253,11 @@ class CalendarStore extends ChangeNotifier {
       await _sendMail(message, account, password);
       await _mailedAnswers.write([...await _mailedAnswers.read(), key]);
     }
-    await keep();
+    try {
+      await keep();
+    } on Object catch (e) {
+      throw AnswerNotSaved(e);
+    }
     await _mailedAnswers.write([
       for (final k in await _mailedAnswers.read())
         if (k != key) k,
@@ -535,3 +539,14 @@ String _answerKey(MailMessage message) => [
   for (final line in (message.calendar ?? '').split(RegExp(r'\r?\n')))
     if (!line.startsWith('DTSTAMP')) line,
 ].join('\n');
+
+/// An answer that was mailed, whose keeping in the calendar then failed
+/// with [cause].
+final class AnswerNotSaved implements Exception {
+  const AnswerNotSaved(this.cause);
+
+  final Object cause;
+
+  @override
+  String toString() => 'AnswerNotSaved: $cause';
+}

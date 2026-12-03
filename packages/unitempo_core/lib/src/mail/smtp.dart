@@ -34,7 +34,12 @@ final class SmtpSender {
     String password,
   ) => _signedIn(account, password, (channel, session) async {
     await session.command('MAIL FROM:<${message.from}>', 250);
-    await session.command('RCPT TO:<${message.to}>', 250);
+    try {
+      await session.command('RCPT TO:<${message.to}>', 250);
+    } on MailException catch (e) {
+      if (e.code < 500) rethrow;
+      throw MailException(e.code, e.message, refused: message.to);
+    }
     await session.command('DATA', 354);
     final body = message
         .encode()
