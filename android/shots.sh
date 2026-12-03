@@ -8,6 +8,7 @@ package=com.excelano.unitempo
 
 : "${ADB:?shots.sh: ADB is not set; shots-play sets it}"
 : "${SHOTS_OUT:?shots.sh: SHOTS_OUT is not set; shots-play sets it}"
+: "${SHOTS_LANG:?shots.sh: SHOTS_LANG is not set; shots-play sets it}"
 
 adb() { $ADB "$@"; }
 tap() { adb shell input tap "$1" "$2"; }
@@ -20,10 +21,14 @@ view_week=445
 view_month=634
 view_agenda=825
 views_y=342
-wednesday_x=702
+case "$SHOTS_LANG" in
+    de*) wednesday_x=604 ;;
+    *) wednesday_x=702 ;;
+esac
 day_header_y=480
 
 adb shell pm clear "$package" >/dev/null
+adb shell cmd locale set-app-locales "$package" --locales "$SHOTS_LANG"
 adb shell monkey -p "$package" 1 >/dev/null 2>&1
 sleep 8
 
