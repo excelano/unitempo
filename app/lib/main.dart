@@ -20,6 +20,7 @@ import 'state/calendar_store.dart';
 import 'state/comeback.dart';
 import 'state/inbox_watcher.dart';
 import 'state/invitations.dart';
+import 'state/kept_list.dart';
 import 'state/replies.dart';
 import 'ui/open_invitation.dart';
 import 'state/locator.dart';
@@ -85,13 +86,17 @@ Future<void> main() async {
   );
   final store = CalendarStore(
     accounts.providers.isEmpty ? [sample] : accounts.providers,
+    mailedAnswers: FileKeptList('mailed_answers.json'),
   );
   accounts.addListener(
     () => store.useProviders(
       accounts.providers.isEmpty ? [sample] : accounts.providers,
     ),
   );
-  final invitations = Invitations(store: store, kept: FilePendingStore());
+  final invitations = Invitations(
+    store: store,
+    kept: FileKeptList('pending_invitations.json'),
+  );
   await invitations.load();
   runApp(
     AppScope(

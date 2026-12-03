@@ -9,6 +9,7 @@ import 'package:unitempo/accounts/secret_store.dart';
 import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/inbox_watcher.dart';
 import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/state/kept_list.dart';
 import 'package:unitempo/state/replies.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
@@ -190,7 +191,7 @@ void main() {
     icloud = CopyKeeper();
     store = CalendarStore([icloud, Meetings()]);
     await store.show(DateTime.utc(2026, 12), DateTime.utc(2027));
-    invitations = Invitations(store: store, kept: MemoryPendingStore());
+    invitations = Invitations(store: store, kept: MemoryKeptList());
     await invitations.load();
     inbox = FakeInbox(messages);
     final accounts = Accounts(

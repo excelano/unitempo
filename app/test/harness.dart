@@ -12,6 +12,7 @@ import 'package:unitempo/app.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/state/kept_list.dart';
 import 'package:unitempo/state/locator.dart';
 import 'package:unitempo/state/settings.dart';
 import 'package:unitempo_core/unitempo_core.dart';
@@ -25,7 +26,7 @@ Future<AppScope> pumpApp(
   Size size = const Size(1280, 900),
   Accounts? accounts,
   CalendarStore? store,
-  PendingStore? pending,
+  KeptList? pending,
   bool localDays = false,
   DateTime? now,
   Settings? settings,
@@ -37,7 +38,7 @@ Future<AppScope> pumpApp(
   final calendarStore = store ?? CalendarStore([SampleProvider(now: testNow)]);
   final invitations = Invitations(
     store: calendarStore,
-    kept: pending ?? MemoryPendingStore(),
+    kept: pending ?? MemoryKeptList(),
   );
   await invitations.load();
   final kept = (settings ?? Settings())

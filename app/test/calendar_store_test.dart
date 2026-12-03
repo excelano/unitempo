@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unitempo/state/calendar_store.dart';
+import 'package:unitempo/state/kept_list.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 /// An account whose answers are released by the test, one call at a time.
@@ -372,6 +373,68 @@ void main() {
     );
     expect(sent, hasLength(1));
     expect(copy.saved, [Response.accepted]);
+  });
+
+  test('an answer mailed before a restart is not mailed again when the '
+      'retry comes after it, and a changed answer is', () async {
+    final kept = MemoryKeptList();
+    final sent = <MailMessage>[];
+    MailMessage answer(String partstat) => MailMessage(
+      from: 'me@example.org',
+      to: 'troop@gmail.example',
+      subject: 'Roadmap',
+      text: partstat,
+      calendar:
+          'BEGIN:VCALENDAR\r\nMETHOD:REPLY\r\nBEGIN:VEVENT\r\nUID:k65\r\n'
+          'ATTENDEE;PARTSTAT=$partstat:mailto:me@example.org\r\n'
+          'END:VEVENT\r\nEND:VCALENDAR\r\n',
+      calendarMethod: 'REPLY',
+      date: DateTime.utc(2026, 11, 23, 9),
+      messageId: '<$partstat@example.org>',
+    );
+    final account = MailAccount(
+      address: 'me@example.org',
+      server: MailServer(
+        host: 'mail.example.org',
+        port: 465,
+        security: MailSecurity.tls,
+      ),
+    );
+    CalendarStore run() => CalendarStore(
+      const [],
+      sendMail: (m, _, _) async => sent.add(m),
+      mailedAnswers: kept,
+    );
+
+    await expectLater(
+      run().mailAnswer(
+        answer('ACCEPTED'),
+        account,
+        'secret',
+        keep: () async => throw const ProviderException(412, 'Precondition'),
+      ),
+      throwsA(isA<ProviderException>()),
+    );
+    expect(sent, hasLength(1));
+
+    var saved = false;
+    await run().mailAnswer(
+      answer('ACCEPTED'),
+      account,
+      'secret',
+      keep: () async => saved = true,
+    );
+    expect(sent, hasLength(1));
+    expect(saved, isTrue);
+    expect(await kept.read(), isEmpty);
+
+    await run().mailAnswer(
+      answer('TENTATIVE'),
+      account,
+      'secret',
+      keep: () async {},
+    );
+    expect(sent, hasLength(2));
   });
 }
 

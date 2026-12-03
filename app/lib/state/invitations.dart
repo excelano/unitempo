@@ -1,52 +1,12 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
-import 'dart:convert';
-import 'dart:io';
-
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
 import 'calendar_store.dart';
-
-/// Where pending invitations are kept between runs, as their files.
-abstract interface class PendingStore {
-  Future<List<String>> read();
-  Future<void> write(List<String> files);
-}
-
-/// A JSON list of the files in the app's support folder.
-class FilePendingStore implements PendingStore {
-  Future<File> get _file async => File(
-    '${(await getApplicationSupportDirectory()).path}/pending_invitations.json',
-  );
-
-  @override
-  Future<List<String>> read() async {
-    final file = await _file;
-    if (!await file.exists()) return const [];
-    return (jsonDecode(await file.readAsString()) as List).cast<String>();
-  }
-
-  @override
-  Future<void> write(List<String> files) async {
-    final file = await _file;
-    await file.parent.create(recursive: true);
-    await file.writeAsString(jsonEncode(files));
-  }
-}
-
-class MemoryPendingStore implements PendingStore {
-  var files = <String>[];
-
-  @override
-  Future<List<String>> read() async => files;
-
-  @override
-  Future<void> write(List<String> files) async => this.files = files;
-}
+import 'kept_list.dart';
 
 enum Received {
   /// Held, waiting for an answer.
@@ -106,7 +66,9 @@ class Invitations extends ChangeNotifier {
   Invitations({required this.store, required this.kept});
 
   final CalendarStore store;
-  final PendingStore kept;
+
+  /// The files of the invitations opened from a file.
+  final KeptList kept;
   var _pending = <ReceivedInvitation>[];
 
   /// The UIDs of held invitations opened from a file.

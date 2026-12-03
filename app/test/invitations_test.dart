@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:unitempo/accounts/accounts.dart';
 import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/state/kept_list.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 /// A Google or Microsoft account, which receives invitations to its own
@@ -130,7 +131,7 @@ String invitation({
 void main() {
   late CopyKeeper icloud;
   late CalendarStore store;
-  late MemoryPendingStore kept;
+  late MemoryKeptList kept;
   late Invitations invitations;
   final sent = <(MailMessage, MailAccount, String)>[];
   final sender = MailSender(
@@ -163,7 +164,7 @@ void main() {
       icloud,
     ], sendMail: (m, a, p) async => sent.add((m, a, p)));
     await store.show(DateTime.utc(2026, 11, 30), DateTime.utc(2026, 12, 7));
-    kept = MemoryPendingStore();
+    kept = MemoryKeptList();
     invitations = Invitations(store: store, kept: kept);
     await invitations.load();
   });
@@ -180,7 +181,7 @@ void main() {
     final outcome = await invitations.receive(invitation());
     expect(outcome.kind, Received.pending);
     expect(invitations.pending.single.uid, 'k65@google.com');
-    expect(kept.files, [invitation()]);
+    expect(kept.items, [invitation()]);
     final shown = store.events.single;
     expect(shown.pending, isTrue);
     expect(shown.title, 'Roadmap');
@@ -217,7 +218,7 @@ void main() {
     );
     expect(outcome.kind, Received.droppedPending);
     expect(invitations.pending, isEmpty);
-    expect(kept.files, isEmpty);
+    expect(kept.items, isEmpty);
     expect(store.events, isEmpty);
   });
 
@@ -267,7 +268,7 @@ void main() {
     expect(password, 'secret');
     expect(icloud.log, ['save work k65@google.com accepted me@example.org']);
     expect(invitations.pending, isEmpty);
-    expect(kept.files, isEmpty);
+    expect(kept.items, isEmpty);
   });
 
   test('an invitation to an alias is answered from the alias with ATTENDEE '
@@ -435,7 +436,7 @@ void main() {
 
     Future<Invitations> withFinder(Map<String, CalendarEvent> held) async {
       final store = CalendarStore([icloud, Finder(held)]);
-      final found = Invitations(store: store, kept: MemoryPendingStore());
+      final found = Invitations(store: store, kept: MemoryKeptList());
       await found.load();
       return found;
     }
@@ -481,7 +482,7 @@ void main() {
         Finder({'k65@google.com': own}),
         Finder({'k65@google.com': invited}, accountId: 'me@outlook.example'),
       ]);
-      final found = Invitations(store: store, kept: MemoryPendingStore());
+      final found = Invitations(store: store, kept: MemoryKeptList());
       await found.load();
       final outcome = await found.receive(invitation());
       expect(outcome.event?.providerId, 'outlook/k65');
@@ -536,7 +537,7 @@ void main() {
       final outcome = await invitations.receive(invitation(), from: first);
       expect(outcome.kind, Received.pending);
       expect(invitations.pending.single.uid, 'k65@google.com');
-      expect(kept.files, isEmpty);
+      expect(kept.items, isEmpty);
       expect(handled, isEmpty);
     });
 
@@ -683,7 +684,7 @@ void main() {
       await invitations.receive(invitation());
       invitations.keepOnly('me@example.org', 7, const {});
       expect(invitations.pending, hasLength(1));
-      expect(kept.files, hasLength(1));
+      expect(kept.items, hasLength(1));
     });
   });
 }

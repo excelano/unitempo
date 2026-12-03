@@ -15,7 +15,7 @@ import 'package:unitempo/app.dart';
 import 'package:unitempo/l10n/app_localizations.dart';
 import 'package:unitempo/sample/sample_provider.dart';
 import 'package:unitempo/state/calendar_store.dart';
-import 'package:unitempo/state/invitations.dart';
+import 'package:unitempo/state/kept_list.dart';
 import 'package:unitempo/state/locator.dart';
 import 'package:unitempo/ui/open_invitation.dart';
 import 'package:unitempo/state/settings.dart';
@@ -97,8 +97,8 @@ void main() {
           tester,
           locale: locale,
           size: Size(width, 900),
-          pending: MemoryPendingStore()
-            ..files = [
+          pending: MemoryKeptList()
+            ..items = [
               'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n'
                   'BEGIN:VEVENT\r\nUID:wide@example\r\nSEQUENCE:0\r\n'
                   'SUMMARY:Roadmap\r\nDTSTART:20260312T150000Z\r\n'
@@ -1187,12 +1187,12 @@ void main() {
       'secret',
     );
 
-    Future<(_Keeper, List<MailMessage>, MemoryPendingStore)> open(
+    Future<(_Keeper, List<MailMessage>, MemoryKeptList)> open(
       WidgetTester tester,
     ) async {
       final keeper = _Keeper();
       final sent = <MailMessage>[];
-      final kept = MemoryPendingStore();
+      final kept = MemoryKeptList();
       await pumpApp(
         tester,
         accounts: _Senders([work]),
@@ -1215,7 +1215,7 @@ void main() {
       expect(find.text('Organized by troop@gmail.example'), findsOneWidget);
       expect(find.text('Bring the numbers.'), findsOneWidget);
       expect(find.text('Calendar for this event'), findsOneWidget);
-      expect(kept.files, hasLength(1));
+      expect(kept.items, hasLength(1));
       await tester.tap(find.byTooltip('Back'));
       await tester.pumpAndSettle();
       expect(find.text('15:00 Roadmap'), findsOneWidget);
@@ -1235,7 +1235,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sent.single.from, 'me@work.example');
       expect(keeper.saved, ['home k65@google.com accepted me@work.example']);
-      expect(kept.files, isEmpty);
+      expect(kept.items, isEmpty);
       expect(find.text('Invitation'), findsNothing);
     });
 
@@ -1245,7 +1245,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(sent, isEmpty);
       expect(keeper.saved, isEmpty);
-      expect(kept.files, isEmpty);
+      expect(kept.items, isEmpty);
       expect(find.text('Invitation'), findsNothing);
     });
 

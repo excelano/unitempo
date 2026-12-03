@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:unitempo_core/unitempo_core.dart';
 
 import '../accounts/accounts.dart';
+import 'kept_list.dart';
 
 /// The events of every connected account for the range on screen, held in
 /// memory only.
@@ -15,8 +16,10 @@ class CalendarStore extends ChangeNotifier {
   CalendarStore(
     this._providers, {
     SendMail? sendMail,
+    KeptList? mailedAnswers,
     this.readTimeout = const Duration(seconds: 30),
-  }) : _sendMail = sendMail ?? sendAndKeep;
+  }) : _sendMail = sendMail ?? sendAndKeep,
+       _mailedAnswers = mailedAnswers ?? MemoryKeptList();
 
   /// How long an account may take to answer a reload before it counts as
   /// a read error.
@@ -25,7 +28,7 @@ class CalendarStore extends ChangeNotifier {
   final SendMail _sendMail;
 
   /// Answers mailed whose keeping has not yet succeeded.
-  final _mailedAnswers = <String>{};
+  final KeptList _mailedAnswers;
 
   List<CalendarProvider> _providers;
   List<Calendar> _calendars = const [];
@@ -246,12 +249,15 @@ class CalendarStore extends ChangeNotifier {
     required Future<void> Function() keep,
   }) async {
     final key = _answerKey(message);
-    if (!_mailedAnswers.contains(key)) {
+    if (!(await _mailedAnswers.read()).contains(key)) {
       await _sendMail(message, account, password);
-      _mailedAnswers.add(key);
+      await _mailedAnswers.write([...await _mailedAnswers.read(), key]);
     }
     await keep();
-    _mailedAnswers.remove(key);
+    await _mailedAnswers.write([
+      for (final k in await _mailedAnswers.read())
+        if (k != key) k,
+    ]);
   }
 
   /// The copy of [invitation]'s event in any calendar, and its keeper.
