@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:unitempo/state/calendar_store.dart';
@@ -30,6 +32,9 @@ class _Listing implements CalendarProvider {
   final bool fails;
   final asked = <(DateTime, DateTime)>[];
 
+  /// Holds every read until it completes, once set.
+  Completer<void>? gate;
+
   @override
   Future<List<Calendar>> listCalendars() async => [
     Calendar(
@@ -43,6 +48,7 @@ class _Listing implements CalendarProvider {
   @override
   Future<List<CalendarEvent>> listEvents(DateTime from, DateTime to) async {
     asked.add((from, to));
+    await gate?.future;
     if (fails) throw const ProviderException(500, 'down');
     return [
       for (final e in events)
@@ -110,6 +116,28 @@ void main() {
           .selected,
       {CalendarView.day},
     );
+    expect(find.text('Roadmap review'), findsOneWidget);
+  });
+
+  testWidgets('a search that takes a while says Searching until its results '
+      'come', (tester) async {
+    final listing = _Listing('g', [
+      _event('g', 'Roadmap review', DateTime.utc(2026, 3, 12, 15)),
+    ]);
+    await pumpApp(tester, store: CalendarStore([listing]));
+    await tester.tap(find.byTooltip('Search (Ctrl+F)'));
+    await tester.pumpAndSettle();
+    listing.gate = Completer<void>();
+    await tester.enterText(find.byType(TextField), 'review');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    expect(find.text('Searching…'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Searching…'), findsOneWidget);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
+    listing.gate!.complete();
+    await tester.pumpAndSettle();
+    expect(find.text('Searching…'), findsNothing);
     expect(find.text('Roadmap review'), findsOneWidget);
   });
 }

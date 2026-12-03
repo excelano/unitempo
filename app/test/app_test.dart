@@ -415,21 +415,26 @@ void main() {
     ], reason: 'the day shown is read again, and the day before is read');
   });
 
-  testWidgets('a bar runs under the top bar while the range shown is read', (
-    tester,
-  ) async {
+  testWidgets('a read that takes a while says Updating under the title, in '
+      'place of the time, and a quick one shows nothing', (tester) async {
     final provider = _Asked();
     await pumpApp(tester, store: CalendarStore([provider]));
-    expect(find.byType(LinearProgressIndicator), findsNothing);
 
     provider.gate = Completer<void>();
     await tester.tap(find.byTooltip('Previous (Page Up)'));
     await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Updating…'), findsNothing);
+    expect(find.textContaining('Now '), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Updating…'), findsOneWidget);
+    expect(find.textContaining('Now '), findsNothing);
+    expect(find.byType(LinearProgressIndicator), findsNothing);
 
     provider.gate.complete();
     await tester.pumpAndSettle();
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.text('Updating…'), findsNothing);
+    expect(find.textContaining('Now '), findsOneWidget);
   });
 
   testWidgets('every view renders in German', (tester) async {
@@ -746,19 +751,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('saving shows a bar until the calendar has the event', (
-    tester,
-  ) async {
+  testWidgets('a save that takes a while says Saving on its button until '
+      'the calendar has the event', (tester) async {
     final provider = _SlowSaves();
     await pumpApp(tester, store: CalendarStore([provider]));
     await _newEventAt(tester, '2026-11-27T12:00Z');
     await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Pickup');
     await tester.pumpAndSettle();
-    expect(find.byType(LinearProgressIndicator), findsNothing);
 
     await tester.tap(find.text('Save'));
     await tester.pump();
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.text('Saving…'), findsNothing);
+    await tester.pump(const Duration(seconds: 1));
+    expect(
+      find.descendant(
+        of: find.byType(FilledButton),
+        matching: find.text('Saving…'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(LinearProgressIndicator), findsNothing);
     expect(
       tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
       isNull,

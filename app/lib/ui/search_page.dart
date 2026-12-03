@@ -7,6 +7,7 @@ import 'package:unitempo_core/unitempo_core.dart';
 import '../app.dart';
 import 'calendar_colors.dart';
 import 'calendar_label.dart';
+import 'long_wait.dart';
 
 /// Finds events by title a year either side of now, and resolves to the
 /// one chosen.
@@ -76,15 +77,17 @@ class _SearchPageState extends State<SearchPage> {
             onPressed: _search,
           ),
         ],
-        bottom: _searching
-            ? const PreferredSize(
-                preferredSize: Size.fromHeight(2),
-                child: LinearProgressIndicator(minHeight: 2),
-              )
-            : null,
       ),
       body: ListView(
         children: [
+          LongWait(
+            waiting: _searching,
+            notice: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+              child: Text(l.searching),
+            ),
+            child: const SizedBox.shrink(),
+          ),
           if (_failed.isNotEmpty)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

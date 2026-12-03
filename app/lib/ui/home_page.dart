@@ -16,6 +16,7 @@ import '../state/settings.dart';
 import 'accounts_page.dart';
 import 'calendars_dialog.dart';
 import 'invitation_page.dart';
+import 'long_wait.dart';
 import 'open_invitation.dart';
 import 'days.dart';
 import 'editor/event_editor_page.dart';
@@ -316,15 +317,24 @@ class _HomePageState extends State<HomePage> {
           children: [
             for (final line in [
               Text(_title(context)),
-              Text(
-                context.showLocalTime
-                    ? l.nowLine(
-                        formatClock(now),
-                        localLabel(context, now, scope.deviceZone),
-                      )
-                    : l.nowUtc(formatClock(now)),
+              DefaultTextStyle.merge(
                 style: theme.textTheme.labelMedium?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
+                ),
+                child: ListenableBuilder(
+                  listenable: scope.store,
+                  builder: (context, _) => LongWait(
+                    waiting: scope.store.loading,
+                    notice: Text(l.updating),
+                    child: Text(
+                      context.showLocalTime
+                          ? l.nowLine(
+                              formatClock(now),
+                              localLabel(context, now, scope.deviceZone),
+                            )
+                          : l.nowUtc(formatClock(now)),
+                    ),
+                  ),
                 ),
               ),
             ])
@@ -475,13 +485,6 @@ class _HomePageState extends State<HomePage> {
                       ]),
                     ),
                   ),
-                  if (scope.store.loading)
-                    const Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: LinearProgressIndicator(minHeight: 2),
-                    ),
                 ],
               ),
             ),

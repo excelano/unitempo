@@ -683,6 +683,9 @@
   "recentZonesNone": "None yet. The editor keeps the last five zones picked for their time.",
   "clearRecentZones": "Clear",
   "nowUtc": "Now {utc} UTC",
+  "updating": "Updating…",
+  "searching": "Searching…",
+  "saving": "Saving…",
   "@nowUtc": {
     "placeholders": {
       "utc": {

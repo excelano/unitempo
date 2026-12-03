@@ -11,6 +11,7 @@ import '../days.dart';
 import '../attempt.dart';
 import '../calendar_label.dart';
 import '../clock.dart';
+import '../long_wait.dart';
 import '../zone_picker.dart';
 import 'conflicts.dart';
 import 'send_preview.dart';
@@ -421,18 +422,16 @@ class _EventEditorPageState extends State<EventEditorPage> {
         child: Scaffold(
           appBar: AppBar(
             title: Text(_editing ? l.editEvent : l.newEvent),
-            bottom: _saving
-                ? const PreferredSize(
-                    preferredSize: Size.fromHeight(2),
-                    child: LinearProgressIndicator(minHeight: 2),
-                  )
-                : null,
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 12),
                 child: FilledButton(
                   onPressed: _canSave ? _save : null,
-                  child: Text(hasAttendees ? l.previewAndSend : l.save),
+                  child: LongWait(
+                    waiting: _saving,
+                    notice: Text(l.saving),
+                    child: Text(hasAttendees ? l.previewAndSend : l.save),
+                  ),
                 ),
               ),
             ],
