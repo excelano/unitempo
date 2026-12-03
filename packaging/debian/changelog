@@ -1,3 +1,12 @@
+unitempo (0.9.0) unstable; urgency=medium
+
+  * Say in the app's language when an answer cannot be delivered to the organizer or saved to the calendar
+  * Mail the cancellation of a CalDAV meeting organized as a mail account's alias
+  * A retry after a restart saves an answer already mailed without mailing it again
+  * Say Updating, Searching or Saving when a wait runs long, instead of a sliding bar
+
+ -- David M. Anderson <david.anderson@excelano.com>  Thu, 03 Dec 2026 17:39:54 -0600
+
 unitempo (0.8.1) unstable; urgency=medium
 
   * Answer an invitation that is already in an iCloud calendar in place of the event there
