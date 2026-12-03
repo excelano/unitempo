@@ -495,6 +495,76 @@ void main() {
       expect(deleted, ['/me/work/plan.ics']);
     });
 
+    test('a CalDAV meeting organized as a mail account\'s alias is cancelled '
+        'by mail from that alias', () async {
+      const meeting =
+          'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:plan\r\n'
+          'SEQUENCE:0\r\nSUMMARY:Plan\r\nDTSTART:20261203T170000Z\r\n'
+          'DTEND:20261203T173000Z\r\nORGANIZER:mailto:dma@example.org\r\n'
+          'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ann@example.com\r\n'
+          'END:VEVENT\r\nEND:VCALENDAR\r\n';
+      final deleted = <String>[];
+      final server = MockClient((r) async {
+        return switch ((r.method, r.url.path, r.headers['depth'])) {
+          (_, '/.well-known/caldav', _) => http.Response('', 404),
+          ('PROPFIND', '/', _) => http.Response(
+            '$_multistatus<response><href>/</href><propstat><prop>'
+            '<current-user-principal><href>/me/</href>'
+            '</current-user-principal></prop></propstat></response></multistatus>',
+            207,
+            headers: {'server': 'cPanel'},
+          ),
+          ('PROPFIND', '/me/', '0') => http.Response(
+            '$_multistatus<response><href>/me/</href><propstat><prop>'
+            '<calendar-home-set xmlns="urn:ietf:params:xml:ns:caldav">'
+            '<href xmlns="DAV:">/me/</href></calendar-home-set>'
+            '<calendar-user-address-set xmlns="urn:ietf:params:xml:ns:caldav">'
+            '<href xmlns="DAV:">mailto:me@example.org</href>'
+            '<href xmlns="DAV:">mailto:dma@example.org</href>'
+            '</calendar-user-address-set>'
+            '<schedule-outbox-URL xmlns="urn:ietf:params:xml:ns:caldav">'
+            '<href xmlns="DAV:">/me/outbox/</href></schedule-outbox-URL>'
+            '</prop></propstat></response></multistatus>',
+            207,
+          ),
+          ('GET', '/me/work/plan.ics', _) => http.Response(meeting, 200),
+          ('DELETE', final path, _) => () {
+            deleted.add(path);
+            return http.Response('', 204);
+          }(),
+          _ => http.Response('$_multistatus</multistatus>', 207),
+        };
+      });
+      final sent = <(String, MailAccount, String)>[];
+      final accounts = Accounts(
+        secrets: MemorySecretStore(),
+        clients: clients,
+        openBrowser: (_) async {},
+        httpClient: server,
+        verifyMail: (_, _) async {},
+        sendMail: (message, account, password) async =>
+            sent.add((message.subject, account, password)),
+        invitationLocale: () => TimeLocale.de,
+      );
+      await accounts.addMailAccount(
+        ServerMailAccount(
+          address: anderix.address,
+          outgoing: anderix.outgoing,
+          incoming: anderix.incoming,
+          password: anderix.password,
+          calendarId: anderix.calendarId,
+          aliases: const ['dma@example.org'],
+        ),
+      );
+      await accounts.connectCalDav('dav.example.org', 'me', 'dav-secret');
+      final caldav = accounts.providers.single;
+      await caldav.cancelEvent('${Uri.encodeComponent('/me/work/')}/plan.ics');
+      expect(sent, hasLength(1));
+      expect(sent.single.$2.address, 'dma@example.org');
+      expect(sent.single.$3, 'secret');
+      expect(deleted, ['/me/work/plan.ics']);
+    });
+
     test(
       'adding checks the login, then keeps it beside the calendars',
       () async {

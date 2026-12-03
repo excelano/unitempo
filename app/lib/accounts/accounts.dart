@@ -678,9 +678,8 @@ class _MailAccountsOutbox implements MailOutbox {
 
   final Accounts _accounts;
 
-  ServerMailAccount? _account(String address) => _accounts._mail
-      .where((m) => m.address.toLowerCase() == address.toLowerCase())
-      .firstOrNull;
+  ServerMailAccount? _account(String address) =>
+      _accounts._mail.where((m) => m.owns(address)).firstOrNull;
 
   @override
   bool sendsFrom(String address) => _account(address) != null;
@@ -688,7 +687,11 @@ class _MailAccountsOutbox implements MailOutbox {
   @override
   Future<void> send(MailMessage message) {
     final account = _account(message.from)!;
-    return _accounts._sendMail(message, account.sending, account.password);
+    return _accounts._sendMail(
+      message,
+      account.sendingFrom(message.from),
+      account.password,
+    );
   }
 
   @override
