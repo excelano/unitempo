@@ -2,14 +2,14 @@
 # against the release being shipped, so notes left from last time stop the
 # release rather than reaching the listing. Limit: 500 characters.
 
-version = "0.7.0"
+version = "0.8.0"
 
 [locales."en-US"]
 whats-new = """
-Meetings created in Outlook and saved to an iCloud calendar now show at their real time instead of shifted to UTC. Answers to invitations reply in the thread of the original message, go out from the alias the invitation was sent to, and keep a copy in the account’s Sent folder. Open event files from booking services and shared calendars to add their events to a calendar, including files that also hold tasks.
+Add notes to your events: the editor has a Notes field, and every event shows its notes, including those written in Google Calendar, Outlook or iCloud. Editing an event in Unitempo no longer erases notes written in another app. A copy of someone else’s meeting that Unitempo added to your calendar can now be removed without sending an answer.
 """
 
 [locales."de-DE"]
 whats-new = """
-In Outlook erstellte und in einem iCloud-Kalender gespeicherte Besprechungen erscheinen jetzt zu ihrer echten Zeit statt nach UTC verschoben. Antworten auf Einladungen gehen in den Verlauf der ursprünglichen Nachricht, werden von der Adresse gesendet, an die die Einladung ging, und bleiben als Kopie im Ordner „Gesendet“ des Kontos. Öffnen Sie Termindateien von Buchungsdiensten und geteilten Kalendern, um ihre Termine einem Kalender hinzuzufügen, auch Dateien, die zugleich Aufgaben enthalten.
+Fügen Sie Ihren Terminen Notizen hinzu: Der Editor hat ein Feld für Notizen, und jeder Termin zeigt seine Notizen, auch die in Google Kalender, Outlook oder iCloud geschriebenen. Wenn Sie einen Termin in Unitempo bearbeiten, gehen in einer anderen App geschriebene Notizen nicht mehr verloren. Die Kopie einer Besprechung anderer, die Unitempo Ihrem Kalender hinzugefügt hat, lässt sich jetzt entfernen, ohne eine Antwort zu senden.
 """
