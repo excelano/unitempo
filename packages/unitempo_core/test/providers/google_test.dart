@@ -81,6 +81,10 @@ final _primaryEvents = [
         'end': {'dateTime': '2026-03-12T20:00:00-05:00'},
         'organizer': {'email': _me, 'self': true},
         'creator': {'email': _me, 'self': true},
+        'description':
+            'Agenda:<br>1. Numbers<br><br><b>Bring</b> the&nbsp;draft &amp; '
+            '<a href="https://docs.example.com/d">the plan</a>.'
+            '<ul><li>One</li><li>Two</li></ul>',
       },
       {'id': 'gone', 'status': 'cancelled'},
     ],
@@ -110,6 +114,8 @@ final _primaryEvents = [
         ],
         'hangoutLink': 'https://meet.google.com/abc-defg-hij',
         'location': 'Online',
+        'description':
+            'Questions first.\n\nhttps://meet.google.com/abc-defg-hij',
       },
       {
         'id': 'holiday',
@@ -324,6 +330,18 @@ void main() {
       expect(focus.isPlain, isTrue);
       expect(focus.calendarId, _me);
       expect(focus.accountId, _me);
+    });
+
+    test('notes are the description as text, without the meeting link', () {
+      expect(
+        byTitle('Focus').notes,
+        'Agenda:\n1. Numbers\n\nBring the draft & '
+        'the plan (https://docs.example.com/d).\n- One\n- Two',
+      );
+      expect(byTitle('Focus').notesFormatted, isTrue);
+      expect(byTitle('Roadmap').notes, 'Questions first.');
+      expect(byTitle('Roadmap').notesFormatted, isFalse);
+      expect(byTitle('Thanksgiving').notes, isNull);
     });
 
     test('an invitation awaiting an answer, from a series', () {

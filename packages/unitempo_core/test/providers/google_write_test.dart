@@ -92,7 +92,7 @@ void main() {
             attendeeEmails: ['maria@example.com'],
             location: 'Room 4',
             onlineMeetingUrl: 'https://meet.example.com/x',
-            description: courtesyLine(start),
+            courtesyLine: courtesyLine(start),
           ),
           recurrence: UtcRecurrence(
             frequency: RecurrenceFrequency.weekly,
@@ -177,6 +177,59 @@ void main() {
     ]);
     expect(body['location'], null);
     expect(body['description'], null);
+  });
+
+  group('an edit of the description', () {
+    Future<Map<String, Object?>> patch(
+      Map<String, Object?> stored,
+      EventContent content,
+    ) async {
+      final google = FakeGoogle({
+        'GET $_base/e1': (_) => {...existing, ...stored},
+        'PATCH $_base/e1': (r) => {
+          ...existing,
+          ...jsonDecode(r.body) as Map<String, Object?>,
+        },
+      });
+      await google.provider().updateEvent('$_cal/e1', content);
+      return google.bodyOf('PATCH');
+    }
+
+    EventContent content({String? courtesy, String? notes, String? link}) =>
+        EventContent(
+          title: 'Sync',
+          startUtc: start,
+          endUtc: end,
+          attendeeEmails: ['maria@example.com'],
+          courtesyLine: courtesy,
+          notes: notes,
+          onlineMeetingUrl: link,
+        );
+
+    test('writes the notes under the courtesy line', () async {
+      final body = await patch({
+        'description': 'Agenda',
+      }, content(courtesy: courtesyLine(start), notes: 'Agenda, changed'));
+      expect(body['description'], '${courtesyLine(start)}\n\nAgenda, changed');
+    });
+
+    test('leaves a description that reads the same alone, so its '
+        'formatting stays', () async {
+      final body = await patch(
+        {
+          'description': 'Agenda:<br><b>Numbers</b>',
+          'hangoutLink': 'https://meet.google.com/abc',
+        },
+        content(notes: 'Agenda:\nNumbers', link: 'https://meet.google.com/abc'),
+      );
+      expect(body.containsKey('description'), isFalse);
+    });
+
+    test('clears notes taken away', () async {
+      final body = await patch({'description': 'Agenda'}, content());
+      expect(body.containsKey('description'), isTrue);
+      expect(body['description'], isNull);
+    });
   });
 
   test('answering sets only the user\'s own status', () async {

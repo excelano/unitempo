@@ -84,18 +84,30 @@ String formatDayOffset(int days) => switch (days) {
 };
 
 /// The line Unitempo adds to an invitation's description.
-String courtesyLine(DateTime start, {TimeLocale locale = TimeLocale.en}) {
-  final clock = formatClock(start);
-  final date = formatLongDate(start, locale: locale);
-  return switch (locale) {
-    TimeLocale.en =>
-      'Scheduled for $clock UTC on $date. '
-          'Your calendar shows this in your local time.',
-    TimeLocale.de =>
-      'Geplant für $clock UTC am $date. '
-          'Ihr Kalender zeigt den Termin in Ihrer Ortszeit an.',
-  };
-}
+String courtesyLine(DateTime start, {TimeLocale locale = TimeLocale.en}) =>
+    _courtesyTemplate(locale)
+        .replaceFirst('{clock}', formatClock(start))
+        .replaceFirst('{date}', formatLongDate(start, locale: locale));
+
+/// Whether [text] is a [courtesyLine], for any time and any locale.
+bool isCourtesyLine(String text) =>
+    _courtesyPatterns.any((pattern) => pattern.hasMatch(text.trim()));
+
+String _courtesyTemplate(TimeLocale locale) => switch (locale) {
+  TimeLocale.en =>
+    'Scheduled for {clock} UTC on {date}. '
+        'Your calendar shows this in your local time.',
+  TimeLocale.de =>
+    'Geplant für {clock} UTC am {date}. '
+        'Ihr Kalender zeigt den Termin in Ihrer Ortszeit an.',
+};
+
+final _courtesyPatterns = [
+  for (final locale in TimeLocale.values)
+    RegExp(
+      '^${_courtesyTemplate(locale).split(RegExp(r'\{\w+\}')).map(RegExp.escape).join('.+')}\$',
+    ),
+];
 
 String _shortDate(DateTime t, TimeLocale locale) {
   final weekday = locale.shortWeekday(t.weekday);

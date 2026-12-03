@@ -18,7 +18,11 @@ Future<void> _newEventAt(WidgetTester tester, String start) async {
 
 /// Searches for [query] in the zone field and picks [option].
 Future<void> _addZone(WidgetTester tester, String query, String option) async {
-  await tester.ensureVisible(_zoneField);
+  await tester.scrollUntilVisible(
+    _zoneField,
+    200,
+    scrollable: find.byType(Scrollable).first,
+  );
   await tester.pumpAndSettle();
   await tester.enterText(_zoneField, query);
   await tester.pumpAndSettle();

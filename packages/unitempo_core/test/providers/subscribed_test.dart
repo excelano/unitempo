@@ -43,6 +43,7 @@ String _feed({String ttl = 'PT6H'}) => [
   'EXDATE;TZID=Europe/Berlin:20261019T090000',
   'SUMMARY:Class',
   'LOCATION:Room 4',
+  r'DESCRIPTION:Bring a pencil.\n\nhttps://class.example.org/live',
   'ORGANIZER:mailto:school@example.org',
   'END:VEVENT',
   'BEGIN:VEVENT',
@@ -156,6 +157,8 @@ void main() {
     expect(first.isInvitation, isFalse);
     expect(first.organizerEmail, 'school@example.org');
     expect(first.location, 'Room 4');
+    expect(first.notes, 'Bring a pencil.');
+    expect(first.onlineMeetingUrl, 'https://class.example.org/live');
     expect(first.seriesId, isNotNull);
     expect(first.recurrenceId, DateTime.utc(2026, 10, 12, 7));
   });

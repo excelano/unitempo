@@ -730,8 +730,10 @@ void main() {
   testWidgets('their time fits a phone beside its pickers', (tester) async {
     await pumpApp(tester, size: const Size(360, 800));
     await _newEventAt(tester, '2026-11-27T23:00Z');
-    await tester.ensureVisible(
+    await tester.scrollUntilVisible(
       find.widgetWithText(TextField, 'Their city or time zone'),
+      200,
+      scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     await tester.enterText(
@@ -1155,7 +1157,8 @@ void main() {
     const file =
         'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nMETHOD:REQUEST\r\n'
         'BEGIN:VEVENT\r\nUID:k65@google.com\r\nSEQUENCE:0\r\n'
-        'SUMMARY:Roadmap\r\nDTSTART:20260312T150000Z\r\n'
+        'SUMMARY:Roadmap\r\nDESCRIPTION:Bring the numbers.\r\n'
+        'DTSTART:20260312T150000Z\r\n'
         'DTEND:20260312T153000Z\r\n'
         'ORGANIZER:mailto:troop@gmail.example\r\n'
         'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:me@work.example\r\n'
@@ -1198,6 +1201,7 @@ void main() {
       expect(find.text('Invitation'), findsOneWidget);
       expect(find.text('Roadmap'), findsOneWidget);
       expect(find.text('Organized by troop@gmail.example'), findsOneWidget);
+      expect(find.text('Bring the numbers.'), findsOneWidget);
       expect(find.text('Calendar for this event'), findsOneWidget);
       expect(kept.files, hasLength(1));
       await tester.tap(find.byTooltip('Back'));

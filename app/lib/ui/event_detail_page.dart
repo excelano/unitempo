@@ -245,6 +245,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
               _Fact(icon: Icons.place_outlined, text: location),
             if (e.onlineMeetingUrl case final url?)
               _Fact(icon: Icons.videocam_outlined, text: url, selectable: true),
+            if (e.notes case final notes?)
+              _Fact(icon: Icons.notes_outlined, text: notes, selectable: true),
             if (e.isInvitation) ...[
               const SizedBox(height: 16),
               Text(
@@ -403,6 +405,7 @@ class _Fact extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 20),
         const SizedBox(width: 12),

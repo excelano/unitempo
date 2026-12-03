@@ -207,6 +207,14 @@ void main() {
               ],
               'location': {'displayName': 'Room 4'},
               'onlineMeeting': {'joinUrl': 'https://teams.example.com/l/x'},
+              'body': {
+                'contentType': 'html',
+                'content':
+                    '<html><head><style>P {margin:0;}</style></head><body>'
+                    '<div><b>Numbers</b> first.</div><div><br></div>'
+                    '<div>Join: <a href="https://teams.example.com/l/x">'
+                    'https://teams.example.com/l/x</a></div></body></html>',
+              },
               'type': 'occurrence',
               'seriesMasterId': 'master1',
             },
@@ -285,6 +293,13 @@ void main() {
       expect(invite.seriesId, '$_mainId/master1');
       expect(invite.location, 'Room 4');
       expect(invite.onlineMeetingUrl, 'https://teams.example.com/l/x');
+      expect(
+        invite.notes,
+        'Numbers first.\n\nJoin: https://teams.example.com/l/x',
+      );
+      expect(invite.notesFormatted, isTrue);
+      expect(plain.notes, isNull);
+      expect(plain.notesFormatted, isFalse);
       expect(
         [for (final a in invite.attendees) (a.email, a.name, a.status)],
         [
@@ -467,7 +482,7 @@ void main() {
               attendeeEmails: ['maria@example.com'],
               location: 'Room 4',
               onlineMeetingUrl: 'https://meet.example.com/x',
-              description: courtesyLine(start),
+              courtesyLine: courtesyLine(start),
             ),
             recurrence: UtcRecurrence(
               frequency: RecurrenceFrequency.weekly,
@@ -593,7 +608,6 @@ void main() {
         'start': {'dateTime': '2026-03-13T16:00:00', 'timeZone': 'UTC'},
         'end': {'dateTime': '2026-03-13T17:00:00', 'timeZone': 'UTC'},
         'location': {'displayName': ''},
-        'body': {'contentType': 'text', 'content': ''},
         'attendees': [
           {
             'emailAddress': {'address': 'maria@example.com', 'name': 'Maria'},
@@ -606,6 +620,67 @@ void main() {
         ],
       });
       expect(event.startUtc, start.add(const Duration(hours: 1)));
+    });
+
+    group('an edit of the description', () {
+      final existing = {
+        'id': 'e1',
+        'subject': 'Sync',
+        'start': _time('2026-03-13T15:00:00'),
+        'end': _time('2026-03-13T16:00:00'),
+        'isOrganizer': true,
+        'organizer': _person(_me),
+        'attendees': [],
+        'onlineMeeting': {'joinUrl': 'https://teams.example.com/l/x'},
+        'body': {
+          'contentType': 'html',
+          'content':
+              '<html><body><div>Agenda:<br>1. Numbers</div><div><br></div>'
+              '<div><b>Bring</b> the draft.</div></body></html>',
+        },
+      };
+      FakeGraph graph() => FakeGraph({
+        'GET $_v/events/e1': (_) => existing,
+        'PATCH $_v/events/e1': (r) => {
+          ...existing,
+          ...jsonDecode(r.body) as Map<String, Object?>,
+        },
+      });
+
+      test('leaves the body alone when it reads the same, so its '
+          'formatting stays', () async {
+        final fake = graph();
+        await fake.provider().updateEvent(
+          '$_mainId/e1',
+          EventContent(
+            title: 'Sync, renamed',
+            startUtc: start,
+            endUtc: end,
+            notes: 'Agenda:\n1. Numbers\n\nBring the draft.',
+            onlineMeetingUrl: 'https://teams.example.com/l/x',
+          ),
+        );
+        expect(fake.bodyOf('PATCH').containsKey('body'), isFalse);
+      });
+
+      test('writes the notes under a new courtesy line', () async {
+        final fake = graph();
+        await fake.provider().updateEvent(
+          '$_mainId/e1',
+          EventContent(
+            title: 'Sync',
+            startUtc: start,
+            endUtc: end,
+            attendeeEmails: ['maria@example.com'],
+            courtesyLine: courtesyLine(start),
+            notes: 'Agenda, changed',
+          ),
+        );
+        expect(fake.bodyOf('PATCH')['body'], {
+          'contentType': 'text',
+          'content': '${courtesyLine(start)}\n\nAgenda, changed',
+        });
+      });
     });
 
     test('answering posts the reply and sends it', () async {

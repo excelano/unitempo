@@ -650,11 +650,14 @@ class CalDavCalendarProvider
     } else {
       vevent.removeAll('LOCATION');
     }
-    final parts = [?content.description, ?content.onlineMeetingUrl];
-    if (parts.isEmpty) {
-      vevent.removeAll('DESCRIPTION');
+    final description = content.describe(
+      serviceLink: vevent.property('URL')?.value,
+    );
+    if (sameDescription(description, vevent.text('DESCRIPTION'))) return;
+    if (description != null) {
+      vevent.setText('DESCRIPTION', description);
     } else {
-      vevent.setText('DESCRIPTION', parts.join('\n\n'));
+      vevent.removeAll('DESCRIPTION');
     }
   }
 
@@ -773,6 +776,10 @@ class CalDavCalendarProvider
     final answerByMail =
         own != null && own.params['SCHEDULE-AGENT']?.toUpperCase() == 'NONE';
     final base = _Ref(calendar.path, resource);
+    final description = readDescription(
+      vevent.text('DESCRIPTION'),
+      link: vevent.property('URL')?.value,
+    );
     return CalendarEvent(
       providerId: recurrenceId == null
           ? base.id
@@ -817,7 +824,8 @@ class CalDavCalendarProvider
           ),
       ],
       location: vevent.text('LOCATION'),
-      onlineMeetingUrl: vevent.property('URL')?.value,
+      onlineMeetingUrl: description.link,
+      notes: description.notes,
     );
   }
 

@@ -306,6 +306,7 @@ CalendarEvent pendingEvent(ReceivedInvitation invitation) => CalendarEvent(
   pending: true,
   attendees: invitation.attendees,
   location: invitation.location,
+  notes: readDescription(invitation.description).notes,
 );
 
 ReceivedInvitation? _parse(String file) {

@@ -139,6 +139,10 @@ class SubscribedCalendarProvider implements CalendarProvider {
     final e = o.event;
     final uid = Uri.encodeComponent(e.text('UID') ?? '');
     final rid = o.recurrenceId;
+    final description = readDescription(
+      e.text('DESCRIPTION'),
+      link: e.property('URL')?.value,
+    );
     return CalendarEvent(
       providerId: rid == null ? uid : '$uid@${icalUtc(rid)}',
       accountId: accountId,
@@ -157,6 +161,8 @@ class SubscribedCalendarProvider implements CalendarProvider {
       userIsOrganizer: false,
       canRespond: false,
       location: e.text('LOCATION'),
+      onlineMeetingUrl: description.link,
+      notes: description.notes,
     );
   }
 

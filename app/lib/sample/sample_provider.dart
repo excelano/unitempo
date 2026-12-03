@@ -77,6 +77,7 @@ class SampleProvider implements CalendarProvider {
       ],
       location: event.content.location,
       onlineMeetingUrl: event.content.onlineMeetingUrl,
+      notes: event.content.notes,
     );
     if (event.recurrence case final recurrence?) {
       _series[id] = _Series(template, recurrence);
@@ -106,6 +107,7 @@ class SampleProvider implements CalendarProvider {
       ],
       location: content.location,
       onlineMeetingUrl: content.onlineMeetingUrl,
+      notes: content.notes,
     );
   }
 
@@ -155,6 +157,8 @@ class SampleProvider implements CalendarProvider {
       Map<String, AttendeeStatus> attendees = const {},
       String? location,
       String? link,
+      String? notes,
+      bool notesFormatted = false,
     }) {
       final id = 'sample-${_nextId++}';
       return CalendarEvent(
@@ -176,6 +180,8 @@ class SampleProvider implements CalendarProvider {
         ],
         location: location,
         onlineMeetingUrl: link,
+        notes: notes,
+        notesFormatted: notesFormatted,
       );
     }
 
@@ -233,6 +239,8 @@ class SampleProvider implements CalendarProvider {
         at(1, 16),
         minutes * 120,
         calendarId: 'personal',
+        notes: _strings.sampleFocusNotes,
+        notesFormatted: true,
       ),
       event(
         _strings.sampleVendorDemo,
@@ -251,6 +259,7 @@ class SampleProvider implements CalendarProvider {
         at(2, 18),
         minutes * 120,
         attendees: {'ops@example.com': AttendeeStatus.accepted},
+        notes: _strings.sampleReleaseNotes,
       ),
       event(
         _strings.sampleOffsitePlanning,

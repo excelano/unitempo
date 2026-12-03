@@ -13,6 +13,7 @@ import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import '../time/recurrence.dart';
+import 'html_text.dart';
 import 'remembered.dart';
 
 const _api = 'https://graph.microsoft.com/v1.0/me';
@@ -187,7 +188,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
         ],
         if (content.location case final location?)
           'location': {'displayName': location},
-        if (_description(content) case final description?)
+        if (content.describe() case final description?)
           'body': {'contentType': 'text', 'content': description},
         if (event.recurrence case final r?)
           'recurrence': _recurrence(r, content.startUtc),
@@ -201,6 +202,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     final (calendarId, eventId) = _split(id);
     final url = _eventUrl(eventId);
     final current = await _send('GET', url);
+    final description = content.describe(serviceLink: _joinUrl(current));
     final kept = {
       for (final a in _attendeesOf(current))
         _address(a).toLowerCase(): {
@@ -214,7 +216,8 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
       body: {
         ..._times(content),
         'location': {'displayName': content.location ?? ''},
-        'body': {'contentType': 'text', 'content': _description(content) ?? ''},
+        if (!sameDescription(description, _body(current)))
+          'body': {'contentType': 'text', 'content': description ?? ''},
         'attendees': [
           for (final email in content.attendeeEmails)
             kept[email.toLowerCase()] ?? _newAttendee(email),
@@ -308,6 +311,7 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
     );
     final allDay = item['isAllDay'] == true;
     final eventId = item['id']! as String;
+    final description = readDescription(_body(item), link: _joinUrl(item));
     return CalendarEvent(
       providerId: '${Uri.encodeComponent(calendarId)}/$eventId',
       accountId: accountId,
@@ -354,9 +358,9 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
         final String name when name.isNotEmpty => name,
         _ => null,
       },
-      onlineMeetingUrl:
-          (item['onlineMeeting'] as Map<String, Object?>?)?['joinUrl']
-              as String?,
+      onlineMeetingUrl: description.link,
+      notes: description.notes,
+      notesFormatted: _bodyFormatted(item),
     );
   }
 
@@ -456,17 +460,27 @@ Map<String, Object?> _times(EventContent content) => {
   'end': {'dateTime': _graphTime(content.endUtc), 'timeZone': 'UTC'},
 };
 
+/// The Teams link Graph keeps in its own field.
+String? _joinUrl(Map<String, Object?> item) =>
+    (item['onlineMeeting'] as Map<String, Object?>?)?['joinUrl'] as String?;
+
+/// The body as text: Outlook writes HTML, and Unitempo text.
+String? _body(Map<String, Object?> item) => switch (item['body']) {
+  {'contentType': 'html', 'content': final String html} => htmlText(html),
+  {'content': final String text} => text,
+  _ => null,
+};
+
+/// Whether the body has formatting its text loses.
+bool _bodyFormatted(Map<String, Object?> item) => switch (item['body']) {
+  {'contentType': 'html', 'content': final String html} => isFormatted(html),
+  _ => false,
+};
+
 Map<String, Object?> _newAttendee(String email) => {
   'emailAddress': {'address': email},
   'type': 'required',
 };
-
-/// Graph has no field for a meeting link it did not create, so the link
-/// goes under the description.
-String? _description(EventContent content) {
-  final parts = [?content.description, ?content.onlineMeetingUrl];
-  return parts.isEmpty ? null : parts.join('\n\n');
-}
 
 const _weekdayNames = [
   'monday',

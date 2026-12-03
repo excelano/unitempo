@@ -118,6 +118,18 @@ void moreFormats() {
     );
   });
 
+  test('a courtesy line is known in either language, whatever its time', () {
+    final later = DateTime.utc(2027, 7, 1, 9, 30);
+    expect(isCourtesyLine(courtesyLine(later)), isTrue);
+    expect(isCourtesyLine(courtesyLine(later, locale: TimeLocale.de)), isTrue);
+    expect(isCourtesyLine('  ${courtesyLine(later)}\n'), isTrue);
+    expect(isCourtesyLine('Scheduled for lunch.'), isFalse);
+    expect(
+      isCourtesyLine('${courtesyLine(later)} Bring the numbers.'),
+      isFalse,
+    );
+  });
+
   group('the line to say with local times', () {
     final friday13 = DateTime.utc(2026, 3, 13, 15);
 

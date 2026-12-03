@@ -156,6 +156,8 @@ class _InvitationPageState extends State<InvitationPage> {
           if (invitation.repeats) _Line(Icons.repeat, l.pendingSeries),
           if (invitation.location case final location?)
             _Line(Icons.place_outlined, location),
+          if (readDescription(invitation.description).notes case final notes?)
+            _Line(Icons.notes_outlined, notes),
           const SizedBox(height: 16),
           if (calendars.isEmpty)
             Text(l.noCopyCalendar, style: theme.textTheme.bodySmall)
@@ -241,6 +243,7 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.symmetric(vertical: 4),
     child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Icon(icon, size: 20),
         const SizedBox(width: 12),

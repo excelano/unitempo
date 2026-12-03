@@ -10,6 +10,7 @@ import '../model/calendar.dart';
 import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
+import 'html_text.dart';
 import 'remembered.dart';
 
 const _api = 'https://www.googleapis.com/calendar/v3';
@@ -165,6 +166,7 @@ class GoogleCalendarProvider
       _events(event.calendarId),
       body: {
         ..._contentFields(event.content),
+        'description': ?event.content.describe(),
         'attendees': [
           for (final email in event.content.attendeeEmails) {'email': email},
         ],
@@ -189,7 +191,10 @@ class GoogleCalendarProvider
       body: {
         ..._contentFields(content),
         'location': content.location,
-        'description': _description(content),
+        if (content.describe(serviceLink: _serviceLink(current))
+            case final description
+            when !sameDescription(description, _text(current['description'])))
+          'description': description,
         'attendees': [
           ...self,
           for (final email in content.attendeeEmails)
@@ -283,15 +288,7 @@ class GoogleCalendarProvider
     'start': {'dateTime': _rfc3339(content.startUtc), 'timeZone': 'UTC'},
     'end': {'dateTime': _rfc3339(content.endUtc), 'timeZone': 'UTC'},
     'location': ?content.location,
-    'description': ?_description(content),
   };
-
-  /// Google has no field for a meeting link it did not create, so the link
-  /// goes under the description.
-  String? _description(EventContent content) {
-    final parts = [?content.description, ?content.onlineMeetingUrl];
-    return parts.isEmpty ? null : parts.join('\n\n');
-  }
 
   Future<List<Map<String, Object?>>> _calendarEntries() =>
       _pages('$_api/users/me/calendarList', const {});
@@ -320,6 +317,10 @@ class GoogleCalendarProvider
     final self = attendees.where((a) => a['self'] == true).firstOrNull;
     final userIsOrganizer = writable && organizer['self'] == true;
     final eventId = item['id']! as String;
+    final description = readDescription(
+      _text(item['description']),
+      link: _serviceLink(item),
+    );
     return CalendarEvent(
       providerId: '${Uri.encodeComponent(calendarId)}/$eventId',
       accountId: accountId,
@@ -356,8 +357,9 @@ class GoogleCalendarProvider
           ),
       ],
       location: item['location'] as String?,
-      onlineMeetingUrl:
-          item['hangoutLink'] as String? ?? _videoEntryPoint(item),
+      onlineMeetingUrl: description.link,
+      notes: description.notes,
+      notesFormatted: isFormatted(item['description'] as String? ?? ''),
     );
   }
 
@@ -440,6 +442,16 @@ DateTime _instant(Map<String, Object?> time) {
   final date = DateTime.parse(time['date']! as String);
   return DateTime.utc(date.year, date.month, date.day);
 }
+
+/// The meeting link Google keeps in its own fields.
+String? _serviceLink(Map<String, Object?> item) =>
+    item['hangoutLink'] as String? ?? _videoEntryPoint(item);
+
+/// [description] as text: Google Calendar writes HTML, and Unitempo text.
+String? _text(Object? description) => switch (description) {
+  final String html when looksLikeHtml(html) => htmlText(html),
+  _ => description as String?,
+};
 
 String? _videoEntryPoint(Map<String, Object?> item) {
   final conference = item['conferenceData'] as Map<String, Object?>?;

@@ -41,7 +41,7 @@ class EventEditorPage extends StatefulWidget {
   final CalendarEvent? editing;
 
   /// An event the new one starts as a copy of: its title, length, place,
-  /// link and calendar, and its attendees when the user organizes it.
+  /// link, notes and calendar, and its attendees when the user organizes it.
   final CalendarEvent? copying;
 
   @override
@@ -59,6 +59,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
   );
   late final _location = TextEditingController(text: _source?.location);
   late final _link = TextEditingController(text: _source?.onlineMeetingUrl);
+  late final _notes = TextEditingController(text: _source?.notes);
   late final _interval = TextEditingController(text: '1');
   late final _count = TextEditingController(text: '10');
 
@@ -106,6 +107,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
       _attendees,
       _location,
       _link,
+      _notes,
       _interval,
       _count,
     ]) {
@@ -326,7 +328,8 @@ class _EventEditorPageState extends State<EventEditorPage> {
       attendeeEmails: emails,
       location: _location.text.trim().isEmpty ? null : _location.text.trim(),
       onlineMeetingUrl: _link.text.trim().isEmpty ? null : _link.text.trim(),
-      description: emails.isNotEmpty && settings.courtesyLine
+      notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+      courtesyLine: emails.isNotEmpty && settings.courtesyLine
           ? courtesyLine(_start, locale: locale)
           : null,
     );
@@ -354,7 +357,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
         recipients: emails,
         locale: locale,
         repeats: _repeatsText(recurrence),
-        description: content.description,
+        description: content.describe(),
         notes: _dstNotes(),
       );
       if (!confirmed) return;
@@ -611,6 +614,22 @@ class _EventEditorPageState extends State<EventEditorPage> {
         controller: _link,
         decoration: InputDecoration(
           labelText: l.meetingLink,
+          border: const OutlineInputBorder(),
+        ),
+      ),
+      gap,
+      TextField(
+        controller: _notes,
+        keyboardType: TextInputType.multiline,
+        minLines: 3,
+        maxLines: 8,
+        decoration: InputDecoration(
+          labelText: l.notes,
+          helperText: (widget.editing?.notesFormatted ?? false)
+              ? l.notesFormatted
+              : null,
+          helperMaxLines: 4,
+          alignLabelWithHint: true,
           border: const OutlineInputBorder(),
         ),
       ),

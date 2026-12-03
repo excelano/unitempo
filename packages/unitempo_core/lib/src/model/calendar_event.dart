@@ -1,6 +1,8 @@
 // Author: David M. Anderson
 // Built with AI assistance (Claude, Anthropic)
 
+import '../time/format.dart';
+
 enum Response { accepted, tentative, declined }
 
 enum AttendeeStatus { needsAction, accepted, declined, tentative }
@@ -38,6 +40,8 @@ final class CalendarEvent {
     List<Attendee> attendees = const [],
     this.location,
     this.onlineMeetingUrl,
+    this.notes,
+    this.notesFormatted = false,
   }) : attendees = List.unmodifiable(attendees) {
     _checkTimes(startUtc, endUtc);
     if (allDay && !(_isMidnight(startUtc) && _isMidnight(endUtc))) {
@@ -95,6 +99,13 @@ final class CalendarEvent {
   final List<Attendee> attendees;
   final String? location, onlineMeetingUrl;
 
+  /// The description as [readDescription] gives it.
+  final String? notes;
+
+  /// True when the description has formatting the [notes] lose, so an edit
+  /// that changes them writes the words without it.
+  final bool notesFormatted;
+
   bool get isInvitation => userIsInvited && !userIsOrganizer;
   bool get awaitingAnswer => isInvitation && userResponse == null;
   bool get isPlain => userIsOrganizer && attendees.isEmpty;
@@ -132,6 +143,8 @@ final class CalendarEvent {
     attendees: attendees ?? this.attendees,
     location: location ?? this.location,
     onlineMeetingUrl: onlineMeetingUrl ?? this.onlineMeetingUrl,
+    notes: notes,
+    notesFormatted: notesFormatted,
   );
 }
 
@@ -156,7 +169,8 @@ final class EventContent {
     this.attendeeEmails = const [],
     this.location,
     this.onlineMeetingUrl,
-    this.description,
+    this.courtesyLine,
+    this.notes,
   }) {
     _checkTimes(startUtc, endUtc);
   }
@@ -164,5 +178,56 @@ final class EventContent {
   final String title;
   final DateTime startUtc, endUtc;
   final List<String> attendeeEmails;
-  final String? location, onlineMeetingUrl, description;
+  final String? location, onlineMeetingUrl, courtesyLine, notes;
+
+  /// The description to write: the courtesy line, the notes, then the
+  /// meeting link unless the notes hold it or the service keeps it in its
+  /// own field as [serviceLink]. The services have no field for a meeting
+  /// link they did not create, so the link goes under the description.
+  String? describe({String? serviceLink}) {
+    final link = onlineMeetingUrl;
+    final parts = [
+      ?courtesyLine,
+      ?notes,
+      if (link != null && link != serviceLink && !(notes ?? '').contains(link))
+        link,
+    ];
+    return parts.isEmpty ? null : parts.join('\n\n');
+  }
 }
+
+/// The notes in a stored description and its meeting link: [link], the
+/// one the service keeps in its own field, or else a link alone in the
+/// last paragraph, where [EventContent.describe] puts it. A courtesy line
+/// is not part of the notes.
+({String? notes, String? link}) readDescription(String? text, {String? link}) {
+  final paragraphs = [
+    for (final paragraph in _paragraphs(text))
+      if (!isCourtesyLine(paragraph)) paragraph,
+  ];
+  final last = paragraphs.lastOrNull;
+  if (last != null && (last == link || (link == null && _isLink(last)))) {
+    paragraphs.removeLast();
+    link = last;
+  }
+  return (
+    notes: paragraphs.isEmpty ? null : paragraphs.join('\n\n'),
+    link: link,
+  );
+}
+
+/// Whether [a] and [b] are the same paragraphs, whatever the blank lines
+/// and line endings between them.
+bool sameDescription(String? a, String? b) =>
+    _paragraphs(a).join('\n\n') == _paragraphs(b).join('\n\n');
+
+List<String> _paragraphs(String? text) => [
+  for (final paragraph
+      in (text ?? '').replaceAll('\r\n', '\n').split(_blankLine))
+    if (paragraph.trim().isNotEmpty) paragraph.trim(),
+];
+
+bool _isLink(String text) => _link.hasMatch(text);
+
+final _blankLine = RegExp(r'\n\s*\n');
+final _link = RegExp(r'^https?://\S+$');

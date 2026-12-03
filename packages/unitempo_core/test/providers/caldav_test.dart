@@ -407,13 +407,66 @@ void main() {
       title: title,
       startUtc: DateTime.utc(2026, 12, 3, hour),
       endUtc: DateTime.utc(2026, 12, 3, hour, 30),
-      description: 'Bring the numbers',
+      notes: 'Bring the numbers',
       attendeeEmails: ['ann@example.com', 'bob@example.com'],
     );
     await caldav.updateEvent(_meetingId, plan('Plan, renamed', 17));
     expect(sequence(), '2');
     await caldav.updateEvent(_meetingId, plan('Plan, renamed', 18));
     expect(sequence(), '3');
+  });
+
+  group('the description', () {
+    const stored =
+        'DESCRIPTION:Agenda:\\n1. Numbers\\n\\n\\nBring the draft.'
+        '\\n\\nhttps://meet.example.com/x\r\n';
+    FakeServer server() => FakeServer(schedules: true)
+      ..stored[_meetingPath] = _meeting.replaceFirst(
+        'SUMMARY:Plan\r\n',
+        'SUMMARY:Plan\r\n$stored',
+      );
+    EventContent content({String? notes, String? link}) => EventContent(
+      title: 'Plan, renamed',
+      startUtc: DateTime.utc(2026, 12, 3, 17),
+      endUtc: DateTime.utc(2026, 12, 3, 17, 30),
+      attendeeEmails: ['ann@example.com', 'bob@example.com'],
+      notes: notes,
+      onlineMeetingUrl: link,
+    );
+
+    test('gives the notes and the meeting link at its end', () async {
+      final meeting = await server().provider().getEvent(_meetingId);
+      expect(meeting.notes, 'Agenda:\n1. Numbers\n\nBring the draft.');
+      expect(meeting.onlineMeetingUrl, 'https://meet.example.com/x');
+    });
+
+    test('stays as written when an edit reads the same', () async {
+      final dav = server();
+      await dav.provider().updateEvent(
+        _meetingId,
+        content(
+          notes: 'Agenda:\n1. Numbers\n\nBring the draft.',
+          link: 'https://meet.example.com/x',
+        ),
+      );
+      expect(
+        IcalComponent.parse(
+          dav.stored[_meetingPath]!,
+        ).components.single.text('DESCRIPTION'),
+        'Agenda:\n1. Numbers\n\n\nBring the draft.\n\nhttps://meet.example.com/x',
+      );
+    });
+
+    test('is written again when the notes change', () async {
+      final dav = server();
+      await dav.provider().updateEvent(_meetingId, content(notes: 'Agenda'));
+      expect(
+        IcalComponent.parse(
+          dav.stored[_meetingPath]!,
+        ).components.single.text('DESCRIPTION'),
+        'Agenda',
+      );
+    });
   });
 
   group('a meeting cancelled on cPanel, which schedules but sends no '

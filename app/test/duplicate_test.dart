@@ -28,6 +28,10 @@ void main() {
     expect(_field(tester, 'Start (UTC)'), '2026-03-11T18:00Z');
     expect(find.text('120 min'), findsOneWidget);
     expect(_field(tester, 'Attendees (optional)'), 'ops@example.com');
+    expect(
+      _field(tester, 'Notes (optional)'),
+      'Freeze at 17:00 UTC. The rollback plan is in the runbook.',
+    );
     expect(find.text('Does not repeat'), findsOneWidget);
 
     await tester.tap(find.text('Preview and send'));

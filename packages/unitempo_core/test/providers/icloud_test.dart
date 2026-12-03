@@ -479,7 +479,7 @@ void main() {
               attendeeEmails: ['maria@example.com'],
               location: 'Room 4',
               onlineMeetingUrl: 'https://meet.example.com/x',
-              description: courtesyLine(start),
+              courtesyLine: courtesyLine(start),
             ),
             recurrence: UtcRecurrence(
               frequency: RecurrenceFrequency.weekly,
@@ -555,7 +555,7 @@ void main() {
             startUtc: DateTime.utc(2026, 12, 3, 17),
             endUtc: DateTime.utc(2026, 12, 3, 17, 30),
             attendeeEmails: ['Maria@example.com', 'lena@example.de'],
-            description: courtesyLine(DateTime.utc(2026, 12, 3, 17)),
+            courtesyLine: courtesyLine(DateTime.utc(2026, 12, 3, 17)),
           ),
         );
         expect(dav.last('PUT').headers['if-match'], '"e7"');
