@@ -80,8 +80,9 @@ typedef CopyRef = ({String id, int sequence});
 /// mail, as the organizer's event with the user's answer on it. Nothing it
 /// does sends anything to anyone.
 abstract interface class KeepsInvitationCopies {
-  /// The copy of the event with [uid] in any of the user's calendars.
-  Future<CopyRef?> findCopy(String uid);
+  /// The copy of [invitation]'s event in any of the user's calendars: an
+  /// event with its UID that carries an organizer.
+  Future<CopyRef?> findCopy(ReceivedInvitation invitation);
 
   /// Writes [invitation] to [calendarId] with [response] on [attendee].
   Future<void> saveCopy(

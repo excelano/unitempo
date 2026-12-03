@@ -2083,7 +2083,7 @@ class _Keeper implements CalendarProvider, KeepsInvitationCopies {
       const [];
 
   @override
-  Future<CopyRef?> findCopy(String uid) async => null;
+  Future<CopyRef?> findCopy(ReceivedInvitation invitation) async => null;
 
   @override
   Future<void> saveCopy(
@@ -2101,7 +2101,7 @@ class _Keeper implements CalendarProvider, KeepsInvitationCopies {
 /// A [_Keeper] holding a weekly copy, which a cancellation reaches.
 class _KeptSeries extends _Keeper {
   @override
-  Future<CopyRef?> findCopy(String uid) async =>
+  Future<CopyRef?> findCopy(ReceivedInvitation invitation) async =>
       (id: 'home/series.ics', sequence: 0);
 
   @override

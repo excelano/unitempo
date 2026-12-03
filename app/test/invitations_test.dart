@@ -56,10 +56,14 @@ class CopyKeeper implements CalendarProvider, KeepsInvitationCopies {
       const [];
 
   @override
-  Future<CopyRef?> findCopy(String uid) async => switch (copies[uid]) {
-    (final inv, _)? => (id: 'copy/$uid', sequence: inv.sequence),
-    null => null,
-  };
+  Future<CopyRef?> findCopy(ReceivedInvitation invitation) async =>
+      switch (copies[invitation.uid]) {
+        (final inv, _)? => (
+          id: 'copy/${invitation.uid}',
+          sequence: inv.sequence,
+        ),
+        null => null,
+      };
 
   @override
   Future<void> saveCopy(

@@ -144,7 +144,7 @@ class Invitations extends ChangeNotifier {
       return (kind: kind, invitation: invitation, event: event);
     }
 
-    if (await store.findCopy(invitation.uid) case (final keeper, final ref)?) {
+    if (await store.findCopy(invitation) case (final keeper, final ref)?) {
       Future<CalendarEvent> copy() => keeper.copyEvent(ref.id, occurrence: rid);
       if (cancel) {
         await keeper.cancelCopy(ref.id, invitation);

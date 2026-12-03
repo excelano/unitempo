@@ -947,8 +947,10 @@ void main() {
           '$_homeId/${Uri.encodeComponent('040000008200E00074C5B7101A82E008.ics')}';
       late FakeDav dav;
       String? stored;
+      String? homeEvents;
       setUp(() {
         stored = null;
+        homeEvents = null;
         dav = FakeDav(
           withHome({
             'GET $href': (_) => stored == null
@@ -958,9 +960,21 @@ void main() {
               stored = r.body;
               return (201, '', const {});
             },
+            'REPORT $_home': (_) =>
+                (207, _multistatus(homeEvents ?? ''), const {}),
           }),
         );
       });
+      final invitation = ReceivedInvitation.parse(file('REQUEST', event()));
+      String saved(List<String> lines) => _ics(lines);
+      final organized = ['BEGIN:VEVENT', ...event(sequence: 1), 'END:VEVENT'];
+      final imported = [
+        'BEGIN:VEVENT',
+        for (final line in event(sequence: 1))
+          if (!line.startsWith('ORGANIZER') && !line.startsWith('ATTENDEE'))
+            line,
+        'END:VEVENT',
+      ];
       IcalComponent copy() => IcalComponent.parse(
         stored!,
       ).components.firstWhere((c) => c.name == 'VEVENT');
@@ -969,10 +983,7 @@ void main() {
         'an accepted invitation is saved as Apple\'s apps save it',
         () async {
           final icloud = dav.provider();
-          expect(
-            await icloud.findCopy('040000008200E00074C5B7101A82E008'),
-            isNull,
-          );
+          expect(await icloud.findCopy(invitation), isNull);
           await icloud.saveCopy(
             _home,
             ReceivedInvitation.parse(file('REQUEST', event())),
@@ -989,9 +1000,7 @@ void main() {
           expect(me.params['PARTSTAT'], 'ACCEPTED');
           expect(me.params['SCHEDULE-AGENT'], 'NONE');
           expect(me.params.containsKey('RSVP'), isFalse);
-          final found = await icloud.findCopy(
-            '040000008200E00074C5B7101A82E008',
-          );
+          final found = await icloud.findCopy(invitation);
           expect(found?.id, copyId);
           expect(found?.sequence, 0);
           final read = await icloud.getEvent(copyId);
@@ -1000,6 +1009,84 @@ void main() {
           expect(read.startUtc, DateTime.utc(2026, 12, 10, 15));
         },
       );
+
+      test('a copy another app saved under its own name is found by its UID, '
+          'among the events around the invitation\'s time', () async {
+        homeEvents = _dataResponse('${_home}A1B2.ics', saved(organized));
+        final found = await dav.provider().findCopy(invitation);
+        expect(found, (id: '$_homeId/A1B2.ics', sequence: 1));
+        final report = dav.last('REPORT').body;
+        expect(report, contains('start="20261209T150000Z"'));
+        expect(report, contains('end="20261211T160000Z"'));
+      });
+
+      test('the invitation imported as a plain event is no copy, and the '
+          'answer takes its place', () async {
+        homeEvents = _dataResponse(
+          '${_home}import.ics',
+          saved(imported),
+          etag: '"i1"',
+        );
+        dav.routes['DELETE ${_home}import.ics'] = (_) => (204, '', const {});
+        final icloud = dav.provider();
+        expect(await icloud.findCopy(invitation), isNull);
+        await icloud.saveCopy(
+          _home,
+          invitation,
+          Response.accepted,
+          'me@work.example',
+        );
+        final delete = dav.last('DELETE');
+        expect(delete.url.path, '${_home}import.ics');
+        expect(delete.headers['if-match'], '"i1"');
+        final put = dav.last('PUT');
+        expect(put.url.path, href);
+        expect(put.headers['if-none-match'], '*');
+        expect(
+          dav.requests.indexOf(delete),
+          lessThan(dav.requests.indexOf(put)),
+        );
+        expect(copy().property('ORGANIZER'), isNotNull);
+        expect(copy().property('ATTENDEE')!.params['PARTSTAT'], 'ACCEPTED');
+      });
+
+      test('the invitation imported into another calendar leaves it for '
+          'the answer in the calendar chosen', () async {
+        const work = '/1/calendars/work/';
+        dav.routes.addAll({
+          'PROPFIND /1/calendars/': (_) => (
+            207,
+            _multistatus(
+              _calendarResponse(_home, 'Home') +
+                  _calendarResponse(work, 'Work'),
+            ),
+            const {},
+          ),
+          'REPORT $work': (_) => (
+            207,
+            _multistatus(
+              _dataResponse('${work}import.ics', saved(imported), etag: '"i1"'),
+            ),
+            const {},
+          ),
+          'DELETE ${work}import.ics': (_) => (204, '', const {}),
+        });
+        await dav.provider().saveCopy(
+          _home,
+          invitation,
+          Response.accepted,
+          'me@work.example',
+        );
+        expect(stored, isNotNull);
+        expect(dav.last('PUT').headers['if-none-match'], '*');
+        final delete = dav.last('DELETE');
+        expect(delete.url.path, '${work}import.ics');
+        expect(delete.headers['if-match'], '"i1"');
+        expect(
+          dav.requests.indexOf(delete),
+          lessThan(dav.requests.indexOf(dav.last('PUT'))),
+        );
+      });
 
       test('an answer from an address not invited is added as its own '
           'attendee', () async {

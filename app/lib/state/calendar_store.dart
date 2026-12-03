@@ -254,10 +254,12 @@ class CalendarStore extends ChangeNotifier {
     _mailedAnswers.remove(key);
   }
 
-  /// The copy of the event with [uid] in any calendar, and its keeper.
-  Future<(KeepsInvitationCopies, CopyRef)?> findCopy(String uid) async {
+  /// The copy of [invitation]'s event in any calendar, and its keeper.
+  Future<(KeepsInvitationCopies, CopyRef)?> findCopy(
+    ReceivedInvitation invitation,
+  ) async {
     for (final p in _providers.whereType<KeepsInvitationCopies>()) {
-      if (await p.findCopy(uid) case final copy?) return (p, copy);
+      if (await p.findCopy(invitation) case final copy?) return (p, copy);
     }
     return null;
   }

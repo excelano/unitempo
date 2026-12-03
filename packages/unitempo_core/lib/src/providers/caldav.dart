@@ -383,24 +383,17 @@ class CalDavCalendarProvider
   }
 
   @override
-  Future<CopyRef?> findCopy(String uid) async {
-    final account = await _discover();
-    for (final calendar in await _calendars()) {
-      if (!calendar.writable) continue;
-      final ref = _Ref(calendar.path, '$uid.ics');
-      try {
-        final (data, _) = await _get(account, ref);
-        return (
-          id: ref.id,
-          sequence: _sequence(_master(IcalComponent.parse(data))),
-        );
-      } on ProviderException catch (e) {
-        if (e.statusCode != 404) rethrow;
-      }
+  Future<CopyRef?> findCopy(ReceivedInvitation invitation) async {
+    final stored = await _withUid(invitation);
+    if (stored == null || _master(stored.ics).property('ORGANIZER') == null) {
+      return null;
     }
-    return null;
+    return (id: stored.ref.id, sequence: _sequence(_master(stored.ics)));
   }
 
+  /// Writes the copy as `<UID>.ics`, in place of the invitation's event
+  /// when it is already in a calendar as a plain event, so the meeting is
+  /// there once and its later updates find the copy by name.
   @override
   Future<void> saveCopy(
     String calendarId,
@@ -421,14 +414,76 @@ class CalDavCalendarProvider
     for (final vevent in copy.components.where((c) => c.name == 'VEVENT')) {
       _keepToSelf(vevent, attendee, response);
     }
-    final ref = _Ref(calendarId, '${invitation.uid}.ics');
+    if (await _withUid(invitation) case final imported?) {
+      await _send(
+        'DELETE',
+        account.home.resolve(imported.ref.path),
+        headers: {'if-match': ?imported.etag},
+      );
+    }
     await _send(
       'PUT',
-      account.home.resolve(ref.path),
+      account.home.resolve(_Ref(calendarId, '${invitation.uid}.ics').path),
       body: copy.encode(),
       contentType: 'text/calendar; charset=utf-8',
       headers: {'if-none-match': '*'},
     );
+  }
+
+  /// The event with [invitation]'s UID in a writable calendar, under any
+  /// name: the name Unitempo gives its copies first, then the events around
+  /// the invitation's time. iCloud cannot be asked for a UID: it answered a
+  /// calendar-query on UID with 412 (2026-12-03).
+  Future<({_Ref ref, IcalComponent ics, String? etag})?> _withUid(
+    ReceivedInvitation invitation,
+  ) async {
+    final account = await _discover();
+    final writable = [
+      for (final calendar in await _calendars())
+        if (calendar.writable) calendar,
+    ];
+    for (final calendar in writable) {
+      final ref = _Ref(calendar.path, '${invitation.uid}.ics');
+      try {
+        final (data, etag) = await _get(account, ref);
+        return (ref: ref, ics: IcalComponent.parse(data), etag: etag);
+      } on ProviderException catch (e) {
+        if (e.statusCode != 404) rethrow;
+      }
+    }
+    const day = Duration(days: 1);
+    final range =
+        'start="${icalUtc(invitation.startUtc.subtract(day))}" '
+        'end="${icalUtc(invitation.endUtc.add(day))}"';
+    for (final calendar in writable) {
+      final response = await _send(
+        'REPORT',
+        account.home.resolve(calendar.path),
+        depth: '1',
+        body:
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<c:calendar-query xmlns:d="DAV:" xmlns:c="$_caldavNs">'
+            '<d:prop><d:getetag/><c:calendar-data/></d:prop><c:filter>'
+            '<c:comp-filter name="VCALENDAR"><c:comp-filter name="VEVENT">'
+            '<c:time-range $range/></c:comp-filter></c:comp-filter>'
+            '</c:filter></c:calendar-query>',
+      );
+      for (final item in _multistatus(response.body)) {
+        final data = _prop(item, 'calendar-data', _caldavNs)?.innerText;
+        if (data == null || data.trim().isEmpty) continue;
+        final ics = IcalComponent.parse(data);
+        if (ics.components.any(
+          (c) => c.name == 'VEVENT' && c.text('UID') == invitation.uid,
+        )) {
+          return (
+            ref: _Ref(calendar.path, _lastSegment(item.href)),
+            ics: ics,
+            etag: _prop(item, 'getetag', _davNs)?.innerText,
+          );
+        }
+      }
+    }
+    return null;
   }
 
   @override
