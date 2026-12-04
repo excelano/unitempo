@@ -3,7 +3,9 @@
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:unitempo/state/calendar_store.dart';
 import 'package:unitempo/ui/editor/event_editor_page.dart';
+import 'package:unitempo_core/unitempo_core.dart';
 
 import 'harness.dart';
 
@@ -71,4 +73,370 @@ void main() {
     expect(find.text('Edit this occurrence'), findsNothing);
     expect(find.text('Edit series'), findsNothing);
   });
+
+  group('the series editor', () {
+    final weekly = UtcRecurrence(
+      frequency: RecurrenceFrequency.weekly,
+      interval: 2,
+      weekdays: {DateTime.tuesday, DateTime.thursday},
+      count: 6,
+    );
+
+    testWidgets('fills the repeat fields and the start from the series', (
+      tester,
+    ) async {
+      await _openSeries(
+        tester,
+        _Account(
+          SeriesRule(
+            startUtc: DateTime.utc(2026, 12, 15, 16),
+            endUtc: DateTime.utc(2026, 12, 15, 17),
+            recurrence: weekly,
+          ),
+        ),
+      );
+      expect(find.text('Edit series'), findsOneWidget);
+      expect(find.text('Weekly'), findsOneWidget);
+      expect(_field(tester, 'Start (UTC)'), '2026-12-15T16:00Z');
+      expect(find.text('60 min'), findsOneWidget);
+      expect(_selectedDays(tester), {'Tue', 'Thu'});
+      expect(find.widgetWithText(TextField, '2'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '6'), findsOneWidget);
+    });
+
+    testWidgets('holds a zoned series at the opened occurrence\'s UTC time '
+        'on its first date', (tester) async {
+      await _openSeries(
+        tester,
+        _Account(
+          SeriesRule(
+            startUtc: DateTime.utc(2026, 7, 6, 14),
+            endUtc: DateTime.utc(2026, 7, 6, 15),
+            recurrence: UtcRecurrence(
+              frequency: RecurrenceFrequency.weekly,
+              weekdays: {DateTime.monday},
+            ),
+            zone: 'America/Chicago',
+          ),
+        ),
+        occurrenceStart: DateTime.utc(2026, 12, 14, 15),
+      );
+      expect(_field(tester, 'Start (UTC)'), '2026-07-06T15:00Z');
+    });
+
+    testWidgets('saves a title change as content and a time change as a '
+        'retime with the rule', (tester) async {
+      final account = _Account(
+        SeriesRule(
+          startUtc: DateTime.utc(2026, 12, 15, 16),
+          endUtc: DateTime.utc(2026, 12, 15, 17),
+          recurrence: weekly,
+        ),
+      );
+      await _openSeries(tester, account);
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Plan B');
+      await _save(tester);
+      expect(account.updated.single.retimed, isFalse);
+      expect(account.updated.single.content.title, 'Plan B');
+
+      await _openSeries(tester, account, pumped: true);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Start (UTC)'),
+        '2026-12-15T18:00Z',
+      );
+      await _save(tester);
+      final edit = account.updated.last;
+      expect(edit.retimed, isTrue);
+      expect(edit.content.startUtc, DateTime.utc(2026, 12, 15, 18));
+      expect(edit.recurrence!.toRrule(), weekly.toRrule());
+    });
+
+    testWidgets('says a time change fixes a zoned series in UTC, and a title '
+        'change does not', (tester) async {
+      await _openSeries(
+        tester,
+        _Account(
+          SeriesRule(
+            startUtc: DateTime.utc(2026, 12, 15, 16),
+            endUtc: DateTime.utc(2026, 12, 15, 17),
+            recurrence: UtcRecurrence(
+              frequency: RecurrenceFrequency.weekly,
+              weekdays: {DateTime.tuesday},
+            ),
+            zone: 'America/Chicago',
+          ),
+        ),
+      );
+      await tester.enterText(find.widgetWithText(TextField, 'Title'), 'Plan B');
+      await tester.pumpAndSettle();
+      expect(find.textContaining('fixes this series in UTC'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Start (UTC)'),
+        '2026-12-15T17:00Z',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Saving fixes this series in UTC. In America/Chicago it will show '
+          'at 12:00 instead of 11:00 from Tue 16 Mar 2027.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('locks the time of a zoned series with a rule it cannot '
+        'write', (tester) async {
+      await _openSeries(
+        tester,
+        _Account(
+          SeriesRule(
+            startUtc: DateTime.utc(2026, 12, 15, 16),
+            endUtc: DateTime.utc(2026, 12, 15, 17),
+            recurrence: null,
+            zone: 'America/Chicago',
+          ),
+        ),
+      );
+      expect(
+        tester
+            .widget<TextField>(find.widgetWithText(TextField, 'Start (UTC)'))
+            .enabled,
+        isFalse,
+      );
+      expect(_button(tester, Icons.event), isNull);
+      expect(_button(tester, Icons.schedule), isNull);
+      expect(
+        tester
+            .widget<DropdownButtonFormField<int>>(
+              find.byType(DropdownButtonFormField<int>),
+            )
+            .onChanged,
+        isNull,
+      );
+      expect(
+        find.text(
+          "This series follows America/Chicago. Its time can't be changed "
+          'here.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('rule set in another app'), findsOneWidget);
+    });
+
+    testWidgets('lets the time of day of a UTC series with a rule it cannot '
+        'write change, not its date', (tester) async {
+      await _openSeries(
+        tester,
+        _Account(
+          SeriesRule(
+            startUtc: DateTime.utc(2026, 12, 15, 16),
+            endUtc: DateTime.utc(2026, 12, 15, 17),
+            recurrence: null,
+          ),
+        ),
+      );
+      expect(_button(tester, Icons.event), isNull);
+      expect(_button(tester, Icons.schedule), isNotNull);
+      expect(
+        tester
+            .widget<DropdownButtonFormField<int>>(
+              find.byType(DropdownButtonFormField<int>),
+            )
+            .onChanged,
+        isNotNull,
+      );
+      expect(find.text('Repeat'), findsNothing);
+      expect(
+        find.text(
+          "Repeats by a rule set in another app. Its days can't be changed "
+          'here.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('starts on the first date of the new weekdays', (tester) async {
+      final account = _Account(
+        SeriesRule(
+          startUtc: DateTime.utc(2026, 12, 15, 16),
+          endUtc: DateTime.utc(2026, 12, 15, 17),
+          recurrence: UtcRecurrence(
+            frequency: RecurrenceFrequency.weekly,
+            weekdays: {DateTime.tuesday},
+          ),
+        ),
+      );
+      await _openSeries(tester, account);
+      await tester.tap(find.widgetWithText(FilterChip, 'Tue'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilterChip, 'Thu'));
+      await tester.pumpAndSettle();
+      await _save(tester);
+      final edit = account.updated.single;
+      expect(edit.content.startUtc, DateTime.utc(2026, 12, 17, 16));
+      expect(edit.recurrence!.weekdays, {DateTime.thursday});
+    });
+
+    testWidgets('previews the update with the cancellations sent again and '
+        'says changed occurrences go back', (tester) async {
+      final account = _Account(
+        SeriesRule(
+          startUtc: DateTime.utc(2026, 12, 15, 16),
+          endUtc: DateTime.utc(2026, 12, 15, 17),
+          recurrence: UtcRecurrence(
+            frequency: RecurrenceFrequency.weekly,
+            weekdays: {DateTime.tuesday},
+          ),
+          cancelled: {DateTime.utc(2026, 12, 22, 16)},
+          changed: {DateTime.utc(2026, 12, 29, 16)},
+        ),
+        attendees: ['maria@example.com'],
+      );
+      await _openSeries(tester, account);
+      expect(find.textContaining('goes back to the series'), findsNothing);
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Start (UTC)'),
+        '2026-12-15T17:00Z',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text('1 occurrence changed on its own goes back to the series.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Preview and send'));
+      await tester.pumpAndSettle();
+      expect(find.text('Send this update?'), findsOneWidget);
+      expect(
+        find.text(
+          'Attendees also get the cancellation of 1 occurrence cancelled '
+          'earlier.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.textContaining('instead of'), findsWidgets);
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(account.updated.single.retimed, isTrue);
+      expect(account.cancelled, [DateTime.utc(2026, 12, 22, 17)]);
+    });
+  });
+}
+
+String _field(WidgetTester tester, String label) => tester
+    .widget<TextField>(find.widgetWithText(TextField, label))
+    .controller!
+    .text;
+
+Set<String> _selectedDays(WidgetTester tester) => {
+  for (final chip in tester.widgetList<FilterChip>(find.byType(FilterChip)))
+    if (chip.selected) (chip.label as Text).data!,
+};
+
+VoidCallback? _button(WidgetTester tester, IconData icon) => tester
+    .widget<IconButton>(find.widgetWithIcon(IconButton, icon).first)
+    .onPressed;
+
+Future<void> _save(WidgetTester tester) async {
+  await tester.tap(find.text('Save'));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _openSeries(
+  WidgetTester tester,
+  _Account account, {
+  DateTime? occurrenceStart,
+  bool pumped = false,
+}) async {
+  if (!pumped) await pumpApp(tester, store: CalendarStore([account]));
+  final start =
+      occurrenceStart ?? account.rule.startUtc.add(const Duration(days: 14));
+  final occurrence = CalendarEvent(
+    providerId: 'plan@$start',
+    accountId: 'me',
+    calendarId: 'work',
+    seriesId: 'plan',
+    title: account.master.title,
+    startUtc: start,
+    endUtc: start.add(account.master.duration),
+    userIsOrganizer: true,
+    attendees: account.master.attendees,
+  );
+  tester
+      .state<NavigatorState>(find.byType(Navigator).first)
+      .push(
+        MaterialPageRoute<bool>(
+          builder: (_) => EventEditorPage(
+            start: account.rule.startUtc,
+            editing: account.master,
+            occurrence: occurrence,
+            series: account.rule,
+          ),
+        ),
+      );
+  await tester.pumpAndSettle();
+}
+
+/// An account holding one series the user organizes, recording what it is
+/// asked to change.
+class _Account implements CalendarProvider, EditsSeries {
+  _Account(this.rule, {List<String> attendees = const []})
+    : master = CalendarEvent(
+        providerId: 'plan',
+        accountId: 'me',
+        calendarId: 'work',
+        title: 'Plan',
+        startUtc: rule.startUtc,
+        endUtc: rule.endUtc,
+        userIsOrganizer: true,
+        attendees: [
+          for (final email in attendees)
+            Attendee(email: email, status: AttendeeStatus.accepted),
+        ],
+      );
+
+  final SeriesRule rule;
+  final CalendarEvent master;
+  final updated = <SeriesEdit>[];
+  final cancelled = <DateTime>[];
+
+  @override
+  String get accountId => 'me';
+
+  @override
+  bool get keepsCancelledOnRetime => false;
+
+  @override
+  Future<List<Calendar>> listCalendars() async => [
+    Calendar(id: 'work', accountId: 'me', name: 'Work', writable: true),
+  ];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(
+    DateTime fromUtc,
+    DateTime toUtc,
+  ) async => const [];
+
+  @override
+  Future<CalendarEvent> getEvent(String id) async => master;
+
+  @override
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async =>
+      rule;
+
+  @override
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) async {
+    updated.add(edit);
+    return master;
+  }
+
+  @override
+  Future<void> cancelOccurrence(
+    String seriesId,
+    DateTime occurrenceStartUtc,
+  ) async {
+    cancelled.add(occurrenceStartUtc);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

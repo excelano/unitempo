@@ -25,7 +25,8 @@ const _maxCounterpartZones = 3;
 final _emailPattern = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
 /// Creates an event at [start], or edits [editing], which the user
-/// organizes and which is not part of a series.
+/// organizes: a single event, one occurrence, or with [series] the series
+/// [occurrence] belongs to.
 class EventEditorPage extends StatefulWidget {
   const EventEditorPage({
     super.key,
@@ -57,7 +58,7 @@ class EventEditorPage extends StatefulWidget {
 class _EventEditorPageState extends State<EventEditorPage> {
   late final _source = widget.editing ?? widget.copying;
   late final _title = TextEditingController(text: _source?.title);
-  late final _startText = TextEditingController(text: formatIso(widget.start));
+  late final _startText = TextEditingController(text: formatIso(_start));
   late final _attendees = TextEditingController(
     text: (_source?.userIsOrganizer ?? false)
         ? _source!.attendees.map((a) => a.email).join(', ')
@@ -69,9 +70,14 @@ class _EventEditorPageState extends State<EventEditorPage> {
   late final _interval = TextEditingController(text: '1');
   late final _count = TextEditingController(text: '10');
 
-  late DateTime _start = widget.start;
+  late DateTime _start = _firstStart();
   String? _startError;
-  late int _minutes = (_source?.duration ?? widget.length)?.inMinutes ?? 60;
+  late int _minutes =
+      (switch (widget.series) {
+        final s? => s.endUtc.difference(s.startUtc),
+        null => _source?.duration ?? widget.length,
+      })?.inMinutes ??
+      60;
   RecurrenceFrequency? _frequency;
   late Set<int> _weekdays = {_start.weekday};
   var _end = _SeriesEnd.never;
@@ -85,7 +91,58 @@ class _EventEditorPageState extends State<EventEditorPage> {
   var _conflicts = <CalendarEvent>[];
   var _conflictCheck = 0;
 
+  late final (DateTime, int, String?) _seriesTiming;
+
   bool get _editing => widget.editing != null;
+
+  bool get _ruleElsewhere =>
+      widget.series != null && widget.series!.recurrence == null;
+
+  bool get _timeLocked => _ruleElsewhere && widget.series!.zoned;
+
+  (DateTime, int, String?) get _timing =>
+      (_start, _minutes, _validRecurrence?.toRrule());
+
+  bool get _retimes => widget.series != null && _timing != _seriesTiming;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.series?.recurrence case final r?) {
+      _frequency = r.frequency;
+      _interval.text = '${r.interval}';
+      if (r.weekdays.isNotEmpty) _weekdays = {...r.weekdays};
+      if (r.count case final n?) {
+        _end = _SeriesEnd.count;
+        _count.text = '$n';
+      }
+      if (r.untilUtc case final until?) {
+        _end = _SeriesEnd.until;
+        _untilDay = _lastDay(until);
+      }
+    }
+    _seriesTiming = _timing;
+  }
+
+  DateTime _firstStart() {
+    final series = widget.series;
+    final occurrence = widget.occurrence;
+    if (series == null) return widget.start;
+    if (series.zone case final zone?
+        when occurrence != null && series.recurrence != null) {
+      return series.startUtc.add(
+        localTime(series.startUtc, zone).offset -
+            localTime(occurrence.startUtc, zone).offset,
+      );
+    }
+    return series.startUtc;
+  }
+
+  DateTime _lastDay(DateTime until) {
+    final day = DateTime.utc(until.year, until.month, until.day);
+    final last = day.add(Duration(hours: _start.hour, minutes: _start.minute));
+    return last.isAfter(until) ? addDays(day, -1) : day;
+  }
 
   bool get _inSeries =>
       widget.series != null || widget.editing?.seriesId != null;
@@ -184,8 +241,58 @@ class _EventEditorPageState extends State<EventEditorPage> {
   List<DateTime> _occurrences(Duration window) {
     final r = _validRecurrence;
     if (r == null) return [_start];
-    final end = _start.add(window);
-    return r.occurrences(_start).takeWhile((t) => t.isBefore(end)).toList();
+    final now = AppScope.of(context).nowUtc();
+    final from = widget.series != null && now.isAfter(_start) ? now : _start;
+    final end = from.add(window);
+    final starts = r
+        .occurrences(_start)
+        .skipWhile((t) => t.isBefore(from))
+        .takeWhile((t) => t.isBefore(end))
+        .toList();
+    return starts.isEmpty ? [_start] : starts;
+  }
+
+  String? _fixesInUtc(BuildContext context) {
+    final series = widget.series;
+    if (series?.zone == null || series!.recurrence == null || !_retimes) {
+      return null;
+    }
+    final zone = series.zone!;
+    final change = seriesOffsetChanges(
+      _occurrences(_noteWindow),
+      zone,
+    ).firstOrNull;
+    if (change == null) return null;
+    String wall(Duration offset) => formatClock(change.atUtc.add(offset));
+    return context.l10n.seriesFixesInUtc(
+      zone,
+      wall(change.after),
+      wall(change.before),
+      formatDate(change.atUtc, locale: context.timeLocale),
+    );
+  }
+
+  int _recancelled(CalendarStore store, DateTime newStartUtc) {
+    final series = widget.series;
+    if (series == null ||
+        !_retimes ||
+        store.keepsCancelled(widget.occurrence!)) {
+      return 0;
+    }
+    return cancelledAfterRetime(
+      series.cancelled,
+      rule: _validRecurrence ?? series.recurrence,
+      oldStartUtc: series.startUtc,
+      newStartUtc: newStartUtc,
+    ).length;
+  }
+
+  DateTime _nextOnWeekdays(DateTime start) {
+    var day = start;
+    while (!_weekdays.contains(day.weekday)) {
+      day = addDays(day, 1);
+    }
+    return day;
   }
 
   void _setStart(DateTime start, {bool fromText = false}) {
@@ -272,7 +379,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
       _conflicts = conflictsWith(
         [
           for (final e in events)
-            if (settings.shows(e.accountId, e.calendarId)) e,
+            if (settings.shows(e.accountId, e.calendarId) &&
+                (widget.series == null ||
+                    e.seriesId != widget.occurrence?.seriesId))
+              e,
         ],
         starts,
         length,
@@ -328,6 +438,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
     final emails = _emails;
     final recurrence = _validRecurrence;
     final editing = widget.editing;
+    final series = widget.series;
     final moving = editing != null && _calendarId != editing.calendarId;
     final reinvites = moving && !store.movesAsItself(editing, _calendarId!);
     final content = EventContent(
@@ -342,6 +453,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
           ? courtesyLine(_start, locale: locale)
           : null,
     );
+    final recancelled = _recancelled(store, content.startUtc);
     if (emails.isNotEmpty) {
       final confirmed = await showSendPreview(
         context,
@@ -351,7 +463,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
             ? SendKind.update
             : SendKind.invitation,
         explanation: !moving
-            ? null
+            ? (recancelled > 0
+                  ? context.l10n.previewRecancel(recancelled)
+                  : null)
             : reinvites
             ? context.l10n.previewMoveExplained(
                 store.calendar(_calendarId!)!.name,
@@ -375,7 +489,15 @@ class _EventEditorPageState extends State<EventEditorPage> {
     setState(() => _saving = true);
     final saved = await attempt(
       context,
-      () => moving
+      () => series != null
+          ? store.updateSeries(
+              widget.occurrence!,
+              _retimes
+                  ? SeriesEdit.retimed(content, recurrence: recurrence)
+                  : SeriesEdit.content(content),
+              before: series,
+            )
+          : moving
           ? store.move(editing, _calendarId!, content)
           : editing != null
           ? store.update(editing, content)
@@ -429,7 +551,13 @@ class _EventEditorPageState extends State<EventEditorPage> {
         autofocus: true,
         child: Scaffold(
           appBar: AppBar(
-            title: Text(_editing ? l.editEvent : l.newEvent),
+            title: Text(
+              widget.series != null
+                  ? l.editSeries
+                  : _editing
+                  ? l.editEvent
+                  : l.newEvent,
+            ),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: 12),
@@ -512,6 +640,8 @@ class _EventEditorPageState extends State<EventEditorPage> {
           Expanded(
             child: TextField(
               controller: _startText,
+              enabled: !_timeLocked,
+              readOnly: _ruleElsewhere,
               decoration: InputDecoration(
                 labelText: l.startUtc,
                 helperText: l.startHelp,
@@ -526,13 +656,13 @@ class _EventEditorPageState extends State<EventEditorPage> {
           const SizedBox(width: 8),
           IconButton.outlined(
             tooltip: l.pickDate,
-            onPressed: _pickDate,
+            onPressed: _ruleElsewhere ? null : _pickDate,
             icon: const Icon(Icons.event),
           ),
           const SizedBox(width: 4),
           IconButton.outlined(
             tooltip: l.pickTime,
-            onPressed: _pickTime,
+            onPressed: _timeLocked ? null : _pickTime,
             icon: const Icon(Icons.schedule),
           ),
         ],
@@ -548,10 +678,12 @@ class _EventEditorPageState extends State<EventEditorPage> {
           for (final m in durations)
             DropdownMenuItem(value: m, child: Text(l.minutes(m))),
         ],
-        onChanged: (m) {
-          setState(() => _minutes = m!);
-          _checkConflicts();
-        },
+        onChanged: _timeLocked
+            ? null
+            : (m) {
+                setState(() => _minutes = m!);
+                _checkConflicts();
+              },
       ),
       gap,
       if (!_canInvite)
@@ -590,6 +722,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
       if (!_editing || widget.series != null) ...[
         gap,
         ..._repeatFields(context, locale),
+        ..._seriesNotes(context),
       ],
       gap,
       DropdownButtonFormField<String>(
@@ -646,8 +779,34 @@ class _EventEditorPageState extends State<EventEditorPage> {
     ];
   }
 
+  List<Widget> _seriesNotes(BuildContext context) {
+    final series = widget.series;
+    if (series == null) return const [];
+    final style = Theme.of(context).textTheme.bodySmall;
+    return [
+      for (final note in [
+        if (_timeLocked) context.l10n.seriesZonedLocked(series.zone!),
+        ?_fixesInUtc(context),
+        if (_retimes && series.changed.isNotEmpty)
+          context.l10n.seriesChangedReset(series.changed.length),
+      ])
+        Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(note, style: style),
+        ),
+    ];
+  }
+
   List<Widget> _repeatFields(BuildContext context, TimeLocale locale) {
     final l = context.l10n;
+    if (_ruleElsewhere) {
+      return [
+        Text(
+          l.seriesRuleElsewhere,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ];
+    }
     final frequency = _frequency;
     return [
       DropdownButtonFormField<RecurrenceFrequency?>(
@@ -657,7 +816,8 @@ class _EventEditorPageState extends State<EventEditorPage> {
           border: const OutlineInputBorder(),
         ),
         items: [
-          DropdownMenuItem(value: null, child: Text(l.repeatNone)),
+          if (widget.series == null)
+            DropdownMenuItem(value: null, child: Text(l.repeatNone)),
           DropdownMenuItem(
             value: RecurrenceFrequency.daily,
             child: Text(l.repeatDaily),
@@ -713,12 +873,17 @@ class _EventEditorPageState extends State<EventEditorPage> {
                 FilterChip(
                   label: Text(locale.shortWeekday(d)),
                   selected: _weekdays.contains(d),
-                  onSelected: d == _start.weekday
+                  onSelected: d == _start.weekday && widget.series == null
                       ? null
                       : (on) {
                           setState(
                             () => on ? _weekdays.add(d) : _weekdays.remove(d),
                           );
+                          if (widget.series != null &&
+                              _weekdays.isNotEmpty &&
+                              !_weekdays.contains(_start.weekday)) {
+                            _setStart(_nextOnWeekdays(_start));
+                          }
                           _checkConflicts();
                         },
                 ),

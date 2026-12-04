@@ -389,6 +389,48 @@
   "save": "Save",
   "send": "Send",
   "seriesInvalid": "Enter an interval and an end of at least 1.",
+  "seriesRuleElsewhere": "Repeats by a rule set in another app. Its days can't be changed here.",
+  "seriesZonedLocked": "This series follows {zone}. Its time can't be changed here.",
+  "@seriesZonedLocked": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesFixesInUtc": "Saving fixes this series in UTC. In {zone} it will show at {newLocal} instead of {oldLocal} from {date}.",
+  "@seriesFixesInUtc": {
+    "placeholders": {
+      "zone": {
+        "type": "String"
+      },
+      "newLocal": {
+        "type": "String"
+      },
+      "oldLocal": {
+        "type": "String"
+      },
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "seriesChangedReset": "{count, plural, =1{1 occurrence changed on its own goes back to the series.} other{{count} occurrences changed on their own go back to the series.}}",
+  "@seriesChangedReset": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "previewRecancel": "{count, plural, =1{Attendees also get the cancellation of 1 occurrence cancelled earlier.} other{Attendees also get the cancellation of {count} occurrences cancelled earlier.}}",
+  "@previewRecancel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "settings": "Settings",
   "returnToApp": "Return to Unitempo",
   "showShortcuts": "Show this list",
