@@ -423,9 +423,6 @@ class _Account implements CalendarProvider, EditsSeries {
   String get accountId => 'me';
 
   @override
-  bool get keepsCancelledOnRetime => false;
-
-  @override
   Future<List<Calendar>> listCalendars() async => [
     Calendar(id: 'work', accountId: 'me', name: 'Work', writable: true),
   ];

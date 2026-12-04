@@ -272,13 +272,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
     );
   }
 
-  int _recancelled(CalendarStore store, DateTime newStartUtc) {
+  int _recancelled(DateTime newStartUtc) {
     final series = widget.series;
-    if (series == null ||
-        !_retimes ||
-        store.keepsCancelled(widget.occurrence!)) {
-      return 0;
-    }
+    if (series == null || !_retimes) return 0;
     return cancelledAfterRetime(
       series.cancelled,
       rule: _validRecurrence ?? series.recurrence,
@@ -453,7 +449,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
           ? courtesyLine(_start, locale: locale)
           : null,
     );
-    final recancelled = _recancelled(store, content.startUtc);
+    final recancelled = _recancelled(content.startUtc);
     if (emails.isNotEmpty) {
       final confirmed = await showSendPreview(
         context,

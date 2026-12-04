@@ -123,5 +123,4 @@ final class ProviderException implements Exception {
 abstract interface class EditsSeries {
   Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc});
   Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit);
-  bool get keepsCancelledOnRetime;
 }

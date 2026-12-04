@@ -300,9 +300,6 @@ class CalDavCalendarProvider
   }
 
   @override
-  bool get keepsCancelledOnRetime => false;
-
-  @override
   Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
     final ref = _Ref.parse(seriesId);
     final account = await _discover();

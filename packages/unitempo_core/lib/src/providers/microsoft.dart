@@ -206,9 +206,6 @@ class MicrosoftCalendarProvider
       _patch(id, content, times: true);
 
   @override
-  bool get keepsCancelledOnRetime => false;
-
-  @override
   Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
     final (_, eventId) = _split(seriesId);
     final master = await _send('GET', _eventUrl(eventId));

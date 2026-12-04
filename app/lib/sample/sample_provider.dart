@@ -88,9 +88,6 @@ class SampleProvider implements CalendarProvider, EditsSeries {
   }
 
   @override
-  bool get keepsCancelledOnRetime => false;
-
-  @override
   Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
     final s = _series[seriesId]!;
     return SeriesRule(

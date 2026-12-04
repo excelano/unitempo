@@ -126,7 +126,6 @@ void main() {
     expect(after.property('EXDATE'), isNull);
     expect(after.text('SEQUENCE'), '2');
     expect(overrides(), isEmpty);
-    expect(caldav.keepsCancelledOnRetime, isFalse);
   });
 
   test('one occurrence is edited on its own as an override', () async {

@@ -168,9 +168,6 @@ class CalendarStore extends ChangeNotifier {
       occurrence.userIsOrganizer &&
       _provider(occurrence) is EditsSeries;
 
-  bool keepsCancelled(CalendarEvent occurrence) =>
-      (_provider(occurrence) as EditsSeries).keepsCancelledOnRetime;
-
   Future<SeriesRule> seriesRule(CalendarEvent occurrence) =>
       (_provider(occurrence) as EditsSeries).seriesRule(
         occurrence.seriesId!,

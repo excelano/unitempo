@@ -183,9 +183,6 @@ class GoogleCalendarProvider
       _patch(id, content, times: true);
 
   @override
-  bool get keepsCancelledOnRetime => true;
-
-  @override
   Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
     final (calendarId, eventId) = _split(seriesId);
     final url = _events(calendarId, eventId);
