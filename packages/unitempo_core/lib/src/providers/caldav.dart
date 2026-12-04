@@ -17,7 +17,6 @@ import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
 import '../model/series.dart';
-import '../time/recurrence.dart';
 import '../time/windows_zones.dart';
 import '../time/zone.dart';
 import 'remembered.dart';
@@ -365,22 +364,17 @@ class CalDavCalendarProvider
       if (edit.recurrence case final r?) {
         master.set('RRULE', r.toRrule().replaceFirst('RRULE:', ''));
       }
-      final cancelled = [
+      final cancelled = {
         for (final p in master.all('EXDATE')) ..._instantsOf(p, ics),
-      ];
+      };
       master.removeAll('EXDATE');
-      for (final old in cancelled) {
-        final moved = _sameDay(
-          old,
-          edit.recurrence,
-          content.startUtc,
-          content.startUtc.difference(oldStart),
-        );
-        if (moved != null) {
-          master.properties.add(
-            IcalProperty('EXDATE', const {}, icalUtc(moved)),
-          );
-        }
+      for (final moved in cancelledAfterRetime(
+        cancelled,
+        rule: edit.recurrence,
+        oldStartUtc: oldStart,
+        newStartUtc: content.startUtc,
+      )) {
+        master.properties.add(IcalProperty('EXDATE', const {}, icalUtc(moved)));
       }
       ics.components.removeWhere(
         (c) => c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null,
@@ -1467,19 +1461,3 @@ List<DateTime> _instantsOf(IcalProperty p, IcalComponent ics) => [
   for (final value in p.value.split(','))
     icalInstant(IcalProperty(p.name, p.params, value), ics),
 ];
-
-DateTime? _sameDay(
-  DateTime old,
-  UtcRecurrence? rule,
-  DateTime start,
-  Duration shift,
-) {
-  if (rule == null) return old.add(shift);
-  final day = DateTime.utc(old.year, old.month, old.day);
-  for (final o in rule.occurrences(start)) {
-    final d = DateTime.utc(o.year, o.month, o.day);
-    if (d == day) return o;
-    if (d.isAfter(day)) return null;
-  }
-  return null;
-}

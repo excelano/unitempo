@@ -436,6 +436,141 @@ void main() {
     );
     expect(sent, hasLength(2));
   });
+  group('a series edit', () {
+    final weekly = UtcRecurrence(
+      frequency: RecurrenceFrequency.weekly,
+      weekdays: {DateTime.tuesday},
+    );
+    final before = SeriesRule(
+      startUtc: DateTime.utc(2026, 12, 15, 16),
+      endUtc: DateTime.utc(2026, 12, 15, 17),
+      recurrence: weekly,
+      cancelled: {DateTime.utc(2026, 12, 22, 16)},
+    );
+    final occurrence = CalendarEvent(
+      providerId: 'work/plan@2026-12-29',
+      accountId: 'me',
+      calendarId: 'work',
+      seriesId: 'work/plan',
+      title: 'Plan',
+      startUtc: DateTime.utc(2026, 12, 29, 16),
+      endUtc: DateTime.utc(2026, 12, 29, 17),
+      userIsOrganizer: true,
+    );
+    EventContent at(int hour) => EventContent(
+      title: 'Plan',
+      startUtc: DateTime.utc(2026, 12, 15, hour),
+      endUtc: DateTime.utc(2026, 12, 15, hour + 1),
+    );
+
+    test('cancels again, at the new time, what a service brings back on a '
+        'retime', () async {
+      final series = _Series(keepsCancelled: false);
+      final store = CalendarStore([series]);
+      await store.updateSeries(
+        occurrence,
+        SeriesEdit.retimed(at(18), recurrence: weekly),
+        before: before,
+      );
+      expect(series.updated, hasLength(1));
+      expect(series.cancelled, [('work/plan', DateTime.utc(2026, 12, 22, 18))]);
+    });
+
+    test('cancels nothing whose day the new rule leaves out', () async {
+      final series = _Series(keepsCancelled: false);
+      await CalendarStore([series]).updateSeries(
+        occurrence,
+        SeriesEdit.retimed(
+          EventContent(
+            title: 'Plan',
+            startUtc: DateTime.utc(2026, 12, 16, 16),
+            endUtc: DateTime.utc(2026, 12, 16, 17),
+          ),
+          recurrence: UtcRecurrence(
+            frequency: RecurrenceFrequency.weekly,
+            weekdays: {DateTime.wednesday},
+          ),
+        ),
+        before: before,
+      );
+      expect(series.cancelled, isEmpty);
+    });
+
+    test('cancels nothing where the service keeps them, nor on a content '
+        'edit', () async {
+      final keeps = _Series(keepsCancelled: true);
+      await CalendarStore([keeps]).updateSeries(
+        occurrence,
+        SeriesEdit.retimed(at(18), recurrence: weekly),
+        before: before,
+      );
+      final drops = _Series(keepsCancelled: false);
+      await CalendarStore([drops])
+          .updateSeries(occurrence, SeriesEdit.content(at(16)), before: before);
+      expect([...keeps.cancelled, ...drops.cancelled], isEmpty);
+    });
+
+    test('reads the rule at the occurrence opened, and edits only what the '
+        'user organizes', () async {
+      final series = _Series(keepsCancelled: true);
+      final store = CalendarStore([series]);
+      await store.seriesRule(occurrence);
+      expect(series.ruleAsked, [('work/plan', occurrence.startUtc)]);
+      expect(store.editsSeries(occurrence), isTrue);
+      expect(
+        store.editsSeries(
+          CalendarEvent(
+            providerId: occurrence.providerId,
+            accountId: 'me',
+            calendarId: 'work',
+            seriesId: 'work/plan',
+            title: 'Plan',
+            startUtc: occurrence.startUtc,
+            endUtc: occurrence.endUtc,
+            userIsOrganizer: false,
+          ),
+        ),
+        isFalse,
+      );
+      expect(CalendarStore([_Occurrences()]).editsSeries(occurrence), isFalse);
+    });
+  });
+}
+
+/// A series keeper that records what it is asked.
+class _Series extends _Occurrences implements EditsSeries {
+  _Series({required this.keepsCancelled});
+
+  final bool keepsCancelled;
+  final updated = <(String, SeriesEdit)>[];
+  final ruleAsked = <(String, DateTime?)>[];
+
+  @override
+  bool get keepsCancelledOnRetime => keepsCancelled;
+
+  @override
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
+    ruleAsked.add((seriesId, atUtc));
+    return SeriesRule(
+      startUtc: DateTime.utc(2026, 12, 15, 16),
+      endUtc: DateTime.utc(2026, 12, 15, 17),
+      recurrence: null,
+    );
+  }
+
+  @override
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) async {
+    updated.add((seriesId, edit));
+    return CalendarEvent(
+      providerId: seriesId,
+      accountId: accountId,
+      calendarId: 'work',
+      title: edit.content.title,
+      startUtc: edit.content.startUtc,
+      endUtc: edit.content.endUtc,
+      userIsOrganizer: true,
+    );
+  }
 }
 
 /// An invitation copy whose answer cannot be saved the first time.

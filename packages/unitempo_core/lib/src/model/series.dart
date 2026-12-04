@@ -106,6 +106,32 @@ UtcRecurrence utcRule({
   );
 }
 
+List<DateTime> cancelledAfterRetime(
+  Set<DateTime> cancelled, {
+  required UtcRecurrence? rule,
+  required DateTime oldStartUtc,
+  required DateTime newStartUtc,
+}) => [
+  for (final old in cancelled.toList()..sort())
+    ?_onSameDay(old, rule, newStartUtc, newStartUtc.difference(oldStartUtc)),
+];
+
+DateTime? _onSameDay(
+  DateTime old,
+  UtcRecurrence? rule,
+  DateTime start,
+  Duration shift,
+) {
+  if (rule == null) return old.add(shift);
+  final day = DateTime.utc(old.year, old.month, old.day);
+  for (final o in rule.occurrences(start)) {
+    final d = DateTime.utc(o.year, o.month, o.day);
+    if (d == day) return o;
+    if (d.isAfter(day)) return null;
+  }
+  return null;
+}
+
 DateTime endOfDay(DateTime date, String? zone) {
   final next = DateTime.utc(date.year, date.month, date.day + 1);
   return (zone == null ? next : localDayStart(next, zone)).subtract(

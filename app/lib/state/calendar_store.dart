@@ -163,6 +163,42 @@ class CalendarStore extends ChangeNotifier {
     await _reload();
   }
 
+  bool editsSeries(CalendarEvent occurrence) =>
+      occurrence.seriesId != null &&
+      occurrence.userIsOrganizer &&
+      _provider(occurrence) is EditsSeries;
+
+  bool keepsCancelled(CalendarEvent occurrence) =>
+      (_provider(occurrence) as EditsSeries).keepsCancelledOnRetime;
+
+  Future<SeriesRule> seriesRule(CalendarEvent occurrence) =>
+      (_provider(occurrence) as EditsSeries).seriesRule(
+        occurrence.seriesId!,
+        atUtc: occurrence.startUtc,
+      );
+
+  Future<void> updateSeries(
+    CalendarEvent occurrence,
+    SeriesEdit edit, {
+    required SeriesRule before,
+  }) async {
+    final provider = _provider(occurrence);
+    final series = provider as EditsSeries;
+    final seriesId = occurrence.seriesId!;
+    await series.updateSeries(seriesId, edit);
+    if (edit.retimed && !series.keepsCancelledOnRetime) {
+      for (final at in cancelledAfterRetime(
+        before.cancelled,
+        rule: edit.recurrence ?? before.recurrence,
+        oldStartUtc: before.startUtc,
+        newStartUtc: edit.content.startUtc,
+      )) {
+        await provider.cancelOccurrence(seriesId, at);
+      }
+    }
+    await _reload();
+  }
+
   /// Events a year either side of [around] whose titles contain [query],
   /// ignoring case, soonest first, with the accounts that could not be
   /// searched. Every account lists the range and its titles are matched

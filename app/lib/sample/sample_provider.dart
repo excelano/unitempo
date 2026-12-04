@@ -11,7 +11,7 @@ const sampleUserEmail = 'you@example.com';
 /// An in-memory account standing in for a provider: it keeps series as
 /// rules and expands them on reading, as a provider does. Its calendars and
 /// meetings are named in the language of [strings], English by default.
-class SampleProvider implements CalendarProvider {
+class SampleProvider implements CalendarProvider, EditsSeries {
   SampleProvider({
     required DateTime now,
     AppLocalizations? strings,
@@ -88,13 +88,64 @@ class SampleProvider implements CalendarProvider {
   }
 
   @override
+  bool get keepsCancelledOnRetime => false;
+
+  @override
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
+    final s = _series[seriesId]!;
+    return SeriesRule(
+      startUtc: s.template.startUtc,
+      endUtc: s.template.endUtc,
+      recurrence: s.recurrence,
+      cancelled: {...s.cancelled},
+      changed: {...s.changed.keys},
+    );
+  }
+
+  @override
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) async {
+    final s = _series[seriesId]!;
+    final content = edit.content;
+    final template = _edited(
+      s.template,
+      edit.retimed
+          ? content
+          : EventContent(
+              title: content.title,
+              startUtc: s.template.startUtc,
+              endUtc: s.template.endUtc,
+              attendeeEmails: content.attendeeEmails,
+              location: content.location,
+              onlineMeetingUrl: content.onlineMeetingUrl,
+              notes: content.notes,
+            ),
+    );
+    final next = _Series(template, edit.recurrence ?? s.recurrence);
+    if (!edit.retimed) {
+      next.cancelled.addAll(s.cancelled);
+      next.changed.addAll(s.changed);
+    }
+    _series[seriesId] = next;
+    return template;
+  }
+
+  @override
   Future<CalendarEvent> updateEvent(String id, EventContent content) async {
-    final event = _singles[id]!;
+    if (_series.values.expand((s) => s.occurrenceById(id)).firstOrNull
+        case final occurrence?) {
+      final s = _series[occurrence.seriesId]!;
+      return s.changed[occurrence.startUtc] = _edited(occurrence, content);
+    }
+    return _singles[id] = _edited(_singles[id]!, content);
+  }
+
+  CalendarEvent _edited(CalendarEvent event, EventContent content) {
     final statuses = {for (final a in event.attendees) a.email: a};
-    return _singles[id] = CalendarEvent(
-      providerId: id,
+    return CalendarEvent(
+      providerId: event.providerId,
       accountId: accountId,
       calendarId: event.calendarId,
+      seriesId: event.seriesId,
       title: content.title,
       startUtc: content.startUtc,
       endUtc: content.endUtc,
@@ -306,16 +357,19 @@ class _Series {
   final CalendarEvent template;
   final UtcRecurrence recurrence;
   final cancelled = <DateTime>{};
+  final changed = <DateTime, CalendarEvent>{};
 
   Iterable<CalendarEvent> occurrencesIn(
     DateTime fromUtc,
     DateTime toUtc,
   ) sync* {
-    final length = template.duration;
     for (final start in recurrence.occurrences(template.startUtc)) {
       if (!start.isBefore(toUtc)) return;
-      if (start.add(length).isAfter(fromUtc) && !cancelled.contains(start)) {
-        yield _occurrence(start);
+      if (cancelled.contains(start)) continue;
+      final occurrence = changed[start] ?? _occurrence(start);
+      if (occurrence.startUtc.isBefore(toUtc) &&
+          occurrence.endUtc.isAfter(fromUtc)) {
+        yield occurrence;
       }
     }
   }
@@ -323,7 +377,8 @@ class _Series {
   Iterable<CalendarEvent> occurrenceById(String id) sync* {
     final prefix = '${template.providerId}@';
     if (!id.startsWith(prefix)) return;
-    yield _occurrence(DateTime.parse(id.substring(prefix.length)));
+    final start = DateTime.parse(id.substring(prefix.length));
+    yield changed[start] ?? _occurrence(start);
   }
 
   CalendarEvent _occurrence(DateTime start) => CalendarEvent(
