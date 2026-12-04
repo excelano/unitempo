@@ -1,3 +1,12 @@
+unitempo (0.10.1) unstable; urgency=medium
+
+  * Say that disconnecting a Google account signs it out of Unitempo on the user's other devices too
+  * Finish a Google connect on Android when the system restarted Unitempo during the account chooser
+  * Treat Play services that cannot be asked as unavailable, and their failures as sign-in errors
+  * Say before sending that a Google series' cancelled occurrences are cancelled again when its time changes
+
+ -- David M. Anderson <david.anderson@excelano.com>  Thu, 03 Dec 2026 22:22:22 -0600
+
 unitempo (0.10.0) unstable; urgency=medium
 
   * Edit a whole series: its time, days, end, title, place, notes and attendees
