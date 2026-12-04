@@ -111,6 +111,22 @@ void main() {
     expect(rule.recurrence, isNotNull);
   });
 
+  test('a fortnightly series on Sunday and Wednesday in Sunday weeks has no '
+      'rule Unitempo can write', () async {
+    final fortnightly = master(zone: 'UTC');
+    final recurrence = fortnightly['recurrence']! as Map<String, Object?>;
+    recurrence['pattern'] = {
+      'type': 'weekly',
+      'interval': 2,
+      'daysOfWeek': ['sunday', 'wednesday'],
+      'firstDayOfWeek': 'sunday',
+    };
+    final rule = await FakeGraph({
+      'GET $_v/events/master1': (_) => fortnightly,
+    }).provider().seriesRule('$_mainId/master1', atUtc: at);
+    expect(rule.recurrence, isNull);
+  });
+
   test('a monthly series has no rule Unitempo can write', () async {
     final rule = await withSeries(
       type: 'relativeMonthly',

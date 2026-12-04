@@ -246,6 +246,11 @@ class MicrosoftCalendarProvider
             firstStartUtc: startUtc,
             zone: zone,
             nextStartUtc: atUtc,
+            weekStart: switch (pattern['firstDayOfWeek']) {
+              final String d when _weekdayNames.contains(d) =>
+                _weekdayNames.indexOf(d) + 1,
+              _ => DateTime.monday,
+            },
           );
     var cancelled = <DateTime>{};
     var changed = <DateTime>{};

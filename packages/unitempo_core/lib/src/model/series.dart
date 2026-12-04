@@ -75,10 +75,14 @@ UtcRecurrence? writableRule(
     firstStartUtc: firstStartUtc,
     zone: zone,
     nextStartUtc: nextStartUtc,
+    weekStart: switch (parts['WKST']) {
+      final d? when _byDay.contains(d) => _byDay.indexOf(d) + 1,
+      _ => DateTime.monday,
+    },
   );
 }
 
-UtcRecurrence utcRule({
+UtcRecurrence? utcRule({
   required RecurrenceFrequency frequency,
   int interval = 1,
   Set<int> weekdays = const {},
@@ -87,6 +91,7 @@ UtcRecurrence utcRule({
   required DateTime firstStartUtc,
   String? zone,
   DateTime? nextStartUtc,
+  int weekStart = DateTime.monday,
 }) {
   final at = zone == null || nextStartUtc == null
       ? firstStartUtc
@@ -95,6 +100,11 @@ UtcRecurrence utcRule({
   final localWeekdays = weekdays.isNotEmpty
       ? weekdays
       : {_weekday(at.weekday + shift)};
+  if (frequency == RecurrenceFrequency.weekly &&
+      interval > 1 &&
+      !_sameWeeks(localWeekdays, shift, weekStart)) {
+    return null;
+  }
   return UtcRecurrence(
     frequency: frequency,
     interval: interval,
@@ -113,23 +123,27 @@ List<DateTime> cancelledAfterRetime(
   required DateTime newStartUtc,
 }) => [
   for (final old in cancelled.toList()..sort())
-    ?_onSameDay(old, rule, newStartUtc, newStartUtc.difference(oldStartUtc)),
+    ?_nearest(old, rule, newStartUtc, newStartUtc.difference(oldStartUtc)),
 ];
 
-DateTime? _onSameDay(
+DateTime? _nearest(
   DateTime old,
   UtcRecurrence? rule,
   DateTime start,
   Duration shift,
 ) {
   if (rule == null) return old.add(shift);
-  final day = DateTime.utc(old.year, old.month, old.day);
+  const reach = Duration(hours: 12);
+  DateTime? nearest;
   for (final o in rule.occurrences(start)) {
-    final d = DateTime.utc(o.year, o.month, o.day);
-    if (d == day) return o;
-    if (d.isAfter(day)) return null;
+    if (o.isAfter(old.add(reach))) break;
+    final distance = o.difference(old).abs();
+    if (distance <= reach &&
+        (nearest == null || distance < nearest.difference(old).abs())) {
+      nearest = o;
+    }
   }
-  return null;
+  return nearest;
 }
 
 DateTime endOfDay(DateTime date, String? zone) {
@@ -154,9 +168,10 @@ DateTime _until(String value, String? zone) {
     int.parse(value.substring(11, 13)),
     int.parse(value.substring(13, 15)),
   );
-  return value.endsWith('Z') || zone == null
-      ? wall
-      : utcFromWallClock(wall, zone);
+  if (zone == null) return wall;
+  final instant = value.endsWith('Z') ? wall : utcFromWallClock(wall, zone);
+  final local = localTime(instant, zone);
+  return endOfDay(DateTime.utc(local.year, local.month, local.day), zone);
 }
 
 DateTime _atSeriesTime(DateTime day, DateTime firstStartUtc, String zone) {
@@ -167,6 +182,13 @@ DateTime _atSeriesTime(DateTime day, DateTime firstStartUtc, String zone) {
     zone,
   );
 }
+
+bool _sameWeeks(Set<int> localWeekdays, int shift, int weekStart) =>
+    {
+      for (final d in localWeekdays)
+        (d - shift - DateTime.monday) % 7 - (d - weekStart) % 7,
+    }.length <=
+    1;
 
 int _weekday(int d) => (d - 1) % 7 + 1;
 

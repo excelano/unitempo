@@ -71,7 +71,69 @@ void main() {
       firstStartUtc: DateTime.utc(2027, 2, 1, 15),
       zone: 'America/Chicago',
     )!;
-    expect(r.untilUtc, DateTime.utc(2027, 3, 1, 15));
+    expect(r.untilUtc, DateTime.utc(2027, 3, 2, 5, 59, 59));
+  });
+
+  test('a zoned UNTIL at the last start keeps that local day across a '
+      'daylight-saving change', () {
+    final r = writableRule(
+      'FREQ=WEEKLY;BYDAY=MO;UNTIL=20270614T140000Z',
+      firstStartUtc: DateTime.utc(2027, 1, 4, 15),
+      zone: 'America/Chicago',
+    )!;
+    expect(r.untilUtc, DateTime.utc(2027, 6, 15, 4, 59, 59));
+  });
+
+  test('a fortnightly rule whose days cross the week start in UTC cannot be '
+      'written', () {
+    expect(
+      writableRule(
+        'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,WE',
+        firstStartUtc: DateTime.utc(2027, 1, 4, 1),
+        zone: 'America/Chicago',
+      ),
+      isNull,
+    );
+    expect(
+      writableRule(
+        'FREQ=WEEKLY;INTERVAL=2;BYDAY=SU,WE;WKST=SU',
+        firstStartUtc: DateTime.utc(2027, 1, 3, 15),
+      ),
+      isNull,
+    );
+    expect(
+      writableRule(
+        'FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,FR;WKST=SU',
+        firstStartUtc: DateTime.utc(2027, 1, 4, 15),
+      ),
+      isNotNull,
+    );
+  });
+
+  test('a cancelled occurrence follows the nearest new one, across UTC '
+      'midnight, and none further than twelve hours', () {
+    final tuesdays = UtcRecurrence(
+      frequency: RecurrenceFrequency.weekly,
+      weekdays: {DateTime.tuesday},
+    );
+    expect(
+      cancelledAfterRetime(
+        {DateTime.utc(2027, 6, 14, 23, 30)},
+        rule: tuesdays,
+        oldStartUtc: DateTime.utc(2027, 1, 5, 0, 30),
+        newStartUtc: DateTime.utc(2027, 1, 5, 0, 30),
+      ),
+      [DateTime.utc(2027, 6, 15, 0, 30)],
+    );
+    expect(
+      cancelledAfterRetime(
+        {DateTime.utc(2027, 6, 13, 23, 30)},
+        rule: tuesdays,
+        oldStartUtc: DateTime.utc(2027, 1, 5, 0, 30),
+        newStartUtc: DateTime.utc(2027, 1, 5, 0, 30),
+      ),
+      isEmpty,
+    );
   });
 
   test('monthly, yearly, hourly, BYSETPOS and ordinal BYDAY cannot be '
