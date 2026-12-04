@@ -2,14 +2,14 @@
 # against the release being shipped, so notes left from last time stop the
 # release rather than reaching the listing. Limit: 500 characters.
 
-version = "0.8.0"
+version = "0.10.1"
 
 [locales."en-US"]
 whats-new = """
-Add notes to your events: the editor has a Notes field, and every event shows its notes, including those written in Google Calendar, Outlook or iCloud. Editing an event in Unitempo no longer erases notes written in another app. A copy of someone else’s meeting that Unitempo added to your calendar can now be removed without sending an answer.
+Edit a whole series, its time, days, end, title, place, notes and attendees, or one occurrence of a series you organize. Unitempo now says in your language when an answer cannot be delivered or saved, and shows what it is doing when a wait runs long. Answering an invitation that is already in an iCloud calendar updates the event there. Google sign-in on Android is more reliable.
 """
 
 [locales."de-DE"]
 whats-new = """
-Fügen Sie Ihren Terminen Notizen hinzu: Der Editor hat ein Feld für Notizen, und jeder Termin zeigt seine Notizen, auch die in Google Kalender, Outlook oder iCloud geschriebenen. Wenn Sie einen Termin in Unitempo bearbeiten, gehen in einer anderen App geschriebene Notizen nicht mehr verloren. Die Kopie einer Besprechung anderer, die Unitempo Ihrem Kalender hinzugefügt hat, lässt sich jetzt entfernen, ohne eine Antwort zu senden.
+Bearbeiten Sie eine ganze Serie, ihre Zeit, Tage, Ende, Titel, Ort, Notizen und Teilnehmer, oder einen einzelnen Termin einer Serie, die Sie organisieren. Unitempo sagt jetzt in Ihrer Sprache, wenn eine Antwort nicht zugestellt oder gespeichert werden kann, und zeigt bei längerem Warten, was gerade geschieht. Wer eine Einladung beantwortet, die schon in einem iCloud-Kalender steht, aktualisiert den Termin dort. Die Google-Anmeldung unter Android ist zuverlässiger.
 """
