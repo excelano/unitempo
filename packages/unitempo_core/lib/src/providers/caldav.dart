@@ -16,7 +16,9 @@ import '../model/calendar.dart';
 import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
+import '../model/series.dart';
 import '../time/recurrence.dart';
+import '../time/windows_zones.dart';
 import '../time/zone.dart';
 import 'remembered.dart';
 
@@ -51,7 +53,11 @@ const _appleNs = 'http://apple.com/ns/ical/';
 /// Event ids are `<calendar path, URI-encoded>/<resource name, URI-encoded>`,
 /// and an occurrence of a series adds `@<its RECURRENCE-ID in UTC>`.
 class CalDavCalendarProvider
-    implements CalendarProvider, AnswersByMail, KeepsInvitationCopies {
+    implements
+        CalendarProvider,
+        AnswersByMail,
+        KeepsInvitationCopies,
+        EditsSeries {
   CalDavCalendarProvider({
     required this.accountId,
     required String password,
@@ -216,7 +222,7 @@ class CalDavCalendarProvider
   void _refuseInvitations(
     _Account account,
     EventContent content, {
-    UtcRecurrence? recurrence,
+    bool series = false,
   }) {
     if (content.attendeeEmails.isEmpty) return;
     if (!account.schedules) {
@@ -225,7 +231,7 @@ class CalDavCalendarProvider
         'This server does not send invitations',
       );
     }
-    if (recurrence != null && !_invitesToSeries(account)) {
+    if (series && !_invitesToSeries(account)) {
       throw const ProviderException(
         400,
         'This server sends invitations to a series as a single meeting',
@@ -240,7 +246,7 @@ class CalDavCalendarProvider
   Future<CalendarEvent> createEvent(NewEvent event) async {
     final account = await _discover();
     final content = event.content;
-    _refuseInvitations(account, content, recurrence: event.recurrence);
+    _refuseInvitations(account, content, series: event.recurrence != null);
     final uid = _newUid();
     final resource = '$uid.ics';
     final vevent = IcalComponent('VEVENT')
@@ -273,27 +279,151 @@ class CalDavCalendarProvider
   Future<CalendarEvent> updateEvent(String id, EventContent content) async {
     final ref = _Ref.parse(id);
     _refuseInvitations(await _discover(), content);
-    if (ref.recurrenceId != null) {
-      throw const ProviderException(
-        400,
-        'An occurrence of a series cannot be edited on its own',
-      );
-    }
     final account = await _discover();
     final (data, etag) = await _get(account, ref);
     final ics = IcalComponent.parse(data);
     final master = _master(ics);
-    final times = _times(master, ics);
-    _writeContent(master, content);
-    master.removeAll('DURATION');
-    _writeAttendees(master, account, content.attendeeEmails);
-    if (_times(master, ics) == times) {
-      master.set('DTSTAMP', icalUtc(_now()));
+    final vevent = switch (ref.recurrenceId) {
+      final rid? => _override(ics, rid) ?? _newOverride(ics, master, rid),
+      null => master,
+    };
+    final times = _times(vevent, ics);
+    _writeContent(vevent, content);
+    vevent.removeAll('DURATION');
+    _writeAttendees(vevent, account, content.attendeeEmails);
+    if (_times(vevent, ics) == times) {
+      vevent.set('DTSTAMP', icalUtc(_now()));
     } else {
-      _bumpSequence(master);
+      _bumpSequence(vevent);
     }
     await _put(account, ref, ics, etag);
     return getEvent(id);
+  }
+
+  @override
+  bool get keepsCancelledOnRetime => true;
+
+  @override
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
+    final ref = _Ref.parse(seriesId);
+    final account = await _discover();
+    final (data, _) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final master = _master(ics);
+    final (start, end) = _times(master, ics);
+    final dtstart = master.property('DTSTART')!;
+    final tzid = isIcalDate(dtstart) || dtstart.value.endsWith('Z')
+        ? null
+        : dtstart.params['TZID'];
+    final zone = switch (tzid) {
+      null || 'UTC' || 'Etc/UTC' => null,
+      final z when _isIanaZone(z) => z,
+      final z => windowsZones[z] ?? z,
+    };
+    final rules = master.all('RRULE').toList();
+    return SeriesRule(
+      startUtc: start,
+      endUtc: end,
+      recurrence:
+          rules.length == 1 &&
+              master.property('RDATE') == null &&
+              (zone == null || _isIanaZone(zone))
+          ? writableRule(
+              rules.single.value,
+              firstStartUtc: start,
+              zone: zone,
+              nextStartUtc: atUtc,
+            )
+          : null,
+      zone: zone,
+      cancelled: {for (final p in master.all('EXDATE')) ..._instantsOf(p, ics)},
+      changed: {
+        for (final c in ics.components)
+          if (c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null)
+            icalInstant(c.property('RECURRENCE-ID')!, ics),
+      },
+    );
+  }
+
+  @override
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) async {
+    final ref = _Ref.parse(seriesId);
+    final account = await _discover();
+    final content = edit.content;
+    if (content.attendeeEmails.isNotEmpty && !_invitesToSeries(account)) {
+      _refuseInvitations(account, content, series: true);
+    }
+    final (data, etag) = await _get(account, ref);
+    final ics = IcalComponent.parse(data);
+    final master = _master(ics);
+    final before = IcalComponent.parse(master.encode());
+    final (oldStart, _) = _times(master, ics);
+    _writeContent(master, content, times: edit.retimed);
+    _writeAttendees(master, account, content.attendeeEmails);
+    if (edit.retimed) {
+      master.removeAll('DURATION');
+      if (edit.recurrence case final r?) {
+        master.set('RRULE', r.toRrule().replaceFirst('RRULE:', ''));
+      }
+      final cancelled = [
+        for (final p in master.all('EXDATE')) ..._instantsOf(p, ics),
+      ];
+      master.removeAll('EXDATE');
+      for (final old in cancelled) {
+        final moved = _sameDay(
+          old,
+          edit.recurrence,
+          content.startUtc,
+          content.startUtc.difference(oldStart),
+        );
+        if (moved != null) {
+          master.properties.add(
+            IcalProperty('EXDATE', const {}, icalUtc(moved)),
+          );
+        }
+      }
+      ics.components.removeWhere(
+        (c) => c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null,
+      );
+      _bumpSequence(master);
+    } else {
+      master.set('DTSTAMP', icalUtc(_now()));
+      for (final o in ics.components) {
+        if (o.name != 'VEVENT' || o.property('RECURRENCE-ID') == null) continue;
+        _follow(o, before, master);
+      }
+    }
+    await _put(account, ref, ics, etag);
+    return getEvent(seriesId);
+  }
+
+  void _follow(
+    IcalComponent override,
+    IcalComponent before,
+    IcalComponent after,
+  ) {
+    for (final name in const ['SUMMARY', 'LOCATION', 'DESCRIPTION']) {
+      if (override.property(name)?.value != before.property(name)?.value) {
+        continue;
+      }
+      override.removeAll(name);
+      if (after.property(name) case final p?) override.properties.add(p);
+    }
+    Set<String> addresses(IcalComponent e) => {
+      for (final a in e.all('ATTENDEE')) icalAddress(a),
+    };
+    if (addresses(override).length == addresses(before).length &&
+        addresses(override).containsAll(addresses(before))) {
+      final own = {for (final a in override.all('ATTENDEE')) icalAddress(a): a};
+      override
+        ..removeAll('ATTENDEE')
+        ..removeAll('ORGANIZER');
+      if (after.property('ORGANIZER') case final o?) override.properties.add(o);
+      for (final a in after.all('ATTENDEE')) {
+        override.properties.add(own[icalAddress(a)] ?? a);
+      }
+    }
+    override.set('DTSTAMP', icalUtc(_now()));
   }
 
   @override
@@ -695,11 +825,17 @@ class CalDavCalendarProvider
     await _put(account, ref, ics, etag);
   }
 
-  void _writeContent(IcalComponent vevent, EventContent content) {
-    vevent
-      ..set('DTSTART', icalUtc(content.startUtc))
-      ..set('DTEND', icalUtc(content.endUtc))
-      ..setText('SUMMARY', content.title);
+  void _writeContent(
+    IcalComponent vevent,
+    EventContent content, {
+    bool times = true,
+  }) {
+    if (times) {
+      vevent
+        ..set('DTSTART', icalUtc(content.startUtc))
+        ..set('DTEND', icalUtc(content.endUtc));
+    }
+    vevent.setText('SUMMARY', content.title);
     if (content.location case final location?) {
       vevent.setText('LOCATION', location);
     } else {
@@ -1325,4 +1461,25 @@ String _randomUid() {
       random.nextInt(256).toRadixString(16).padLeft(2, '0'),
   ].join().toUpperCase();
   return '${hex(4)}-${hex(2)}-${hex(2)}-${hex(2)}-${hex(6)}';
+}
+
+List<DateTime> _instantsOf(IcalProperty p, IcalComponent ics) => [
+  for (final value in p.value.split(','))
+    icalInstant(IcalProperty(p.name, p.params, value), ics),
+];
+
+DateTime? _sameDay(
+  DateTime old,
+  UtcRecurrence? rule,
+  DateTime start,
+  Duration shift,
+) {
+  if (rule == null) return old.add(shift);
+  final day = DateTime.utc(old.year, old.month, old.day);
+  for (final o in rule.occurrences(start)) {
+    final d = DateTime.utc(o.year, o.month, o.day);
+    if (d == day) return o;
+    if (d.isAfter(day)) return null;
+  }
+  return null;
 }
