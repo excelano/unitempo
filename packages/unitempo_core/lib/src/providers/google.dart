@@ -35,6 +35,10 @@ class GoogleCalendarProvider
 
   /// [ios] is for an iOS client, which has no secret and redirects to its
   /// reversed client ID.
+  static final revocationEndpoint = Uri.parse(
+    'https://oauth2.googleapis.com/revoke',
+  );
+
   static OAuthClient oauthClient({
     required String clientId,
     String? clientSecret,
@@ -44,7 +48,7 @@ class GoogleCalendarProvider
       'https://accounts.google.com/o/oauth2/v2/auth',
     ),
     tokenEndpoint: Uri.parse('https://oauth2.googleapis.com/token'),
-    revocationEndpoint: Uri.parse('https://oauth2.googleapis.com/revoke'),
+    revocationEndpoint: revocationEndpoint,
     clientId: clientId,
     clientSecret: clientSecret,
     scopes: scopes,

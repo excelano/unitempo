@@ -337,7 +337,7 @@ void main() {
     test('posts the token to the revocation endpoint', () async {
       late http.Request sent;
       await revokeOAuthToken(
-        revocable,
+        revocable.revocationEndpoint!,
         'refresh-1',
         httpClient: MockClient((request) async {
           sent = request;
@@ -351,7 +351,7 @@ void main() {
 
     test('a token the provider no longer knows counts as revoked', () async {
       await revokeOAuthToken(
-        revocable,
+        revocable.revocationEndpoint!,
         'refresh-1',
         httpClient: MockClient(
           (_) async => http.Response('{"error":"invalid_token"}', 400),
@@ -362,7 +362,7 @@ void main() {
     test('a refusal for any other reason throws', () async {
       await expectLater(
         revokeOAuthToken(
-          revocable,
+          revocable.revocationEndpoint!,
           'refresh-1',
           httpClient: MockClient((_) async => http.Response('', 503)),
         ),

@@ -195,19 +195,16 @@ Future<OAuthTokens> refreshOAuthTokens(
   'refresh_token': refreshToken,
 }, previousRefreshToken: refreshToken);
 
-/// Revokes [token] and the grant it belongs to at [client]'s revocation
-/// endpoint. A token the provider no longer knows is already revoked.
+/// Revokes [token] and the grant it belongs to at the provider's revocation
+/// [endpoint]. A token the provider no longer knows is already revoked.
 Future<void> revokeOAuthToken(
-  OAuthClient client,
+  Uri endpoint,
   String token, {
   http.Client? httpClient,
 }) async {
   final transport = httpClient ?? http.Client();
   try {
-    final response = await transport.post(
-      client.revocationEndpoint!,
-      body: {'token': token},
-    );
+    final response = await transport.post(endpoint, body: {'token': token});
     if (response.statusCode == 200) return;
     final error = switch (_jsonOrNull(response.body)) {
       {'error': final String error} => error,
