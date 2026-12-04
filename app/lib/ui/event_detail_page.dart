@@ -24,6 +24,7 @@ class EventDetailPage extends StatefulWidget {
 class _EventDetailPageState extends State<EventDetailPage> {
   late CalendarEvent _event = widget.event;
   var _loaded = false;
+  var _openingSeries = false;
 
   @override
   void didChangeDependencies() {
@@ -115,11 +116,16 @@ class _EventDetailPageState extends State<EventDetailPage> {
   Future<void> _editSeries() async {
     final store = AppScope.of(context).store;
     final navigator = Navigator.of(context);
-    final (master, rule) = await (
-      store.series(_event),
-      store.seriesRule(_event),
-    ).wait;
+    setState(() => _openingSeries = true);
+    CalendarEvent? master;
+    late SeriesRule rule;
+    final read = await attempt(context, () async {
+      master = await store.series(_event);
+      rule = await store.seriesRule(_event);
+    });
     if (!mounted) return;
+    setState(() => _openingSeries = false);
+    if (!read) return;
     final saved = await navigator.push<bool>(
       MaterialPageRoute(
         builder: (_) => EventEditorPage(
@@ -365,7 +371,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     ),
                   if (scope.store.editsSeries(e)) ...[
                     FilledButton.tonalIcon(
-                      onPressed: _editSeries,
+                      onPressed: _openingSeries ? null : _editSeries,
                       icon: const Icon(Icons.edit_calendar_outlined),
                       label: Text(l.editSeries),
                     ),

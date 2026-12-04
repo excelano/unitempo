@@ -64,6 +64,25 @@ void main() {
     expect(find.text('Repeat'), findsOneWidget);
   });
 
+  testWidgets('Edit series that cannot be read says so and opens nothing', (
+    tester,
+  ) async {
+    final account = _Account(
+      SeriesRule(
+        startUtc: DateTime.utc(2026, 3, 10, 16),
+        endUtc: DateTime.utc(2026, 3, 10, 17),
+        recurrence: null,
+      ),
+    )..unreadable = true;
+    await pumpApp(tester, store: CalendarStore([account]));
+    await tester.tap(find.text('Plan').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Edit series'));
+    await tester.pumpAndSettle();
+    expect(find.byType(EventEditorPage), findsNothing);
+    expect(find.textContaining('Service Unavailable'), findsOneWidget);
+  });
+
   testWidgets('a meeting someone else organizes offers neither', (
     tester,
   ) async {
@@ -398,6 +417,7 @@ class _Account implements CalendarProvider, EditsSeries {
   final CalendarEvent master;
   final updated = <SeriesEdit>[];
   final cancelled = <DateTime>[];
+  var unreadable = false;
 
   @override
   String get accountId => 'me';
@@ -414,14 +434,35 @@ class _Account implements CalendarProvider, EditsSeries {
   Future<List<CalendarEvent>> listEvents(
     DateTime fromUtc,
     DateTime toUtc,
-  ) async => const [];
+  ) async => [
+    for (final start in [
+      rule.startUtc,
+      rule.startUtc.add(const Duration(days: 7)),
+    ])
+      if (start.isBefore(toUtc) && !start.isBefore(fromUtc)) _occurrence(start),
+  ];
+
+  CalendarEvent _occurrence(DateTime start) => CalendarEvent(
+    providerId: 'plan@$start',
+    accountId: 'me',
+    calendarId: 'work',
+    seriesId: 'plan',
+    title: master.title,
+    startUtc: start,
+    endUtc: start.add(master.duration),
+    userIsOrganizer: true,
+  );
 
   @override
-  Future<CalendarEvent> getEvent(String id) async => master;
+  Future<CalendarEvent> getEvent(String id) async => id == 'plan'
+      ? master
+      : _occurrence(DateTime.parse(id.substring('plan@'.length)));
 
   @override
-  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async =>
-      rule;
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
+    if (unreadable) throw const ProviderException(503, 'Service Unavailable');
+    return rule;
+  }
 
   @override
   Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) async {

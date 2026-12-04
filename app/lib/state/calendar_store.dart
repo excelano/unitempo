@@ -186,17 +186,34 @@ class CalendarStore extends ChangeNotifier {
     final series = provider as EditsSeries;
     final seriesId = occurrence.seriesId!;
     await series.updateSeries(seriesId, edit);
-    if (edit.retimed && !series.keepsCancelledOnRetime) {
-      for (final at in cancelledAfterRetime(
+    try {
+      if (!edit.retimed) return;
+      final kept = cancelledAfterRetime(
         before.cancelled,
         rule: edit.recurrence ?? before.recurrence,
         oldStartUtc: before.startUtc,
         newStartUtc: edit.content.startUtc,
-      )) {
-        await provider.cancelOccurrence(seriesId, at);
+      );
+      if (kept.isEmpty) return;
+      final after = await series.seriesRule(
+        seriesId,
+        atUtc: occurrence.startUtc,
+      );
+      (Object, StackTrace)? failure;
+      for (final at in kept) {
+        if (after.cancelled.contains(at)) continue;
+        try {
+          await provider.cancelOccurrence(seriesId, at);
+        } catch (e, stack) {
+          failure ??= (e, stack);
+        }
       }
+      if (failure case (final e, final stack)) {
+        Error.throwWithStackTrace(e, stack);
+      }
+    } finally {
+      await _reload();
     }
-    await _reload();
   }
 
   /// Events a year either side of [around] whose titles contain [query],

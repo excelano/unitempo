@@ -496,9 +496,52 @@ void main() {
       expect(series.cancelled, isEmpty);
     });
 
-    test('cancels nothing where the service keeps them, nor on a content '
+    test(
+      'cancels again where a service said it keeps them and did not',
+      () async {
+        final series = _Series(keepsCancelled: true);
+        await CalendarStore([series]).updateSeries(
+          occurrence,
+          SeriesEdit.retimed(at(18), recurrence: weekly),
+          before: before,
+        );
+        expect(series.cancelled, [
+          ('work/plan', DateTime.utc(2026, 12, 22, 18)),
+        ]);
+      },
+    );
+
+    test('a failed cancellation leaves the others sent and the calendar '
+        'read again', () async {
+      final series = _Series(keepsCancelled: false)
+        ..failOn = DateTime.utc(2026, 12, 22, 18);
+      final store = CalendarStore([series]);
+      await store.show(DateTime.utc(2026, 12, 14), DateTime.utc(2026, 12, 21));
+      final listedBefore = series.listed;
+      await expectLater(
+        store.updateSeries(
+          occurrence,
+          SeriesEdit.retimed(at(18), recurrence: weekly),
+          before: SeriesRule(
+            startUtc: before.startUtc,
+            endUtc: before.endUtc,
+            recurrence: weekly,
+            cancelled: {
+              DateTime.utc(2026, 12, 22, 16),
+              DateTime.utc(2027, 1, 5, 16),
+            },
+          ),
+        ),
+        throwsA(isA<ProviderException>()),
+      );
+      expect(series.cancelled, [('work/plan', DateTime.utc(2027, 1, 5, 18))]);
+      expect(series.listed, greaterThan(listedBefore));
+    });
+
+    test('cancels nothing the service kept cancelled, nor on a content '
         'edit', () async {
-      final keeps = _Series(keepsCancelled: true);
+      final keeps = _Series(keepsCancelled: true)
+        ..cancelledAfter = {DateTime.utc(2026, 12, 22, 18)};
       await CalendarStore([keeps]).updateSeries(
         occurrence,
         SeriesEdit.retimed(at(18), recurrence: weekly),
@@ -515,7 +558,7 @@ void main() {
       final series = _Series(keepsCancelled: true);
       final store = CalendarStore([series]);
       await store.seriesRule(occurrence);
-      expect(series.ruleAsked, [('work/plan', occurrence.startUtc)]);
+      expect(series.ruleAsked.single, ('work/plan', occurrence.startUtc));
       expect(store.editsSeries(occurrence), isTrue);
       expect(
         store.editsSeries(
@@ -542,8 +585,25 @@ class _Series extends _Occurrences implements EditsSeries {
   _Series({required this.keepsCancelled});
 
   final bool keepsCancelled;
+  var cancelledAfter = <DateTime>{};
+  DateTime? failOn;
+  var listed = 0;
   final updated = <(String, SeriesEdit)>[];
   final ruleAsked = <(String, DateTime?)>[];
+
+  @override
+  Future<List<CalendarEvent>> listEvents(DateTime fromUtc, DateTime toUtc) {
+    listed++;
+    return super.listEvents(fromUtc, toUtc);
+  }
+
+  @override
+  Future<void> cancelOccurrence(String seriesId, DateTime occurrenceStartUtc) {
+    if (occurrenceStartUtc == failOn) {
+      throw ProviderException(503, 'Service Unavailable');
+    }
+    return super.cancelOccurrence(seriesId, occurrenceStartUtc);
+  }
 
   @override
   bool get keepsCancelledOnRetime => keepsCancelled;
@@ -555,6 +615,7 @@ class _Series extends _Occurrences implements EditsSeries {
       startUtc: DateTime.utc(2026, 12, 15, 16),
       endUtc: DateTime.utc(2026, 12, 15, 17),
       recurrence: null,
+      cancelled: cancelledAfter,
     );
   }
 
