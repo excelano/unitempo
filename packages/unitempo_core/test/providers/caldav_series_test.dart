@@ -101,8 +101,8 @@ void main() {
     expect(attendees(retitled), contains('bo@example.com'));
   });
 
-  test('a retimed edit writes UTC times and rule, moves the cancelled '
-      'occurrence to the new time and drops the changed ones', () async {
+  test('a retimed edit writes UTC times and rule, and drops the cancelled '
+      'and changed occurrences for the store to cancel again', () async {
     final later = EventContent(
       title: 'Planning',
       startUtc: DateTime.utc(2026, 12, 8, 2),
@@ -123,28 +123,10 @@ void main() {
     expect(after.property('DTSTART')!.encode(), 'DTSTART:20261208T020000Z');
     expect(after.property('DTEND')!.encode(), 'DTEND:20261208T030000Z');
     expect(after.text('RRULE'), 'FREQ=WEEKLY;INTERVAL=1;BYDAY=TU');
-    expect(after.property('EXDATE')!.encode(), 'EXDATE:20261215T020000Z');
+    expect(after.property('EXDATE'), isNull);
     expect(after.text('SEQUENCE'), '2');
     expect(overrides(), isEmpty);
-  });
-
-  test('a cancelled occurrence whose day the new rule leaves out is '
-      'dropped', () async {
-    await caldav.updateSeries(
-      _id,
-      SeriesEdit.retimed(
-        EventContent(
-          title: 'Planning',
-          startUtc: DateTime.utc(2026, 12, 9, 1),
-          endUtc: DateTime.utc(2026, 12, 9, 2),
-        ),
-        recurrence: UtcRecurrence(
-          frequency: RecurrenceFrequency.weekly,
-          weekdays: {DateTime.wednesday},
-        ),
-      ),
-    );
-    expect(master().property('EXDATE'), isNull);
+    expect(caldav.keepsCancelledOnRetime, isFalse);
   });
 
   test('one occurrence is edited on its own as an override', () async {

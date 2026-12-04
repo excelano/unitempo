@@ -300,7 +300,7 @@ class CalDavCalendarProvider
   }
 
   @override
-  bool get keepsCancelledOnRetime => true;
+  bool get keepsCancelledOnRetime => false;
 
   @override
   Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
@@ -356,7 +356,6 @@ class CalDavCalendarProvider
     final ics = IcalComponent.parse(data);
     final master = _master(ics);
     final before = IcalComponent.parse(master.encode());
-    final (oldStart, _) = _times(master, ics);
     _writeContent(master, content, times: edit.retimed);
     _writeAttendees(master, account, content.attendeeEmails);
     if (edit.retimed) {
@@ -364,18 +363,7 @@ class CalDavCalendarProvider
       if (edit.recurrence case final r?) {
         master.set('RRULE', r.toRrule().replaceFirst('RRULE:', ''));
       }
-      final cancelled = {
-        for (final p in master.all('EXDATE')) ..._instantsOf(p, ics),
-      };
       master.removeAll('EXDATE');
-      for (final moved in cancelledAfterRetime(
-        cancelled,
-        rule: edit.recurrence,
-        oldStartUtc: oldStart,
-        newStartUtc: content.startUtc,
-      )) {
-        master.properties.add(IcalProperty('EXDATE', const {}, icalUtc(moved)));
-      }
       ics.components.removeWhere(
         (c) => c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null,
       );
