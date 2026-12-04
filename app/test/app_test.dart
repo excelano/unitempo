@@ -911,6 +911,15 @@ void main() {
       ..cancelChooser = true
       ..hold!.complete();
     await tester.pumpAndSettle();
+    expect(find.byType(SnackBar), findsNothing);
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.widgetWithText(FilledButton, l.connectGoogle),
+          )
+          .onPressed,
+      isNotNull,
+    );
   });
 
   testWidgets('an iCloud sign-in iCloud refuses says so and keeps nothing', (

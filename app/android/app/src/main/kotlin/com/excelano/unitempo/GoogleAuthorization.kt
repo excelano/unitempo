@@ -23,12 +23,21 @@ import io.flutter.plugin.common.MethodChannel
 class GoogleAuthorization(private val activity: Activity) {
     private val client get() = Identity.getAuthorizationClient(activity)
     private var pending: MethodChannel.Result? = null
+    private var channel: MethodChannel? = null
+    private var late: Map<String, String?>? = null
+    private var dartListening = false
 
     fun register(messenger: BinaryMessenger) {
-        MethodChannel(messenger, "com.excelano.unitempo/google")
+        channel = MethodChannel(messenger, "com.excelano.unitempo/google")
+        channel!!
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "available" -> result.success(available())
+                    "takeGrant" -> {
+                        result.success(late)
+                        late = null
+                        dartListening = true
+                    }
                     "authorize" -> if (call.argument<Boolean>("prompt") == true) {
                         GoogleApiAvailability.getInstance()
                             .makeGooglePlayServicesAvailable(activity)
@@ -105,7 +114,11 @@ class GoogleAuthorization(private val activity: Activity) {
 
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != REQUEST_CODE) return false
-        val result = pending ?: return true
+        val result = pending
+        if (result == null) {
+            if (resultCode == Activity.RESULT_OK) keepLate(data)
+            return true
+        }
         pending = null
         if (resultCode != Activity.RESULT_OK) {
             result.error("cancelled", null, null)
@@ -117,6 +130,19 @@ class GoogleAuthorization(private val activity: Activity) {
             result.error("failed", e.message, null)
         }
         return true
+    }
+
+    private fun keepLate(data: Intent?) {
+        val grant = try {
+            grant(client.getAuthorizationResultFromIntent(data))
+        } catch (e: ApiException) {
+            return
+        }
+        if (dartListening) {
+            channel?.invokeMethod("grant", grant)
+        } else {
+            late = grant
+        }
     }
 
     private fun available(): Boolean {

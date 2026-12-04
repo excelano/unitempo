@@ -818,9 +818,16 @@ void playServicesTests() {
   late FakeGooglePlay play;
   late List<http.Request> sent;
   var refused = <String>{};
+  var refusesRevocation = false;
 
   http.Client google() => MockClient((request) async {
     sent.add(request);
+    if (request.url.host == 'oauth2.googleapis.com') {
+      return http.Response(
+        refusesRevocation ? '{}' : '',
+        refusesRevocation ? 503 : 200,
+      );
+    }
     final token = request.headers['authorization']?.substring(7);
     if (refused.contains(token)) return http.Response('{}', 401);
     final owner = token
@@ -841,6 +848,7 @@ void playServicesTests() {
     play = FakeGooglePlay();
     sent = [];
     refused = {};
+    refusesRevocation = false;
   });
 
   Future<Accounts> loaded(SecretStore secrets) async {
@@ -958,6 +966,97 @@ void playServicesTests() {
     ]);
   });
 
+  test('a refused token whose grant is gone reads as an error', () async {
+    play
+      ..grants['a@gmail.com'] = 'token-a@gmail.com'
+      ..grantGoneOnClear = true;
+    refused = {'token-a@gmail.com'};
+    final accounts = await loaded(
+      storing([
+        {'kind': 'google', 'email': 'a@gmail.com'},
+      ]),
+    );
+    await expectLater(
+      providerOf(accounts, 'a@gmail.com').primaryCalendarId(),
+      throwsA(
+        isA<OAuthException>().having((e) => e.code, 'code', 'not_authorized'),
+      ),
+    );
+  });
+
+  test('a token is asked for once and used until Google refuses it', () async {
+    play.grants['a@gmail.com'] = 'token-a@gmail.com';
+    final accounts = await loaded(
+      storing([
+        {'kind': 'google', 'email': 'a@gmail.com'},
+      ]),
+    );
+    final provider = providerOf(accounts, 'a@gmail.com');
+    await provider.primaryCalendarId();
+    await provider.primaryCalendarId();
+    expect(play.calls, ['authorize a@gmail.com prompt=false']);
+    refused = {'token-a@gmail.com'};
+    await provider.primaryCalendarId();
+    expect(play.calls, [
+      'authorize a@gmail.com prompt=false',
+      'clear token-a@gmail.com',
+      'authorize a@gmail.com prompt=false',
+    ]);
+  });
+
+  test('a grant the chooser gave after Android restarted the app is '
+      'connected', () async {
+    play.lateGrant = (token: 'token-me@gmail.com', account: 'me@gmail.com');
+    final secrets = MemorySecretStore();
+    final accounts = await loaded(secrets);
+    expect([for (final a in accounts.accounts) a.email], ['me@gmail.com']);
+    expect(storedCalendars(secrets), [
+      {'kind': 'google', 'email': 'me@gmail.com'},
+    ]);
+  });
+
+  test('a grant from the old browser sign-in is revoked once and its tokens '
+      'dropped', () async {
+    play.grants['a@gmail.com'] = 'token-a@gmail.com';
+    final secrets = storing([
+      {
+        'kind': 'google',
+        'email': 'a@gmail.com',
+        'tokens': OAuthTokens(
+          accessToken: 'old',
+          refreshToken: 'r',
+          expiresAt: DateTime.utc(2000),
+        ).toJson(),
+      },
+    ]);
+    final accounts = await loaded(secrets);
+    await accounts.staleGrantsRevoked;
+    final revoked = sent.where((r) => r.url.host == 'oauth2.googleapis.com');
+    expect(revoked.single.bodyFields, {'token': 'r'});
+    expect(storedCalendars(secrets), [
+      {'kind': 'google', 'email': 'a@gmail.com'},
+    ]);
+  });
+
+  test('an old grant Google could not revoke keeps its tokens for the next '
+      'start', () async {
+    refusesRevocation = true;
+    final secrets = storing([
+      {
+        'kind': 'google',
+        'email': 'a@gmail.com',
+        'tokens': OAuthTokens(
+          accessToken: 'old',
+          refreshToken: 'r',
+          expiresAt: DateTime.utc(2000),
+        ).toJson(),
+      },
+    ]);
+    final accounts = await loaded(secrets);
+    await accounts.staleGrantsRevoked;
+    expect((storedCalendars(secrets).single! as Map)['tokens'], isNotNull);
+  });
+
   test('stored tokens are ignored', () async {
     play.grants['a@gmail.com'] = 'token-a@gmail.com';
     final secrets = storing([
@@ -972,10 +1071,9 @@ void playServicesTests() {
       },
     ]);
     final accounts = await loaded(secrets);
+    await accounts.staleGrantsRevoked;
+    sent.clear();
     await providerOf(accounts, 'a@gmail.com').primaryCalendarId();
-    expect([
-      for (final r in sent) r.url.host,
-    ], everyElement('www.googleapis.com'));
     expect(sent.single.headers['authorization'], 'Bearer token-a@gmail.com');
     await accounts.connect(AccountKind.google);
     expect(storedCalendars(secrets), [

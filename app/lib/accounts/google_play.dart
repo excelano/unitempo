@@ -22,6 +22,10 @@ abstract interface class GooglePlayAuthorization {
   Future<void> clearToken(String token);
 
   Future<void> revoke(String email);
+
+  Future<void> listenForLateGrants(
+    Future<void> Function(GoogleGrant grant) onGrant,
+  );
 }
 
 class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
@@ -47,9 +51,7 @@ class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
           'scopes': GoogleCalendarProvider.scopes,
         },
       );
-      return grant == null
-          ? null
-          : (token: grant['token']!, account: grant['account']);
+      return grant == null ? null : _grant(grant);
     } on PlatformException catch (e) {
       throw OAuthException(e.code, e.message);
     }
@@ -64,6 +66,22 @@ class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
     'email': email,
     'scopes': GoogleCalendarProvider.scopes,
   });
+
+  @override
+  Future<void> listenForLateGrants(
+    Future<void> Function(GoogleGrant grant) onGrant,
+  ) async {
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'grant') await onGrant(_grant(call.arguments));
+    });
+    final waiting = await _channel.invokeMethod<Object?>('takeGrant');
+    if (waiting != null) await onGrant(_grant(waiting));
+  }
+
+  GoogleGrant _grant(Object? map) {
+    final grant = (map! as Map).cast<String, String?>();
+    return (token: grant['token']!, account: grant['account']);
+  }
 
   Future<void> _call(String method, Map<String, Object?> arguments) async {
     try {

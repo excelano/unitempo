@@ -77,6 +77,8 @@ class FakeGooglePlay implements GooglePlayAuthorization {
   /// one; it can differ from the address Google Calendar shows.
   String? accountName;
   bool cancelChooser = false;
+  bool grantGoneOnClear = false;
+  GoogleGrant? lateGrant;
 
   /// Holds the chooser open until completed.
   Completer<void>? hold;
@@ -102,7 +104,21 @@ class FakeGooglePlay implements GooglePlayAuthorization {
   @override
   Future<void> clearToken(String token) async {
     calls.add('clear $token');
-    grants.updateAll((_, t) => t == token ? '$token-renewed' : t);
+    if (grantGoneOnClear) {
+      grants.removeWhere((_, t) => t == token);
+    } else {
+      grants.updateAll((_, t) => t == token ? '$token-renewed' : t);
+    }
+  }
+
+  @override
+  Future<void> listenForLateGrants(
+    Future<void> Function(GoogleGrant grant) onGrant,
+  ) async {
+    if (lateGrant case final grant?) {
+      lateGrant = null;
+      await onGrant(grant);
+    }
   }
 
   @override

@@ -199,6 +199,8 @@ class Accounts extends ChangeNotifier {
 
   bool get usesGooglePlay => googlePlay != null;
 
+  Future<void> staleGrantsRevoked = Future.value();
+
   /// Shows a provider's sign-in page in a sheet and returns the URL it
   /// redirected to: how a client with a redirect URI signs in, on iOS.
   final Future<Uri> Function(Uri url, Uri redirect)? authenticateInSheet;
@@ -295,6 +297,41 @@ class Accounts extends ChangeNotifier {
         },
     ].nonNulls.toList();
     notifyListeners();
+    if (usesGooglePlay) {
+      staleGrantsRevoked = _revokeStaleGrants([
+        for (final entry in entries)
+          if (entry case {
+            'kind': 'google',
+            'tokens': {'refreshToken': final String refreshToken},
+          })
+            refreshToken,
+      ]);
+      await googlePlay!.listenForLateGrants(_addLateGrant);
+    }
+  }
+
+  Future<void> _revokeStaleGrants(List<String> refreshTokens) async {
+    if (refreshTokens.isEmpty) return;
+    try {
+      for (final token in refreshTokens) {
+        await revokeOAuthToken(
+          GoogleCalendarProvider.revocationEndpoint,
+          token,
+          httpClient: httpClient,
+        );
+      }
+    } on Exception {
+      return;
+    }
+    await _save();
+  }
+
+  Future<void> _addLateGrant(GoogleGrant grant) async {
+    try {
+      await _addGrant(grant);
+    } on Exception {
+      return;
+    }
   }
 
   /// Signs in through the browser, or through [authenticateInSheet] for a
@@ -347,9 +384,13 @@ class Accounts extends ChangeNotifier {
   }
 
   Future<void> _connectThroughPlay(GooglePlayAuthorization play) async {
-    final grant =
-        await play.authorize(prompt: true) ??
-        (throw const OAuthException('not_authorized'));
+    await _addGrant(
+      await play.authorize(prompt: true) ??
+          (throw const OAuthException('not_authorized')),
+    );
+  }
+
+  Future<void> _addGrant(GoogleGrant grant) async {
     final email =
         grant.account ??
         await GoogleCalendarProvider(
@@ -363,18 +404,24 @@ class Accounts extends ChangeNotifier {
   }
 
   /// A Google account whose tokens Play services keeps.
-  ConnectedAccount _playAccount(String email) => ConnectedAccount(
-    AccountKind.google,
-    email,
-    GoogleCalendarProvider(
-      accountId: email,
-      accessToken: () async =>
-          (await googlePlay!.authorize(email: email, prompt: false))?.token ??
-          (throw const OAuthException('not_authorized')),
-      rejectToken: googlePlay!.clearToken,
-      httpClient: httpClient,
-    ),
-  );
+  ConnectedAccount _playAccount(String email) {
+    String? held;
+    return ConnectedAccount(
+      AccountKind.google,
+      email,
+      GoogleCalendarProvider(
+        accountId: email,
+        accessToken: () async => held ??=
+            (await googlePlay!.authorize(email: email, prompt: false))?.token ??
+            (throw const OAuthException('not_authorized')),
+        rejectToken: (token) {
+          if (held == token) held = null;
+          return googlePlay!.clearToken(token);
+        },
+        httpClient: httpClient,
+      ),
+    );
+  }
 
   /// Signs in to iCloud with an Apple ID and an app-specific password, and
   /// keeps the account only once iCloud accepts them.
@@ -607,7 +654,7 @@ class Accounts extends ChangeNotifier {
     }
     try {
       await revokeOAuthToken(
-        clients[account.kind]!,
+        clients[account.kind]!.revocationEndpoint!,
         account.tokens!.refreshToken,
         httpClient: httpClient,
       );

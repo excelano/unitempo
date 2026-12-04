@@ -32,4 +32,27 @@ void main() {
     await expectLater(play.clearToken('t'), failed);
     await expectLater(play.revoke('a@gmail.com'), failed);
   });
+
+  test('a grant waiting from before the app started, and one arriving later, '
+      'are both handed on', () async {
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method == 'takeGrant') {
+        return {'token': 't1', 'account': 'a@gmail.com'};
+      }
+      return null;
+    });
+    final grants = <GoogleGrant>[];
+    await play.listenForLateGrants((g) async => grants.add(g));
+    await messenger.handlePlatformMessage(
+      channel.name,
+      channel.codec.encodeMethodCall(
+        const MethodCall('grant', {'token': 't2', 'account': null}),
+      ),
+      (_) {},
+    );
+    expect(grants, [
+      (token: 't1', account: 'a@gmail.com'),
+      (token: 't2', account: null),
+    ]);
+  });
 }
