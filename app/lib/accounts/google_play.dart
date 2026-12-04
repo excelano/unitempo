@@ -28,8 +28,13 @@ class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
   static const _channel = MethodChannel('com.excelano.unitempo/google');
 
   @override
-  Future<bool> available() async =>
-      await _channel.invokeMethod<bool>('available') ?? false;
+  Future<bool> available() async {
+    try {
+      return await _channel.invokeMethod<bool>('available') ?? false;
+    } on PlatformException {
+      return false;
+    }
+  }
 
   @override
   Future<GoogleGrant?> authorize({String? email, required bool prompt}) async {
@@ -52,11 +57,19 @@ class ChannelGooglePlayAuthorization implements GooglePlayAuthorization {
 
   @override
   Future<void> clearToken(String token) =>
-      _channel.invokeMethod<void>('clearToken', {'token': token});
+      _call('clearToken', {'token': token});
 
   @override
-  Future<void> revoke(String email) => _channel.invokeMethod<void>('revoke', {
+  Future<void> revoke(String email) => _call('revoke', {
     'email': email,
     'scopes': GoogleCalendarProvider.scopes,
   });
+
+  Future<void> _call(String method, Map<String, Object?> arguments) async {
+    try {
+      await _channel.invokeMethod<void>(method, arguments);
+    } on PlatformException catch (e) {
+      throw OAuthException(e.code, e.message);
+    }
+  }
 }
