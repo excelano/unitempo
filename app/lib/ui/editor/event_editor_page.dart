@@ -33,6 +33,8 @@ class EventEditorPage extends StatefulWidget {
     this.length,
     this.editing,
     this.copying,
+    this.occurrence,
+    this.series,
   });
 
   final DateTime start;
@@ -44,6 +46,9 @@ class EventEditorPage extends StatefulWidget {
   /// An event the new one starts as a copy of: its title, length, place,
   /// link, notes and calendar, and its attendees when the user organizes it.
   final CalendarEvent? copying;
+
+  final CalendarEvent? occurrence;
+  final SeriesRule? series;
 
   @override
   State<EventEditorPage> createState() => _EventEditorPageState();
@@ -81,6 +86,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
   var _conflictCheck = 0;
 
   bool get _editing => widget.editing != null;
+
+  bool get _inSeries =>
+      widget.series != null || widget.editing?.seriesId != null;
 
   @override
   void didChangeDependencies() {
@@ -579,7 +587,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
           onChanged: (t) => setState(() => _invitationLocale = t),
         ),
       ],
-      if (!_editing) ...[gap, ..._repeatFields(context, locale)],
+      if (!_editing || widget.series != null) ...[
+        gap,
+        ..._repeatFields(context, locale),
+      ],
       gap,
       DropdownButtonFormField<String>(
         initialValue: _calendarId,
@@ -598,7 +609,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                 ),
               ),
         ],
-        onChanged: (id) => setState(() => _calendarId = id),
+        onChanged: _inSeries ? null : (id) => setState(() => _calendarId = id),
       ),
       gap,
       TextField(

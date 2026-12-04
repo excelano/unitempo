@@ -112,6 +112,27 @@ class _EventDetailPageState extends State<EventDetailPage> {
     if (saved == true) await _refresh();
   }
 
+  Future<void> _editSeries() async {
+    final store = AppScope.of(context).store;
+    final navigator = Navigator.of(context);
+    final (master, rule) = await (
+      store.series(_event),
+      store.seriesRule(_event),
+    ).wait;
+    if (!mounted) return;
+    final saved = await navigator.push<bool>(
+      MaterialPageRoute(
+        builder: (_) => EventEditorPage(
+          start: rule.startUtc,
+          editing: master,
+          occurrence: _event,
+          series: rule,
+        ),
+      ),
+    );
+    if (saved == true && mounted) navigator.pop();
+  }
+
   Future<void> _duplicate() => Navigator.of(context).push<bool>(
     MaterialPageRoute(
       builder: (_) => EventEditorPage(start: _event.startUtc, copying: _event),
@@ -342,6 +363,18 @@ class _EventDetailPageState extends State<EventDetailPage> {
                       icon: const Icon(Icons.edit_outlined),
                       label: Text(l.edit),
                     ),
+                  if (scope.store.editsSeries(e)) ...[
+                    FilledButton.tonalIcon(
+                      onPressed: _editSeries,
+                      icon: const Icon(Icons.edit_calendar_outlined),
+                      label: Text(l.editSeries),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _edit,
+                      icon: const Icon(Icons.edit_outlined),
+                      label: Text(l.editOccurrence),
+                    ),
+                  ],
                   OutlinedButton.icon(
                     onPressed: () => _cancel(wholeSeries: false),
                     icon: const Icon(Icons.event_busy_outlined),
@@ -374,15 +407,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   ),
               ],
             ),
-            if (e.userIsOrganizer && e.seriesId != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                l.seriesNotEditable,
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
           ],
         ),
       ),

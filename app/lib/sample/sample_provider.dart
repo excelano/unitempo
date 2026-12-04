@@ -169,7 +169,9 @@ class SampleProvider implements CalendarProvider, EditsSeries {
 
   @override
   Future<CalendarEvent> getEvent(String id) async =>
-      _singles[id] ?? _series.values.expand((s) => s.occurrenceById(id)).first;
+      _singles[id] ??
+      _series[id]?.template ??
+      _series.values.expand((s) => s.occurrenceById(id)).first;
 
   @override
   Future<void> cancelEvent(String id) async {
