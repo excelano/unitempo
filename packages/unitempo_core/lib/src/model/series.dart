@@ -88,7 +88,9 @@ UtcRecurrence utcRule({
   String? zone,
   DateTime? nextStartUtc,
 }) {
-  final at = nextStartUtc ?? firstStartUtc;
+  final at = zone == null || nextStartUtc == null
+      ? firstStartUtc
+      : _atSeriesTime(nextStartUtc, firstStartUtc, zone);
   final shift = zone == null ? 0 : dayOffset(at, zone);
   final localWeekdays = weekdays.isNotEmpty
       ? weekdays
@@ -129,6 +131,15 @@ DateTime _until(String value, String? zone) {
   return value.endsWith('Z') || zone == null
       ? wall
       : utcFromWallClock(wall, zone);
+}
+
+DateTime _atSeriesTime(DateTime day, DateTime firstStartUtc, String zone) {
+  final date = localTime(day, zone);
+  final time = localTime(firstStartUtc, zone);
+  return utcFromWallClock(
+    DateTime.utc(date.year, date.month, date.day, time.hour, time.minute),
+    zone,
+  );
 }
 
 int _weekday(int d) => (d - 1) % 7 + 1;

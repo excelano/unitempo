@@ -45,6 +45,17 @@ void main() {
     expect(r.weekdays, {DateTime.tuesday, DateTime.saturday});
   });
 
+  test('the weekdays shift at the series\' own time on the day given, '
+      'whatever the time of day given', () {
+    final r = writableRule(
+      'FREQ=WEEKLY;BYDAY=TU',
+      firstStartUtc: DateTime.utc(2026, 12, 15, 16),
+      zone: 'America/Chicago',
+      nextStartUtc: DateTime.utc(2026, 12, 14),
+    )!;
+    expect(r.weekdays, {DateTime.tuesday});
+  });
+
   test('a local UNTIL date keeps its last local occurrence', () {
     final r = writableRule(
       'FREQ=DAILY;UNTIL=20270301',
