@@ -12,7 +12,10 @@ import '../model/calendar.dart';
 import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
+import '../model/series.dart';
 import '../time/recurrence.dart';
+import '../time/windows_zones.dart';
+import '../time/zone.dart';
 import 'html_text.dart';
 import 'remembered.dart';
 
@@ -24,7 +27,8 @@ const _viewFields =
 
 /// Microsoft Graph for one signed-in account, work, school or personal.
 /// Event ids carry their calendar, as `<calendar id, URI-encoded>/<event id>`.
-class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
+class MicrosoftCalendarProvider
+    implements CalendarProvider, FindsInvitations, EditsSeries {
   MicrosoftCalendarProvider({
     required this.accountId,
     required this.accessToken,
@@ -198,7 +202,114 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
   }
 
   @override
-  Future<CalendarEvent> updateEvent(String id, EventContent content) async {
+  Future<CalendarEvent> updateEvent(String id, EventContent content) =>
+      _patch(id, content, times: true);
+
+  @override
+  bool get keepsCancelledOnRetime => false;
+
+  @override
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
+    final (_, eventId) = _split(seriesId);
+    final master = await _send('GET', _eventUrl(eventId));
+    final startUtc = _instant(master['start']! as Map<String, Object?>);
+    final recurrence = master['recurrence']! as Map<String, Object?>;
+    final pattern = recurrence['pattern']! as Map<String, Object?>;
+    final range = recurrence['range']! as Map<String, Object?>;
+    final zoneName = range['recurrenceTimeZone'] as String? ?? 'UTC';
+    final zone = zoneName == 'UTC' ? null : windowsZones[zoneName] ?? zoneName;
+    final known = zone == null || windowsZones.containsKey(zoneName);
+    final frequency = switch (pattern['type']) {
+      'daily' => RecurrenceFrequency.daily,
+      'weekly' => RecurrenceFrequency.weekly,
+      _ => null,
+    };
+    final localWeekdays = {
+      for (final d in (pattern['daysOfWeek'] as List? ?? const []))
+        _weekdayNames.indexOf(d as String) + 1,
+    };
+    final count = range['type'] == 'numbered'
+        ? range['numberOfOccurrences'] as int?
+        : null;
+    final until = range['type'] == 'endDate' && known
+        ? endOfDay(DateTime.parse('${range['endDate']}T00:00:00Z'), zone)
+        : null;
+    final interval = pattern['interval'] as int? ?? 1;
+    final rule = frequency == null || !known
+        ? null
+        : utcRule(
+            frequency: frequency,
+            interval: interval,
+            weekdays: localWeekdays,
+            count: count,
+            untilUtc: until,
+            firstStartUtc: startUtc,
+            zone: zone,
+            nextStartUtc: atUtc,
+          );
+    var cancelled = <DateTime>{};
+    var changed = <DateTime>{};
+    if (rule != null) {
+      final horizon = (atUtc ?? DateTime.now().toUtc()).add(
+        const Duration(days: 730),
+      );
+      final instances = await _pages(
+        Uri.parse('${_eventUrl(eventId)}/instances').replace(
+          queryParameters: {
+            'startDateTime': _rfc3339(startUtc),
+            'endDateTime': _rfc3339(horizon),
+            r'$select': 'id,type,originalStart,start',
+            r'$top': '500',
+          },
+        ),
+      );
+      final held = {
+        for (final i in instances)
+          DateTime.parse(i['originalStart']! as String).toUtc(),
+      };
+      changed = {
+        for (final i in instances)
+          if (i['type'] == 'exception')
+            DateTime.parse(i['originalStart']! as String).toUtc(),
+      };
+      cancelled = {
+        for (final s in _localSeries(
+          frequency!,
+          interval,
+          localWeekdays,
+          count,
+          until,
+          startUtc,
+          zone,
+        ).takeWhile((s) => s.isBefore(horizon)))
+          if (!held.contains(s)) s,
+      };
+    }
+    return SeriesRule(
+      startUtc: startUtc,
+      endUtc: _instant(master['end']! as Map<String, Object?>),
+      recurrence: rule,
+      zone: zone,
+      cancelled: cancelled,
+      changed: changed,
+    );
+  }
+
+  @override
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) =>
+      _patch(
+        seriesId,
+        edit.content,
+        times: edit.retimed,
+        recurrence: edit.recurrence,
+      );
+
+  Future<CalendarEvent> _patch(
+    String id,
+    EventContent content, {
+    required bool times,
+    UtcRecurrence? recurrence,
+  }) async {
     final (calendarId, eventId) = _split(id);
     final url = _eventUrl(eventId);
     final current = await _send('GET', url);
@@ -214,7 +325,9 @@ class MicrosoftCalendarProvider implements CalendarProvider, FindsInvitations {
       'PATCH',
       url,
       body: {
-        ..._times(content),
+        if (times) ..._times(content) else 'subject': content.title,
+        if (recurrence != null)
+          'recurrence': _recurrence(recurrence, content.startUtc),
         'location': {'displayName': content.location ?? ''},
         if (!sameDescription(description, _body(current)))
           'body': {'contentType': 'text', 'content': description ?? ''},
@@ -548,3 +661,33 @@ String _address(Map<String, Object?> person) =>
 
 List<Map<String, Object?>> _attendeesOf(Map<String, Object?> item) =>
     (item['attendees'] as List? ?? const []).cast<Map<String, Object?>>();
+
+Iterable<DateTime> _localSeries(
+  RecurrenceFrequency frequency,
+  int interval,
+  Set<int> localWeekdays,
+  int? count,
+  DateTime? untilUtc,
+  DateTime startUtc,
+  String? zone,
+) {
+  DateTime wall(DateTime utc) {
+    if (zone == null) return utc;
+    final l = localTime(utc, zone);
+    return DateTime.utc(l.year, l.month, l.day, l.hour, l.minute);
+  }
+
+  final firstWall = wall(startUtc);
+  final local = UtcRecurrence(
+    frequency: frequency,
+    interval: interval,
+    weekdays: frequency == RecurrenceFrequency.weekly
+        ? (localWeekdays.isEmpty ? {firstWall.weekday} : localWeekdays)
+        : const {},
+    count: count,
+    untilUtc: untilUtc == null ? null : wall(untilUtc),
+  );
+  return local
+      .occurrences(firstWall)
+      .map((w) => zone == null ? w : utcFromWallClock(w, zone));
+}
