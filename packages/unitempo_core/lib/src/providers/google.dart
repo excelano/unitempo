@@ -10,6 +10,8 @@ import '../model/calendar.dart';
 import '../model/calendar_color.dart';
 import '../model/calendar_event.dart';
 import '../model/calendar_provider.dart';
+import '../model/series.dart';
+import '../time/recurrence.dart';
 import 'html_text.dart';
 import 'remembered.dart';
 
@@ -18,7 +20,7 @@ const _api = 'https://www.googleapis.com/calendar/v3';
 /// Google Calendar API v3 for one signed-in account. Event ids carry their
 /// calendar, as `<calendar id, URI-encoded>/<event id>`.
 class GoogleCalendarProvider
-    implements CalendarProvider, FindsInvitations, MovesEvents {
+    implements CalendarProvider, FindsInvitations, MovesEvents, EditsSeries {
   GoogleCalendarProvider({
     required this.accountId,
     required this.accessToken,
@@ -177,7 +179,77 @@ class GoogleCalendarProvider
   }
 
   @override
-  Future<CalendarEvent> updateEvent(String id, EventContent content) async {
+  Future<CalendarEvent> updateEvent(String id, EventContent content) =>
+      _patch(id, content, times: true);
+
+  @override
+  bool get keepsCancelledOnRetime => true;
+
+  @override
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc}) async {
+    final (calendarId, eventId) = _split(seriesId);
+    final url = _events(calendarId, eventId);
+    final master = await _send('GET', url, notify: false);
+    final instances = await _pages('$url/instances', {
+      'showDeleted': 'true',
+      'timeMax': _rfc3339(
+        (atUtc ?? DateTime.now().toUtc()).add(const Duration(days: 730)),
+      ),
+    });
+    final start = master['start']! as Map<String, Object?>;
+    final startUtc = _instant(start);
+    final zone = switch (start['timeZone']) {
+      final String z when z != 'UTC' && z != 'Etc/UTC' => z,
+      _ => null,
+    };
+    final rules = [
+      for (final line
+          in (master['recurrence'] as List? ?? const []).cast<String>())
+        if (!line.startsWith('EXDATE')) line,
+    ];
+    DateTime original(Map<String, Object?> i) =>
+        _instant(i['originalStartTime']! as Map<String, Object?>);
+    return SeriesRule(
+      startUtc: startUtc,
+      endUtc: _instant(master['end']! as Map<String, Object?>),
+      recurrence: rules.length == 1 && rules.single.startsWith('RRULE:')
+          ? writableRule(
+              rules.single,
+              firstStartUtc: startUtc,
+              zone: zone,
+              nextStartUtc: atUtc,
+            )
+          : null,
+      zone: zone,
+      cancelled: {
+        for (final i in instances)
+          if (i['status'] == 'cancelled') original(i),
+      },
+      changed: {
+        for (final i in instances)
+          if (i['status'] != 'cancelled' &&
+              (_instant(i['start']! as Map<String, Object?>) != original(i) ||
+                  i['summary'] != master['summary']))
+            original(i),
+      },
+    );
+  }
+
+  @override
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit) =>
+      _patch(
+        seriesId,
+        edit.content,
+        times: edit.retimed,
+        recurrence: edit.recurrence,
+      );
+
+  Future<CalendarEvent> _patch(
+    String id,
+    EventContent content, {
+    required bool times,
+    UtcRecurrence? recurrence,
+  }) async {
     final (calendarId, eventId) = _split(id);
     final url = _events(calendarId, eventId);
     final current = await _send('GET', url, notify: false);
@@ -189,7 +261,8 @@ class GoogleCalendarProvider
       'PATCH',
       url,
       body: {
-        ..._contentFields(content),
+        'summary': content.title,
+        if (times) ..._times(content),
         'location': content.location,
         if (content.describe(serviceLink: _serviceLink(current))
             case final description
@@ -200,6 +273,7 @@ class GoogleCalendarProvider
           for (final email in content.attendeeEmails)
             if (kept[email]?['self'] != true) kept[email] ?? {'email': email},
         ],
+        if (recurrence != null) 'recurrence': [recurrence.toRrule()],
       },
     );
     return _event(calendarId, item);
@@ -285,9 +359,13 @@ class GoogleCalendarProvider
 
   Map<String, Object?> _contentFields(EventContent content) => {
     'summary': content.title,
+    ..._times(content),
+    'location': ?content.location,
+  };
+
+  Map<String, Object?> _times(EventContent content) => {
     'start': {'dateTime': _rfc3339(content.startUtc), 'timeZone': 'UTC'},
     'end': {'dateTime': _rfc3339(content.endUtc), 'timeZone': 'UTC'},
-    'location': ?content.location,
   };
 
   Future<List<Map<String, Object?>>> _calendarEntries() =>

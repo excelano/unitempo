@@ -6,6 +6,7 @@ import '../mail/imip.dart';
 import '../time/recurrence.dart';
 import 'calendar.dart';
 import 'calendar_event.dart';
+import 'series.dart';
 
 final class NewEvent {
   const NewEvent({
@@ -117,4 +118,10 @@ final class ProviderException implements Exception {
 
   @override
   String toString() => 'ProviderException $statusCode: $message';
+}
+
+abstract interface class EditsSeries {
+  Future<SeriesRule> seriesRule(String seriesId, {DateTime? atUtc});
+  Future<CalendarEvent> updateSeries(String seriesId, SeriesEdit edit);
+  bool get keepsCancelledOnRetime;
 }
