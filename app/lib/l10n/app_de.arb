@@ -48,7 +48,7 @@
   "deviceZone": "Zeitzone dieses Geräts: {zone}. Unitempo nutzt sie nur, um Ortszeiten anzuzeigen.",
   "disconnect": "Trennen",
   "disconnectBody": "Unitempo vergisst die Anmeldung dieses Kontos. Ihr Kalender und seine Termine bleiben unverändert.",
-  "disconnectRevokeBody": "Unitempo vergisst die Anmeldung dieses Kontos und widerruft seinen Zugriff bei Google. Ihr Kalender und seine Termine bleiben unverändert.",
+  "disconnectRevokeBody": "Unitempo vergisst die Anmeldung dieses Kontos und widerruft seinen Zugriff bei Google. Damit ist das Konto auch in Unitempo auf Ihren anderen Geräten abgemeldet. Ihr Kalender und seine Termine bleiben unverändert.",
   "duplicate": "Duplizieren",
   "hiddenDay": "{day} +{count}",
   "hiddenDayEvents": "{count, plural, =1{1 Termin} other{{count} Termine}} am {day}",
