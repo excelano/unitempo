@@ -1,3 +1,10 @@
+unitempo (0.10.0) unstable; urgency=medium
+
+  * Edit a whole series: its time, days, end, title, place, notes and attendees
+  * Edit one occurrence of a series you organize
+
+ -- David M. Anderson <david.anderson@excelano.com>  Thu, 03 Dec 2026 20:34:38 -0600
+
 unitempo (0.9.0) unstable; urgency=medium
 
   * Say in the app's language when an answer cannot be delivered to the organizer or saved to the calendar
