@@ -37,7 +37,7 @@ Run from the repo root unless noted.
 
 Releases go through `build-release` and `ship-apt` with the repo's kind `flutter`; the version is the one in `app/pubspec.yaml`, and `packaging/debian/changelog` gets each release's entry.
 
-`app/google_oauth.json` is gitignored and holds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the Desktop OAuth client in Google Cloud project `unitempo` (the registration is recorded in `packaging/google-oauth.toml`). It is built from the client JSON the console downloads, keeping only those two values. Google treats an installed app's client secret as non-confidential, since it ships inside every binary; it stays out of the repo so GitHub secret scanning has nothing to flag.
+`app/google_oauth.json` is gitignored and holds `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the Desktop OAuth client in Google Cloud project `unitempo` (the registration is recorded in `packaging/google-oauth.toml`). It is built from the client JSON the console downloads, keeping only those two values. Google treats an installed app's client secret as non-confidential, since it ships inside every binary; it stays out of the repo so GitHub secret scanning has nothing to flag. `build-release` copies it into the `UNITEMPO_FILES` Actions secret of `excelano/build` before each Windows build, so this file is the copy of record.
 
 To see the app without opening a window on the desktop, run the built bundle under `xvfb-run` with `GDK_BACKEND=x11` and `WAYLAND_DISPLAY` unset, drive it with `xdotool` and capture it with `import -window root`. Setting `LANGUAGE=de` shows it in German. The Linux app is single-instance, so a second start hands its files to the running window; `UNITEMPO_NON_UNIQUE=1` runs a separate copy beside one already open.
 
