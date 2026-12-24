@@ -36,7 +36,7 @@ Location is asked for only when Daylight is turned on in Settings, to shade the 
 website = "https://excelano.com/unitempo/"
 privacy = "https://excelano.com/legal/#unitempo"
 description = """
-Unitempo ist ein Kalender über dem, den Sie schon haben, ob Google, Microsoft 365, Outlook.com, iCloud oder ein CalDAV-Server. Er zeigt und plant jeden Termin in UTC, mit Ihrer Ortszeit daneben.
+Unitempo ist ein Kalender über dem, den Sie schon haben, ob bei der Arbeit, in einem privaten Konto oder auf einem CalDAV-Server. Er zeigt und plant jeden Termin in UTC, mit Ihrer Ortszeit daneben.
 
 „Wie wäre es mit Freitag, 15:00 UTC?“ Eine Zeit, für alle dieselbe. Termine über Zeitzonen hinweg gehen bei der Umrechnung schief: Houston sagt 19 Uhr, Berlin hört 2 Uhr nachts, und in der Woche, in der ein Land die Uhren umstellt und das andere nicht, kommt jemand eine Stunde zu früh. UTC ist überall gleich und kennt keine Sommerzeit, darum meint 15:00 UTC für alle denselben Moment.
 
@@ -62,13 +62,13 @@ Unitempo spricht nur mit den Kalender- und E-Mail-Diensten, bei denen Sie sich a
 
 Unitempo speichert und sendet nur UTC. Eine Zeitzone sehen Sie auf dem Bildschirm, gespeichert wird sie nicht.
 
-Kostenlos, auf Deutsch und Englisch. Unitempo ist eine unabhängige App und steht in keiner Verbindung zu Google, Microsoft oder Apple.
+Kostenlos, auf Deutsch und Englisch. Unitempo ist eine unabhängige App und steht in keiner Verbindung zu einem Kalenderanbieter.
 """
 
 [locales."de-de".apple]
 name = "Unitempo"
 subtitle = "Ihr Kalender in UTC"
-promotional-text = "Planen Sie über Zeitzonen hinweg in einer Zeit, die für alle gleich ist. Unitempo zeigt Ihren Google-, Microsoft- oder iCloud-Kalender in UTC, mit Ihrer Ortszeit daneben."
+promotional-text = "Planen Sie über Zeitzonen hinweg in einer Zeit, die für alle gleich ist. Unitempo zeigt die Kalender, die Sie schon nutzen, in UTC, mit Ihrer Ortszeit daneben."
 keywords = "utc,zeitzone,zeitzonen,kalender,terminplanung,besprechung,sommerzeit,caldav,remote,weltzeit"
 
 [locales."de-de".microsoft]
@@ -110,7 +110,7 @@ keywords = [
 website = "https://excelano.com/unitempo/"
 privacy = "https://excelano.com/legal/#unitempo"
 description = """
-Unitempo is a calendar over the one you already have, whether Google, Microsoft 365, Outlook.com, iCloud or a CalDAV server. It shows and schedules every meeting in UTC, with your local time beside it.
+Unitempo is a calendar over the one you already have, whether at work, in a personal account or on a CalDAV server. It shows and schedules every meeting in UTC, with your local time beside it.
 
 "How about 15:00 UTC on Friday?" One time, the same for everyone. Scheduling across time zones goes wrong in the conversion: Houston says 7 in the evening, Berlin hears 2 in the morning, and in the week the clocks change in one country and not the other, somebody turns up an hour early. UTC is the same everywhere and does not change for summer, so 15:00 UTC means one moment to everyone who hears it.
 
@@ -136,13 +136,13 @@ Unitempo talks only to the calendar and mail services you sign in to. Your event
 
 Unitempo stores and sends only UTC. A time zone is something you see on screen, and it is not saved.
 
-Free, in English and German. Unitempo is an independent app and is not affiliated with or endorsed by Google, Microsoft or Apple.
+Free, in English and German. Unitempo is an independent app and is not affiliated with or endorsed by any calendar provider.
 """
 
 [locales."en-us".apple]
 name = "Unitempo"
 subtitle = "Your calendar in UTC"
-promotional-text = "Schedule across time zones in the one time everyone shares. Unitempo shows your Google, Microsoft or iCloud calendar in UTC, with your local time beside it."
+promotional-text = "Schedule across time zones in the one time everyone shares. Unitempo shows the calendars you already use in UTC, with your local time beside it."
 keywords = "utc,time zone,timezone,calendar,scheduling,meeting,daylight saving,caldav,remote,world clock"
 
 [locales."en-us".microsoft]
