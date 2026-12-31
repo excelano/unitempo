@@ -994,7 +994,8 @@ void main() {
     expect(
       find.text(
         "Unitempo forgets this account's sign-in and withdraws its access at "
-        'Google. Your calendar and its events stay as they are.',
+        'Google, which signs this account out of Unitempo on your other '
+        'devices too. Your calendar and its events stay as they are.',
       ),
       findsOneWidget,
     );
