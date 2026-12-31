@@ -154,6 +154,26 @@ void main() {
     }
   });
 
+  test('a weekly rule whose start is not on one of its days cannot be '
+      'written', () {
+    expect(
+      writableRule(
+        'FREQ=WEEKLY;BYDAY=MO',
+        firstStartUtc: DateTime.utc(2026, 3, 4, 15),
+      ),
+      isNull,
+    );
+    expect(
+      writableRule(
+        'FREQ=WEEKLY;BYDAY=TU',
+        firstStartUtc: DateTime.utc(2026, 12, 8, 1),
+        zone: 'America/Chicago',
+      ),
+      isNull,
+      reason: 'Monday 19:00 in Chicago, though Tuesday in UTC',
+    );
+  });
+
   test('a weekly rule without BYDAY repeats on the first day', () {
     final r = writableRule(
       'FREQ=WEEKLY',

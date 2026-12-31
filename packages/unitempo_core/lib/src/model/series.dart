@@ -101,6 +101,14 @@ UtcRecurrence? utcRule({
       ? weekdays
       : {_weekday(at.weekday + shift)};
   if (frequency == RecurrenceFrequency.weekly &&
+      !localWeekdays.contains(
+        zone == null
+            ? firstStartUtc.weekday
+            : _weekday(firstStartUtc.weekday + dayOffset(firstStartUtc, zone)),
+      )) {
+    return null;
+  }
+  if (frequency == RecurrenceFrequency.weekly &&
       interval > 1 &&
       !_sameWeeks(localWeekdays, shift, weekStart)) {
     return null;
