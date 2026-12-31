@@ -277,8 +277,8 @@ class CalDavCalendarProvider
   @override
   Future<CalendarEvent> updateEvent(String id, EventContent content) async {
     final ref = _Ref.parse(id);
-    _refuseInvitations(await _discover(), content);
     final account = await _discover();
+    _refuseInvitations(account, content);
     final (data, etag) = await _get(account, ref);
     final ics = IcalComponent.parse(data);
     final master = _master(ics);
