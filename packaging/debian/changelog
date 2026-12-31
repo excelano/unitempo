@@ -1,3 +1,17 @@
+unitempo (0.11.0) unstable; urgency=medium
+
+  * Offer the Play services update when an outdated version refuses Google
+    sign-in
+  * Accept or decline invitations from other iCloud users in Unitempo
+  * Name the local date in the daylight-saving notices of a series
+  * Replace the weekday of a weekly event's old start when its date changes,
+    instead of adding to it
+  * Keep cancelled occurrences cancelled, and move extra dates along, when a
+    CalDAV series changes time
+  * Save changes to a weekly series whose start is not on one of its weekdays
+
+ -- David M. Anderson <david.anderson@excelano.com>  Thu, 31 Dec 2026 02:22:52 -0600
+
 unitempo (0.10.1) unstable; urgency=medium
 
   * Say that disconnecting a Google account signs it out of Unitempo on the user's other devices too
