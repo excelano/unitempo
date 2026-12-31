@@ -93,6 +93,30 @@ void main() {
     expect(find.text('Edit series'), findsNothing);
   });
 
+  testWidgets('a new event moved twice repeats only on the day it ends up '
+      'on', (tester) async {
+    await pumpApp(tester);
+    tester
+        .state<NavigatorState>(find.byType(Navigator).first)
+        .push(
+          MaterialPageRoute<bool>(
+            builder: (_) =>
+                EventEditorPage(start: DateTime.utc(2027, 3, 1, 15)),
+          ),
+        );
+    await tester.pumpAndSettle();
+    final start = find.widgetWithText(TextField, 'Start (UTC)');
+    for (final day in ['02', '03']) {
+      await tester.enterText(start, '2027-03-${day}T15:00Z');
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.text('Does not repeat').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Weekly').last);
+    await tester.pumpAndSettle();
+    expect(_selectedDays(tester), {'Wed'});
+  });
+
   group('the series editor', () {
     final weekly = UtcRecurrence(
       frequency: RecurrenceFrequency.weekly,
@@ -294,6 +318,34 @@ void main() {
       final edit = account.updated.single;
       expect(edit.content.startUtc, DateTime.utc(2026, 12, 17, 16));
       expect(edit.recurrence!.weekdays, {DateTime.thursday});
+    });
+
+    testWidgets('a start moved to another day takes its weekday along', (
+      tester,
+    ) async {
+      final account = _Account(
+        SeriesRule(
+          startUtc: DateTime.utc(2026, 12, 14, 16),
+          endUtc: DateTime.utc(2026, 12, 14, 17),
+          recurrence: UtcRecurrence(
+            frequency: RecurrenceFrequency.weekly,
+            weekdays: {DateTime.monday, DateTime.wednesday},
+          ),
+        ),
+      );
+      await _openSeries(tester, account);
+      final start = find.widgetWithText(TextField, 'Start (UTC)');
+      await tester.enterText(start, '2026-12-16T16:00Z');
+      await tester.pumpAndSettle();
+      expect(_selectedDays(tester), {'Wed'});
+      await tester.enterText(start, '2026-12-15T16:00Z');
+      await tester.pumpAndSettle();
+      expect(_selectedDays(tester), {'Tue', 'Wed'});
+      await _save(tester);
+      expect(account.updated.single.recurrence!.weekdays, {
+        DateTime.tuesday,
+        DateTime.wednesday,
+      });
     });
 
     testWidgets('previews the update with the cancellations sent again and '

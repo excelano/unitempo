@@ -79,7 +79,11 @@ class _EventEditorPageState extends State<EventEditorPage> {
       })?.inMinutes ??
       60;
   RecurrenceFrequency? _frequency;
-  late Set<int> _weekdays = {_start.weekday};
+
+  /// The weekdays chosen beside the start's own, so that a start on its way
+  /// to another day, as while its date is typed, drops none of them.
+  Set<int> _otherWeekdays = {};
+  bool _repeatsOnStartDay = true;
   var _end = _SeriesEnd.never;
   DateTime? _untilDay;
   String? _calendarId;
@@ -111,7 +115,10 @@ class _EventEditorPageState extends State<EventEditorPage> {
     if (widget.series?.recurrence case final r?) {
       _frequency = r.frequency;
       _interval.text = '${r.interval}';
-      if (r.weekdays.isNotEmpty) _weekdays = {...r.weekdays};
+      if (r.weekdays.isNotEmpty) {
+        _otherWeekdays = {...r.weekdays}..remove(_start.weekday);
+        _repeatsOnStartDay = r.weekdays.contains(_start.weekday);
+      }
       if (r.count case final n?) {
         _end = _SeriesEnd.count;
         _count.text = '$n';
@@ -283,6 +290,30 @@ class _EventEditorPageState extends State<EventEditorPage> {
     ).length;
   }
 
+  Set<int> get _weekdays => {
+    ..._otherWeekdays,
+    if (_repeatsOnStartDay) _start.weekday,
+  };
+
+  void _chooseWeekday(int weekday, bool chosen) {
+    setState(() {
+      _otherWeekdays.remove(_start.weekday);
+      if (weekday == _start.weekday) {
+        _repeatsOnStartDay = chosen;
+      } else if (chosen) {
+        _otherWeekdays.add(weekday);
+      } else {
+        _otherWeekdays.remove(weekday);
+      }
+    });
+    if (!_repeatsOnStartDay && _otherWeekdays.isNotEmpty) {
+      _setStart(_nextOnWeekdays(_start));
+      _otherWeekdays.remove(_start.weekday);
+    } else {
+      _checkConflicts();
+    }
+  }
+
   DateTime _nextOnWeekdays(DateTime start) {
     var day = start;
     while (!_weekdays.contains(day.weekday)) {
@@ -295,7 +326,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
     setState(() {
       _start = start;
       _startError = null;
-      _weekdays = {..._weekdays, start.weekday};
+      _repeatsOnStartDay = true;
       if (!fromText) _startText.text = formatIso(start);
     });
     _checkConflicts();
@@ -871,17 +902,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                   selected: _weekdays.contains(d),
                   onSelected: d == _start.weekday && widget.series == null
                       ? null
-                      : (on) {
-                          setState(
-                            () => on ? _weekdays.add(d) : _weekdays.remove(d),
-                          );
-                          if (widget.series != null &&
-                              _weekdays.isNotEmpty &&
-                              !_weekdays.contains(_start.weekday)) {
-                            _setStart(_nextOnWeekdays(_start));
-                          }
-                          _checkConflicts();
-                        },
+                      : (on) => _chooseWeekday(d, on),
                 ),
             ],
           ),
