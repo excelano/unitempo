@@ -317,6 +317,9 @@ class CalDavCalendarProvider
       final z => windowsZones[z] ?? z,
     };
     final rules = master.all('RRULE').toList();
+    final overrides = ics.components.where(
+      (c) => c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null,
+    );
     return SeriesRule(
       startUtc: start,
       endUtc: end,
@@ -332,11 +335,14 @@ class CalDavCalendarProvider
             )
           : null,
       zone: zone,
-      cancelled: {for (final p in master.all('EXDATE')) ..._instantsOf(p, ics)},
+      cancelled: {
+        for (final p in master.all('EXDATE')) ..._instantsOf(p, ics),
+        for (final o in overrides)
+          if (_isCancelled(o)) icalInstant(o.property('RECURRENCE-ID')!, ics),
+      },
       changed: {
-        for (final c in ics.components)
-          if (c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null)
-            icalInstant(c.property('RECURRENCE-ID')!, ics),
+        for (final o in overrides)
+          if (!_isCancelled(o)) icalInstant(o.property('RECURRENCE-ID')!, ics),
       },
     );
   }
@@ -353,6 +359,7 @@ class CalDavCalendarProvider
     final ics = IcalComponent.parse(data);
     final master = _master(ics);
     final before = IcalComponent.parse(master.encode());
+    final (oldStart, _) = _times(master, ics);
     _writeContent(master, content, times: edit.retimed);
     _writeAttendees(master, account, content.attendeeEmails);
     if (edit.retimed) {
@@ -361,6 +368,16 @@ class CalDavCalendarProvider
         master.set('RRULE', r.toRrule().replaceFirst('RRULE:', ''));
       }
       master.removeAll('EXDATE');
+      final extraDates = [
+        for (final p in master.all('RDATE')) ..._instantsOf(p, ics),
+      ];
+      if (extraDates.isNotEmpty) {
+        final shift = content.startUtc.difference(oldStart);
+        master.set(
+          'RDATE',
+          [for (final d in extraDates) icalUtc(d.add(shift))].join(','),
+        );
+      }
       ics.components.removeWhere(
         (c) => c.name == 'VEVENT' && c.property('RECURRENCE-ID') != null,
       );

@@ -128,6 +128,45 @@ void main() {
     expect(overrides(), isEmpty);
   });
 
+  test('a cancelled override counts as cancelled, not changed', () async {
+    server.stored[_path] = _series.replaceFirst(
+      'SUMMARY:Year-end planning',
+      'STATUS:CANCELLED\r\nSUMMARY:Year-end planning',
+    );
+    final rule = await caldav.seriesRule(_id);
+    expect(rule.cancelled, {
+      DateTime.utc(2026, 12, 15, 1),
+      DateTime.utc(2026, 12, 29, 1),
+    });
+    expect(rule.changed, {DateTime.utc(2026, 12, 22, 1)});
+  });
+
+  test('a retime moves the extra dates of a series with the start', () async {
+    server.stored[_path] =
+        'BEGIN:VCALENDAR\r\nVERSION:2.0\r\n'
+        'BEGIN:VEVENT\r\nUID:plan\r\nSUMMARY:Planning\r\n'
+        'DTSTART:20261207T150000Z\r\nDTEND:20261207T160000Z\r\n'
+        'RRULE:FREQ=MONTHLY;COUNT=3\r\n'
+        'RDATE:20261210T150000Z,20261211T170000Z\r\n'
+        'RDATE;TZID=America/Chicago:20261214T090000\r\n'
+        'END:VEVENT\r\nEND:VCALENDAR\r\n';
+    await caldav.updateSeries(
+      _id,
+      SeriesEdit.retimed(
+        EventContent(
+          title: 'Planning',
+          startUtc: DateTime.utc(2026, 12, 7, 16, 30),
+          endUtc: DateTime.utc(2026, 12, 7, 17, 30),
+        ),
+      ),
+    );
+    expect(
+      [for (final p in master().all('RDATE')) p.encode()],
+      ['RDATE:20261210T163000Z,20261211T183000Z,20261214T163000Z'],
+    );
+    expect(master().text('RRULE'), 'FREQ=MONTHLY;COUNT=3');
+  });
+
   test('one occurrence is edited on its own as an override', () async {
     final before = master().encode();
     await caldav.updateEvent(
