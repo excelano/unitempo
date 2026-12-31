@@ -1192,13 +1192,113 @@ void main() {
       });
     });
 
-    test('answering through iCloud is left to Apple\'s apps', () async {
-      final dav = FakeDav(withHome({}));
-      await expectLater(
-        dav.provider().respond('$_homeId/x.ics', Response.accepted),
-        throwsA(isA<ProviderException>()),
+    group('answering an invitation from another iCloud user', () {
+      List<String> invitation({String own = '', String organizer = ''}) => [
+        'BEGIN:VEVENT',
+        'UID:relay@icloud.example',
+        'SUMMARY:Family dinner',
+        'SEQUENCE:0',
+        'DTSTART;TZID=America/Chicago:20261207T110000',
+        'DTEND;TZID=America/Chicago:20261207T113000',
+        'RRULE:FREQ=WEEKLY;COUNT=4',
+        'ATTENDEE;CUTYPE=INDIVIDUAL;PARTSTAT=ACCEPTED;ROLE=CHAIR;'
+            'EMAIL=kim@example.com:/2/principal/',
+        own.isEmpty
+            ? 'ATTENDEE;CN=Me;PARTSTAT=NEEDS-ACTION;RSVP=TRUE;'
+                  'EMAIL=$_me$_principalLine'
+            : own,
+        organizer.isEmpty
+            ? 'ORGANIZER;EMAIL=kim@example.com;CN=Kim:/2/principal/'
+            : organizer,
+        'END:VEVENT',
+      ];
+      FakeDav holding(List<String> event) => FakeDav(
+        withHome({
+          'GET ${_home}dinner.ics': (_) =>
+              (200, _ics(event), const {'etag': '"d1"'}),
+          'PUT ${_home}dinner.ics': (_) => (204, '', const {}),
+        }),
       );
-      expect(dav.requests, isEmpty);
+
+      test('it is answered through iCloud, not by mail', () async {
+        final event = await holding(
+          invitation(),
+        ).provider().getEvent('$_homeId/dinner.ics');
+        expect(event.isInvitation, isTrue);
+        expect(event.awaitingAnswer, isTrue);
+        expect(event.canRespond, isTrue);
+        expect(event.answerByMail, isFalse);
+      });
+
+      test('the answer is written on the user\'s attendee', () async {
+        final dav = holding(invitation());
+        await dav.provider().respond('$_homeId/dinner.ics', Response.tentative);
+        final put = dav.last('PUT');
+        expect(put.headers['if-match'], '"d1"');
+        final event = IcalComponent.parse(put.body).components.single;
+        expect(
+          {
+            for (final a in event.all('ATTENDEE'))
+              icalAddress(a): a.params['PARTSTAT'],
+          },
+          {'kim@example.com': 'ACCEPTED', _me: 'TENTATIVE'},
+        );
+        expect(event.text('SEQUENCE'), '0');
+      });
+
+      test('one occurrence is answered as an override', () async {
+        final dav = holding(invitation());
+        await dav.provider().respond(
+          '$_homeId/dinner.ics@20261214T170000Z',
+          Response.declined,
+        );
+        final events = IcalComponent.parse(dav.last('PUT').body).components;
+        expect(events, hasLength(2));
+        expect(events.last.property('RECURRENCE-ID')!.value, '20261214T110000');
+        expect(
+          [
+            for (final e in events)
+              for (final a in e.all('ATTENDEE'))
+                if (icalAddress(a) == _me) a.params['PARTSTAT'],
+          ],
+          ['NEEDS-ACTION', 'DECLINED'],
+        );
+      });
+
+      test('the organizer\'s own copy, in a calendar shared with the user, '
+          'is not the user\'s invitation', () async {
+        final dav = holding(
+          invitation(
+            own:
+                'ATTENDEE;CN=Me;EMAIL=$_me;PARTSTAT=NEEDS-ACTION;'
+                'SCHEDULE-STATUS=1.2:mailto:$_me',
+          ),
+        );
+        final event = await dav.provider().getEvent('$_homeId/dinner.ics');
+        expect(event.isInvitation, isFalse);
+        expect(event.userIsOrganizer, isFalse);
+        await expectLater(
+          dav.provider().respond('$_homeId/dinner.ics', Response.accepted),
+          throwsA(isA<ProviderException>()),
+        );
+        expect(dav.requests.where((r) => r.method == 'PUT'), isEmpty);
+      });
+
+      test('an invitation from outside iCloud is not answered here', () async {
+        final dav = holding(
+          invitation(
+            organizer: 'ORGANIZER;EMAIL=kim@example.com:mailto:kim@example.com',
+          ),
+        );
+        final event = await dav.provider().getEvent('$_homeId/dinner.ics');
+        expect(event.isInvitation, isTrue);
+        expect(event.canRespond, isFalse);
+        await expectLater(
+          dav.provider().respond('$_homeId/dinner.ics', Response.accepted),
+          throwsA(isA<ProviderException>()),
+        );
+        expect(dav.requests.where((r) => r.method == 'PUT'), isEmpty);
+      });
     });
   });
 }

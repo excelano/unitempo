@@ -44,7 +44,9 @@ const _appleNs = 'http://apple.com/ns/ical/';
 /// mail to each attendee before it is removed.
 /// Invitations from outside organizers are kept as copies whose user's
 /// attendee is marked `SCHEDULE-AGENT=NONE`, answered by mail
-/// ([CalendarEvent.answerByMail]), with the answer saved on the copy.
+/// ([CalendarEvent.answerByMail]), with the answer saved on the copy. An
+/// invitation from another account on the server is answered on the event,
+/// and the server tells the organizer.
 ///
 /// Series are expanded on the device, or by the server when
 /// [expandOnServer], as iCloud does reliably.
@@ -447,7 +449,16 @@ class CalDavCalendarProvider
   }
 
   @override
-  Future<void> saveAnswer(String id, Response response) async {
+  Future<void> saveAnswer(String id, Response response) =>
+      _writeAnswer(id, response, (_) => true);
+
+  /// Sets the user's answer on the event or occurrence [id] when [allowed]
+  /// lets its event be answered.
+  Future<void> _writeAnswer(
+    String id,
+    Response response,
+    bool Function(IcalComponent vevent) allowed,
+  ) async {
     final ref = _Ref.parse(id);
     final account = await _discover();
     final (data, etag) = await _get(account, ref);
@@ -460,6 +471,12 @@ class CalDavCalendarProvider
     final own = _ownAttendee(account, vevent, _otherAddresses());
     if (own == null) {
       throw const ProviderException(400, 'This event is not an invitation');
+    }
+    if (!allowed(vevent)) {
+      throw const ProviderException(
+        405,
+        'This invitation is answered in another app',
+      );
     }
     final params = Map.of(own.params)
       ..remove('RSVP')
@@ -741,11 +758,8 @@ class CalDavCalendarProvider
   }
 
   @override
-  Future<void> respond(String id, Response response) async =>
-      throw const ProviderException(
-        405,
-        'This invitation is answered in another app',
-      );
+  Future<void> respond(String id, Response response) =>
+      _writeAnswer(id, response, _serverDeliversAnswer);
 
   @override
   Future<void> cancelEvent(String id) async {
@@ -990,7 +1004,9 @@ class CalDavCalendarProvider
         'DECLINED' => Response.declined,
         _ => null,
       },
-      canRespond: answerByMail && !_isCancelled(vevent),
+      canRespond:
+          (answerByMail || _serverDeliversAnswer(vevent)) &&
+          !_isCancelled(vevent),
       answerByMail: answerByMail,
       cancelled: _isCancelled(vevent),
       answersByMailMayBeMissing: userIsOrganizer && attendees.isNotEmpty,
@@ -1353,13 +1369,17 @@ bool _sameTimes(
 /// account, else one with another of the user's [others], else the only
 /// attendee Apple's apps marked, whose address the user may not have
 /// connected. Apple's apps mark every attendee of a copy they made, so
-/// with several marked and none of them the user's, there is none.
+/// with several marked and none of them the user's, there is none. Nor is
+/// there one on the organizer's own copy, seen in a shared calendar, where
+/// the server notes each attendee's delivery in SCHEDULE-STATUS.
 IcalProperty? _ownAttendee(
   _Account account,
   IcalComponent vevent,
   List<String> others,
 ) {
-  final attendees = vevent.all('ATTENDEE');
+  final attendees = vevent
+      .all('ATTENDEE')
+      .where((a) => a.params['SCHEDULE-STATUS'] == null);
   final mine = {for (final o in others) o.toLowerCase()};
   final marked = [
     for (final a in attendees)
@@ -1369,6 +1389,12 @@ IcalProperty? _ownAttendee(
       attendees.where((a) => mine.contains(icalAddress(a))).firstOrNull ??
       (marked.length == 1 ? marked.single : null);
 }
+
+/// Whether an answer written to this invitation reaches its organizer: when
+/// the organizer has an account on the same server, which names them by
+/// principal path instead of a mail address.
+bool _serverDeliversAnswer(IcalComponent vevent) =>
+    vevent.property('ORGANIZER')?.value.startsWith('/') ?? false;
 
 IcalComponent? _override(IcalComponent ics, DateTime rid) =>
     ics.components.where((c) {
