@@ -7,6 +7,7 @@ import android.accounts.Account
 import android.app.Activity
 import android.content.Intent
 import android.content.IntentSender
+import androidx.core.content.pm.PackageInfoCompat
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.ClearTokenRequest
@@ -42,7 +43,11 @@ class GoogleAuthorization(private val activity: Activity) {
                         GoogleApiAvailability.getInstance()
                             .makeGooglePlayServicesAvailable(activity)
                             .addOnSuccessListener { authorize(call, result) }
-                            .addOnFailureListener { result.error("failed", it.message, null) }
+                            .addOnFailureListener {
+                                val backedOut = it is ApiException &&
+                                    it.statusCode == ConnectionResult.CANCELED
+                                result.error(if (backedOut) "cancelled" else "failed", it.message, null)
+                            }
                     } else {
                         authorize(call, result)
                     }
@@ -90,7 +95,32 @@ class GoogleAuthorization(private val activity: Activity) {
                     prompt(authorization, result)
                 }
             }
-            .addOnFailureListener { result.error("failed", it.message, null) }
+            .addOnFailureListener {
+                if (call.argument<Boolean>("prompt") == true && predatesAuthorization()) {
+                    promptUpdate(result)
+                } else {
+                    result.error("failed", it.message, null)
+                }
+            }
+    }
+
+    /// Play services this old pass Google's availability check and then
+    /// refuse the authorization call.
+    private fun predatesAuthorization(): Boolean {
+        val installed = activity.packageManager
+            .getPackageInfo(GoogleApiAvailability.GOOGLE_PLAY_SERVICES_PACKAGE, 0)
+        return PackageInfoCompat.getLongVersionCode(installed) < AUTHORIZATION_VERSION
+    }
+
+    private fun promptUpdate(result: MethodChannel.Result) {
+        GoogleApiAvailability.getInstance()
+            .getErrorDialog(
+                activity,
+                ConnectionResult.SERVICE_VERSION_UPDATE_REQUIRED,
+                UPDATE_REQUEST_CODE,
+            )
+            ?.show()
+        result.error("cancelled", null, null)
     }
 
     private fun prompt(authorization: AuthorizationResult, result: MethodChannel.Result) {
@@ -163,5 +193,10 @@ class GoogleAuthorization(private val activity: Activity) {
 
     private companion object {
         const val REQUEST_CODE = 0x6F0A
+        const val UPDATE_REQUEST_CODE = 0x6F0B
+
+        /// The first Play services of 2022, the year Google released the
+        /// Authorization API.
+        const val AUTHORIZATION_VERSION = 220_000_000L
     }
 }
