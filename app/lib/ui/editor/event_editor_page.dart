@@ -275,7 +275,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
       zone,
       wall(change.after),
       wall(change.before),
-      formatDate(change.atUtc, locale: context.timeLocale),
+      formatDate(change.atUtc.add(change.after), locale: context.timeLocale),
     );
   }
 
@@ -429,7 +429,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
       for (final zone in zones)
         for (final c in seriesOffsetChanges(occurrences, zone))
           context.l10n.dstNote(
-            formatDate(c.atUtc, locale: context.timeLocale),
+            formatDate(c.atUtc.add(c.after), locale: context.timeLocale),
             wall(c.atUtc, c.after),
             c.afterName,
             wall(c.atUtc, c.before),

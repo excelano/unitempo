@@ -348,6 +348,39 @@ void main() {
       });
     });
 
+    testWidgets('names the local date a zoned series moves on', (tester) async {
+      await _openSeries(
+        tester,
+        _Account(
+          SeriesRule(
+            startUtc: DateTime.utc(2026, 12, 15, 2),
+            endUtc: DateTime.utc(2026, 12, 15, 3),
+            recurrence: UtcRecurrence(
+              frequency: RecurrenceFrequency.weekly,
+              weekdays: {DateTime.tuesday},
+            ),
+            zone: 'America/Chicago',
+          ),
+        ),
+      );
+      await tester.enterText(
+        find.widgetWithText(TextField, 'Start (UTC)'),
+        '2026-12-15T03:00Z',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Saving fixes this series in UTC. In America/Chicago it will show '
+          'at 22:00 instead of 21:00 from Mon 15 Mar 2027.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('From Mon 15 Mar 2027, this shows as 22:00 CDT'),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('previews the update with the cancellations sent again and '
         'says changed occurrences go back', (tester) async {
       final account = _Account(
