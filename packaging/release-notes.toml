@@ -2,14 +2,14 @@
 # every listing language. The version must match the release being shipped,
 # or ship-winstore and ship-appstore stop.
 
-version = "0.11.0"
+version = "0.12.0"
 
 [locales."de-de"]
 whats-new = """
-Bearbeiten Sie eine ganze Serie, die Sie organisieren, oder einen einzelnen Termin daraus. Sagen Sie Einladungen anderer iCloud-Nutzer in Unitempo zu oder ab. Ein neues Datum ersetzt bei wöchentlichen Terminen den alten Wochentag. Wöchentliche Serien, die an einem anderen Wochentag beginnen, lassen sich wieder speichern. Abgesagte Termine einer CalDAV-Serie bleiben bei einer neuen Uhrzeit abgesagt. Hinweise zur Zeitumstellung nennen das lokale Datum.
+Eine Wartungsversion. An Aussehen und Bedienung der App ändert sich nichts.
 """
 
 [locales."en-us"]
 whats-new = """
-Edit a whole series you organize, or one occurrence of it. Accept or decline invitations from other iCloud users in Unitempo. Changing the date of a weekly event replaces its old weekday. A weekly series that starts on another weekday can be saved again. Cancelled occurrences of a CalDAV series stay cancelled when its time changes. Daylight-saving notices give the local date.
+A maintenance release. Nothing changes in how the app looks or works.
 """
