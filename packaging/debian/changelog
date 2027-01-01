@@ -1,3 +1,9 @@
+unitempo (0.11.1) unstable; urgency=medium
+
+  * --help and --version answer on the command line
+
+ -- David M. Anderson <david.anderson@excelano.com>  Fri, 01 Jan 2027 10:17:52 -0600
+
 unitempo (0.11.0) unstable; urgency=medium
 
   * Offer the Play services update when an outdated version refuses Google
