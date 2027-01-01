@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "../../native/command_line.h"
 #include "flutter_window.h"
 #include "utils.h"
 
@@ -54,7 +55,11 @@ bool HandToRunningWindow(const std::vector<std::string>& paths) {
 }  // namespace
 
 int APIENTRY wWinMain(_In_ HINSTANCE instance, _In_opt_ HINSTANCE prev,
-                      _In_ wchar_t *command_line, _In_ int show_command) {
+                      _In_ wchar_t *, _In_ int show_command) {
+  if (auto status = command_line::Answer(GetCommandLineArguments())) {
+    return *status;
+  }
+
   std::vector<std::string> paths = OpenedPaths();
 
   if (::GetEnvironmentVariableW(L"UNITEMPO_NON_UNIQUE", nullptr, 0) == 0) {
